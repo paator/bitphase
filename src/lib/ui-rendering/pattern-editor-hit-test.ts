@@ -1,8 +1,9 @@
 import type { CellPosition } from './pattern-editor-text-parser';
 
-const COLUMN_HOVER_FIELDS = new Set(['env0', 'env1', 'noise0', 'noise1']);
-
-export type ColumnHoverField = 'env0' | 'env1' | 'noise0' | 'noise1';
+export type ColumnHoverHit = {
+	fieldKey: string;
+	charIndex: number;
+};
 
 export function getColumnAtX(cellPositions: CellPosition[], x: number): number {
 	let closestColumn = 0;
@@ -23,13 +24,14 @@ export function getColumnAtX(cellPositions: CellPosition[], x: number): number {
 export function columnHoverFieldAtX(
 	cells: readonly CellPosition[],
 	x: number,
-	pad: number
-): ColumnHoverField | null {
-	let best: { fieldKey: ColumnHoverField; distance: number } | null = null;
+	pad: number,
+	fields: ReadonlySet<string>
+): ColumnHoverHit | null {
+	let best: { fieldKey: string; charIndex: number; distance: number } | null = null;
 	let index = 0;
 	while (index < cells.length) {
 		const fieldKey = cells[index]?.fieldKey;
-		if (!fieldKey || !COLUMN_HOVER_FIELDS.has(fieldKey)) {
+		if (!fieldKey || !fields.has(fieldKey)) {
 			index += 1;
 			continue;
 		}
@@ -47,11 +49,12 @@ export function columnHoverFieldAtX(
 			if (x >= left && x < right) {
 				const distance = Math.abs(x - (spanLeft + spanRight) / 2);
 				if (!best || distance < best.distance) {
-					best = { fieldKey: fieldKey as ColumnHoverField, distance };
+					best = { fieldKey, charIndex: first.charIndex, distance };
 				}
 			}
 		}
 		index = end + 1;
 	}
-	return best?.fieldKey ?? null;
+	if (!best) return null;
+	return { fieldKey: best.fieldKey, charIndex: best.charIndex };
 }

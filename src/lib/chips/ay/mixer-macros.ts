@@ -1,4 +1,5 @@
 import type { InstrumentMacroField } from '../base/instrument-macros';
+import { ayEnvelopeMacroTooltip } from './envelope';
 
 const TONE_ADD_MIN = -4096;
 const TONE_ADD_MAX = 4095;
@@ -151,6 +152,7 @@ export const AY_MIXER_MACRO_FIELDS: InstrumentMacroField[] = [
 		shareSequence: true,
 		min: 0,
 		max: 15,
+		valueTooltip: (value) => ayEnvelopeMacroTooltip(Number(value)),
 		defaultValue: 0
 	},
 	{

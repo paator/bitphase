@@ -5,7 +5,9 @@
 	import IconCarbonChartWinLoss from '~icons/carbon/chart-win-loss';
 	import IconCarbonSettingsAdjust from '~icons/carbon/settings-adjust';
 	import AyTimerEditorPanel from './AyTimerEditorPanel.svelte';
+	import InstrumentMacroHoverTooltip from '../../components/Instruments/InstrumentMacroHoverTooltip.svelte';
 	import { StatusPill } from '../../components/StatusPill';
+	import { ayEnvelopeSyncbuzzerTooltip } from './envelope';
 	import { getContext } from 'svelte';
 	import type { AudioService } from '../../services/audio/audio-service';
 	import { getAyTimerEffectsContext } from './ay-timer-effects-context';
@@ -62,9 +64,12 @@
 	let isDrawing = $state(false);
 	let activeStepIndex = $state<number | null>(null);
 	let hoverStepIndex = $state<number | null>(null);
+	let shapePointer = $state<{ x: number; y: number } | null>(null);
 
 	const chipVariant = $derived(
-		resolveAyChipVariant(containerContext.audioService.chipSettings.forChip('ay').get('chipVariant'))
+		resolveAyChipVariant(
+			containerContext.audioService.chipSettings.forChip('ay').get('chipVariant')
+		)
 	);
 
 	const waveform = $derived(controller.rowTimerWaveform(rowIndex));
@@ -79,6 +84,13 @@
 	const canRemoveStep = $derived(controller.canRemoveRowWaveformStep(rowIndex));
 	const stepButtonIconClass = $derived(isExpanded ? 'h-4 w-4' : 'h-3.5 w-3.5');
 	const usesEnvelopeShapes = $derived(controller.rowTimerWaveformUsesEnvelopeShapes(rowIndex));
+	const shapeTooltip = $derived.by(() => {
+		if (!usesEnvelopeShapes || highlightedStepIndex === null || shapePointer === null)
+			return null;
+		const value = waveform[highlightedStepIndex];
+		if (typeof value !== 'number') return null;
+		return ayEnvelopeSyncbuzzerTooltip(value);
+	});
 	const usesFmSemitones = $derived(controller.rowTimerWaveformUsesFmSemitones(rowIndex));
 	const usesFmPeriodOffsets = $derived(controller.rowTimerWaveformUsesFmPeriodOffsets(rowIndex));
 	const editorTitle = $derived(
@@ -174,12 +186,7 @@
 		}));
 
 		const waveformPath = buildSquareWaveformPath(bars, stepWidth, PLOT_PADDING);
-		const waveformFillPath = buildSquareWaveformFillPath(
-			bars,
-			stepWidth,
-			PLOT_PADDING,
-			baseY
-		);
+		const waveformFillPath = buildSquareWaveformFillPath(bars, stepWidth, PLOT_PADDING, baseY);
 
 		return {
 			viewWidth,
@@ -308,15 +315,25 @@
 		controller.setRowWaveformStep(rowIndex, index, step);
 	}
 
+	function trackShapePointer(event: PointerEvent): void {
+		if (!usesEnvelopeShapes) {
+			shapePointer = null;
+			return;
+		}
+		shapePointer = { x: event.clientX, y: event.clientY };
+	}
+
 	function handlePointerDown(event: PointerEvent): void {
 		const svg = svgEl;
 		if (!svg) return;
 		isDrawing = true;
 		svg.setPointerCapture(event.pointerId);
+		trackShapePointer(event);
 		applyPointer(event.clientX, event.clientY);
 	}
 
 	function handlePointerMove(event: PointerEvent): void {
+		trackShapePointer(event);
 		if (isDrawing) {
 			applyPointer(event.clientX, event.clientY);
 			return;
@@ -327,6 +344,7 @@
 	function handlePointerLeave(): void {
 		if (!isDrawing) {
 			hoverStepIndex = null;
+			shapePointer = null;
 		}
 	}
 
@@ -334,6 +352,8 @@
 		if (!isDrawing) return;
 		isDrawing = false;
 		activeStepIndex = null;
+		hoverStepIndex = pointerStepIndex(event.clientX, event.clientY);
+		if (hoverStepIndex === null) shapePointer = null;
 		svgEl?.releasePointerCapture(event.pointerId);
 	}
 
@@ -411,7 +431,8 @@
 	{#snippet badges()}
 		<span class="whitespace-nowrap">{stepCountLabel}</span>
 		{#if activeStepValue !== null && highlightedStepIndex !== null}
-			<StatusPill class="whitespace-nowrap">#{highlightedStepIndex + 1} = {activeStepValue}</StatusPill>
+			<StatusPill class="whitespace-nowrap"
+				>#{highlightedStepIndex + 1} = {activeStepValue}</StatusPill>
 		{/if}
 	{/snippet}
 
@@ -436,10 +457,16 @@
 		{/if}
 		<input
 			type="text"
-			class="min-w-0 flex-1 rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-2 py-1 font-mono text-xs text-[var(--color-app-text)] placeholder:text-[var(--color-app-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-pattern-note)]/50"
+			class="min-w-0 flex-1 rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-2 py-1 font-mono text-xs text-[var(--color-app-text)] placeholder:text-[var(--color-app-text-muted)] focus:ring-1 focus:ring-[var(--color-pattern-note)]/50 focus:outline-none"
 			value={waveformText}
 			spellcheck="false"
-			placeholder={usesFmPeriodOffsets ? '0 16 0 -16' : usesFmSemitones ? '0 7' : usesEnvelopeShapes ? '8' : '15 0'}
+			placeholder={usesFmPeriodOffsets
+				? '0 16 0 -16'
+				: usesFmSemitones
+					? '0 7'
+					: usesEnvelopeShapes
+						? '8'
+						: '15 0'}
 			onfocus={handleWaveformFocus}
 			oninput={(e) => (waveformText = (e.currentTarget as HTMLInputElement).value)}
 			onkeydown={handleWaveformKeydown}
@@ -456,134 +483,149 @@
 
 	{#snippet children()}
 		<div class="flex h-full w-full min-w-0">
-		<div class="min-w-0 flex-1 overflow-hidden" use:observePlotSize>
-		<svg
-			bind:this={svgEl}
-			viewBox="0 0 {waveformGraphic.viewWidth} {VIEW_HEIGHT}"
-			preserveAspectRatio="none"
-			class="block h-full w-full cursor-crosshair touch-none"
-			role="img"
-			aria-label={editorAriaLabel}
-			onpointerdown={handlePointerDown}
-			onpointermove={handlePointerMove}
-			onpointerup={stopDrawing}
-			onpointercancel={stopDrawing}
-			onpointerleave={handlePointerLeave}>
-			<defs>
-				<linearGradient id={GRADIENT_ID} x1="0" y1="0" x2="0" y2="1">
-					<stop offset="0%" stop-color="var(--color-pattern-note)" stop-opacity="0.28" />
-					<stop offset="100%" stop-color="var(--color-pattern-note)" stop-opacity="0.03" />
-				</linearGradient>
-			</defs>
+			<div class="min-w-0 flex-1 overflow-hidden" use:observePlotSize>
+				<svg
+					bind:this={svgEl}
+					viewBox="0 0 {waveformGraphic.viewWidth} {VIEW_HEIGHT}"
+					preserveAspectRatio="none"
+					class="block h-full w-full cursor-crosshair touch-none"
+					role="img"
+					aria-label={editorAriaLabel}
+					onpointerdown={handlePointerDown}
+					onpointermove={handlePointerMove}
+					onpointerup={stopDrawing}
+					onpointercancel={stopDrawing}
+					onpointerleave={handlePointerLeave}>
+					<defs>
+						<linearGradient id={GRADIENT_ID} x1="0" y1="0" x2="0" y2="1">
+							<stop
+								offset="0%"
+								stop-color="var(--color-pattern-note)"
+								stop-opacity="0.28" />
+							<stop
+								offset="100%"
+								stop-color="var(--color-pattern-note)"
+								stop-opacity="0.03" />
+						</linearGradient>
+					</defs>
 
-			<rect
-				x={PLOT_PADDING}
-				y={PLOT_PADDING}
-				width={waveformGraphic.viewWidth - PLOT_PADDING * 2}
-				height={waveformGraphic.innerHeight}
-				fill="var(--color-app-surface-secondary)"
-				opacity="0.45"
-				rx="2" />
-
-			{#each waveformGraphic.gridLines as gridLine, gridIndex (gridIndex)}
-				<line
-					x1={PLOT_PADDING}
-					y1={gridLine.y}
-					x2={waveformGraphic.viewWidth - PLOT_PADDING}
-					y2={gridLine.y}
-					class="stroke-[var(--color-app-border)]"
-					stroke-width="1"
-					vector-effect="non-scaling-stroke"
-					stroke-dasharray="3 4"
-					opacity="0.55" />
-			{/each}
-
-			{#each waveformGraphic.stepColumns as column (column.index)}
-				{#if highlightedStepIndex === column.index}
 					<rect
-						x={column.x}
+						x={PLOT_PADDING}
 						y={PLOT_PADDING}
-						width={column.width}
+						width={waveformGraphic.viewWidth - PLOT_PADDING * 2}
 						height={waveformGraphic.innerHeight}
-						fill="var(--color-pattern-note)"
-						opacity="0.08" />
-				{/if}
-				<line
-					x1={column.x + column.width}
-					y1={PLOT_PADDING}
-					x2={column.x + column.width}
-					y2={waveformGraphic.baseY}
-					class="stroke-[var(--color-app-border)]"
-					stroke-width="1"
-					vector-effect="non-scaling-stroke"
-					opacity={column.index === waveformGraphic.stepColumns.length - 1 ? 0.35 : 0.18} />
-			{/each}
+						fill="var(--color-app-surface-secondary)"
+						opacity="0.45"
+						rx="2" />
 
-			<line
-				x1={PLOT_PADDING}
-				y1={waveformGraphic.baseY}
-				x2={waveformGraphic.viewWidth - PLOT_PADDING}
-				y2={waveformGraphic.baseY}
-				class="stroke-[var(--color-app-border-hover)]"
-				stroke-width="1"
-				vector-effect="non-scaling-stroke"
-				opacity="0.8" />
+					{#each waveformGraphic.gridLines as gridLine, gridIndex (gridIndex)}
+						<line
+							x1={PLOT_PADDING}
+							y1={gridLine.y}
+							x2={waveformGraphic.viewWidth - PLOT_PADDING}
+							y2={gridLine.y}
+							class="stroke-[var(--color-app-border)]"
+							stroke-width="1"
+							vector-effect="non-scaling-stroke"
+							stroke-dasharray="3 4"
+							opacity="0.55" />
+					{/each}
 
-			{#if waveformGraphic.waveformFillPath}
-				<path d={waveformGraphic.waveformFillPath} fill="url(#{GRADIENT_ID})" />
-			{/if}
+					{#each waveformGraphic.stepColumns as column (column.index)}
+						{#if highlightedStepIndex === column.index}
+							<rect
+								x={column.x}
+								y={PLOT_PADDING}
+								width={column.width}
+								height={waveformGraphic.innerHeight}
+								fill="var(--color-pattern-note)"
+								opacity="0.08" />
+						{/if}
+						<line
+							x1={column.x + column.width}
+							y1={PLOT_PADDING}
+							x2={column.x + column.width}
+							y2={waveformGraphic.baseY}
+							class="stroke-[var(--color-app-border)]"
+							stroke-width="1"
+							vector-effect="non-scaling-stroke"
+							opacity={column.index === waveformGraphic.stepColumns.length - 1
+								? 0.35
+								: 0.18} />
+					{/each}
 
-			{#if waveformGraphic.waveformPath}
-				<path
-					d={waveformGraphic.waveformPath}
-					fill="none"
-					class="stroke-[var(--color-pattern-note)]"
-					stroke-width="2"
-					stroke-linejoin="miter"
-					vector-effect="non-scaling-stroke"
-					opacity="0.95" />
-			{/if}
+					<line
+						x1={PLOT_PADDING}
+						y1={waveformGraphic.baseY}
+						x2={waveformGraphic.viewWidth - PLOT_PADDING}
+						y2={waveformGraphic.baseY}
+						class="stroke-[var(--color-app-border-hover)]"
+						stroke-width="1"
+						vector-effect="non-scaling-stroke"
+						opacity="0.8" />
 
-			{#each waveformGraphic.bars as bar (bar.index)}
-				{@const dotRadius = symmetricDotRadius(highlightedStepIndex === bar.index)}
-				<ellipse
-					cx={bar.centerX}
-					cy={bar.centerY}
-					rx={dotRadius.rx}
-					ry={dotRadius.ry}
-					class={highlightedStepIndex === bar.index
-						? 'fill-[var(--color-app-on-primary)] stroke-[var(--color-app-primary)]'
-						: 'fill-[var(--color-pattern-note)] stroke-[var(--color-app-surface)]'}
-					stroke-width="1.25"
-					vector-effect="non-scaling-stroke" />
-			{/each}
-		</svg>
-		</div>
-		<div
-			class="flex w-9 shrink-0 flex-col border-l border-[var(--color-app-border)] bg-[var(--color-app-surface-secondary)]">
-			<button
-				type="button"
-				class="flex flex-1 cursor-pointer items-center justify-center border-b border-[var(--color-app-border)] text-[var(--color-app-text-muted)] transition-colors hover:bg-[var(--color-app-surface-hover)] hover:text-[var(--color-pattern-note)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[var(--color-app-surface-secondary)] disabled:hover:text-[var(--color-app-text-muted)]"
-				disabled={!canRemoveStep}
-				title={canRemoveStep
-					? `Remove last ${stepSingularLabel}`
-					: `Minimum ${AY_TIMER_WAVEFORM_MIN_LENGTH} ${stepSingularLabel}`}
-				aria-label="Remove waveform step"
-				onclick={handleRemoveStep}>
-				<IconCarbonSubtract class={stepButtonIconClass} />
-			</button>
-			<button
-				type="button"
-				class="flex flex-1 cursor-pointer items-center justify-center text-[var(--color-app-text-muted)] transition-colors hover:bg-[var(--color-app-surface-hover)] hover:text-[var(--color-pattern-note)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[var(--color-app-surface-secondary)] disabled:hover:text-[var(--color-app-text-muted)]"
-				disabled={!canAppendStep}
-				title={canAppendStep
-					? `Add ${stepSingularLabel}`
-					: `Maximum ${AY_TIMER_WAVEFORM_MAX_LENGTH} ${stepsPluralLabel}`}
-				aria-label="Add waveform step"
-				onclick={handleAppendStep}>
-				<IconCarbonAdd class={stepButtonIconClass} />
-			</button>
-		</div>
+					{#if waveformGraphic.waveformFillPath}
+						<path d={waveformGraphic.waveformFillPath} fill="url(#{GRADIENT_ID})" />
+					{/if}
+
+					{#if waveformGraphic.waveformPath}
+						<path
+							d={waveformGraphic.waveformPath}
+							fill="none"
+							class="stroke-[var(--color-pattern-note)]"
+							stroke-width="2"
+							stroke-linejoin="miter"
+							vector-effect="non-scaling-stroke"
+							opacity="0.95" />
+					{/if}
+
+					{#each waveformGraphic.bars as bar (bar.index)}
+						{@const dotRadius = symmetricDotRadius(highlightedStepIndex === bar.index)}
+						<ellipse
+							cx={bar.centerX}
+							cy={bar.centerY}
+							rx={dotRadius.rx}
+							ry={dotRadius.ry}
+							class={highlightedStepIndex === bar.index
+								? 'fill-[var(--color-app-on-primary)] stroke-[var(--color-app-primary)]'
+								: 'fill-[var(--color-pattern-note)] stroke-[var(--color-app-surface)]'}
+							stroke-width="1.25"
+							vector-effect="non-scaling-stroke" />
+					{/each}
+				</svg>
+			</div>
+			<div
+				class="flex w-9 shrink-0 flex-col border-l border-[var(--color-app-border)] bg-[var(--color-app-surface-secondary)]">
+				<button
+					type="button"
+					class="flex flex-1 cursor-pointer items-center justify-center border-b border-[var(--color-app-border)] text-[var(--color-app-text-muted)] transition-colors hover:bg-[var(--color-app-surface-hover)] hover:text-[var(--color-pattern-note)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[var(--color-app-surface-secondary)] disabled:hover:text-[var(--color-app-text-muted)]"
+					disabled={!canRemoveStep}
+					title={canRemoveStep
+						? `Remove last ${stepSingularLabel}`
+						: `Minimum ${AY_TIMER_WAVEFORM_MIN_LENGTH} ${stepSingularLabel}`}
+					aria-label="Remove waveform step"
+					onclick={handleRemoveStep}>
+					<IconCarbonSubtract class={stepButtonIconClass} />
+				</button>
+				<button
+					type="button"
+					class="flex flex-1 cursor-pointer items-center justify-center text-[var(--color-app-text-muted)] transition-colors hover:bg-[var(--color-app-surface-hover)] hover:text-[var(--color-pattern-note)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[var(--color-app-surface-secondary)] disabled:hover:text-[var(--color-app-text-muted)]"
+					disabled={!canAppendStep}
+					title={canAppendStep
+						? `Add ${stepSingularLabel}`
+						: `Maximum ${AY_TIMER_WAVEFORM_MAX_LENGTH} ${stepsPluralLabel}`}
+					aria-label="Add waveform step"
+					onclick={handleAppendStep}>
+					<IconCarbonAdd class={stepButtonIconClass} />
+				</button>
+			</div>
 		</div>
 	{/snippet}
 </AyTimerEditorPanel>
+<InstrumentMacroHoverTooltip
+	visible={shapeTooltip !== null}
+	x={shapePointer?.x ?? 0}
+	y={shapePointer?.y ?? 0}
+	label={shapeTooltip ? `Step ${(highlightedStepIndex ?? 0) + 1} · ${shapeTooltip.heading}` : ''}
+	accentColor="var(--color-pattern-envelope)"
+	rich={shapeTooltip} />

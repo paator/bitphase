@@ -111,10 +111,8 @@
 	import { PatternTemplateParser } from '../../services/pattern/editing/pattern-template-parsing';
 	import { ContextMenu } from '../Menu';
 	import InstrumentMacroHoverTooltip from '../Instruments/InstrumentMacroHoverTooltip.svelte';
-	import { saaEnvelopeColumnTooltip } from '../../chips/saa/envelope';
-	import { saaNoiseColumnTooltip } from '../../chips/saa/noise';
 	import { saaHeaderRoutes } from '../../chips/saa/header-routes';
-	import type { InstrumentMacroValueTooltip } from '../../chips/base/instrument-macros';
+	import type { PatternColumnTooltip } from '../../chips/base/column-tooltip';
 	import type { MenuItem } from '../Menu/types';
 	import {
 		ACTION_PLAY_FROM_ROW,
@@ -2304,17 +2302,28 @@
 		else startAutoScrollX(direction);
 	}
 
+	const COLUMN_HOVER_DELAY_MS = 200;
+
 	let isHoveringLabel = $state(false);
-	let columnHover = $state<{
-		x: number;
-		y: number;
-		label: string;
-		accentColor: string;
-		rich: InstrumentMacroValueTooltip;
-	} | null>(null);
+	let columnHover = $state<(PatternColumnTooltip & { x: number; y: number }) | null>(null);
+	let columnHoverTarget = '';
+	let columnHoverTimer: ReturnType<typeof setTimeout> | null = null;
+
+	function clearColumnHover(): void {
+		if (columnHoverTimer !== null) {
+			clearTimeout(columnHoverTimer);
+			columnHoverTimer = null;
+		}
+		columnHoverTarget = '';
+		columnHover = null;
+	}
+
+	$effect(() => () => {
+		if (columnHoverTimer !== null) clearTimeout(columnHoverTimer);
+	});
 
 	function handleMouseLeave(): void {
-		columnHover = null;
+		clearColumnHover();
 		if (canvas) {
 			canvas.style.cursor = 'default';
 			isHoveringLabel = false;
@@ -2323,11 +2332,14 @@
 
 	function columnCellAt(
 		x: number,
-		y: number
+		y: number,
+		fields: ReadonlySet<string>
 	): {
 		pattern: Pattern;
 		row: number;
-		fieldKey: 'env0' | 'env1' | 'noise0' | 'noise1';
+		fieldKey: string;
+		charIndex: number;
+		rowString: string;
 	} | null {
 		if (!canvas || !currentPattern || !renderer || !textParser) return null;
 		if (y <= lineHeight) return null;
@@ -2345,50 +2357,84 @@
 		if (!closestRow) return null;
 		const pattern = patterns.find((item) => item.id === closestRow.patternIndex);
 		if (!pattern) return null;
-		const positions = getCellPositions(
-			getPatternRowData(pattern, closestRow.rowIndex),
-			closestRow.rowIndex
+		const rowString = getPatternRowData(pattern, closestRow.rowIndex);
+		const positions = getCellPositions(rowString, closestRow.rowIndex);
+		const hit = columnHoverFieldAtX(positions, x, Math.round(lineHeight * 0.4), fields);
+		if (!hit) return null;
+		return {
+			pattern,
+			row: closestRow.rowIndex,
+			fieldKey: hit.fieldKey,
+			charIndex: hit.charIndex,
+			rowString
+		};
+	}
+
+	function columnHoverValue(
+		pattern: Pattern,
+		row: number,
+		fieldKey: string,
+		charIndex: number,
+		rowString: string
+	): { value: number; channelLabel: string | null } {
+		if (schema.globalFields?.[fieldKey]) {
+			const raw = pattern.patternRows[row]?.[fieldKey];
+			return { value: typeof raw === 'number' ? raw : 0, channelLabel: null };
+		}
+		const channelIndex = PatternTemplateParser.calculateChannelIndexForField(
+			fieldKey,
+			charIndex,
+			rowString,
+			schema,
+			getPatternEffectColumnCounts(pattern),
+			projectStore.songs[songIndex]?.virtualChannelMap
 		);
-		const fieldKey = columnHoverFieldAtX(positions, x, Math.round(lineHeight * 0.4));
-		if (!fieldKey) return null;
-		return { pattern, row: closestRow.rowIndex, fieldKey };
+		const channel = pattern.channels[channelIndex];
+		const raw = channel?.rows[row]?.[fieldKey];
+		return {
+			value: typeof raw === 'number' ? raw : 0,
+			channelLabel: channel?.label ?? null
+		};
 	}
 
 	function updateColumnHover(clientX: number, clientY: number, x: number, y: number): void {
-		if (schema.chipType !== 'saa' || mouseDownCell || playbackStore.isPlaying) {
-			columnHover = null;
+		const fields = chip.patternColumnHoverFields;
+		const tooltipFor = chip.patternColumnTooltip;
+		if (!fields || !tooltipFor || mouseDownCell || playbackStore.isPlaying) {
+			clearColumnHover();
 			return;
 		}
-		const hit = columnCellAt(x, y);
+		const hit = columnCellAt(x, y, new Set(fields));
 		if (!hit) {
-			columnHover = null;
+			clearColumnHover();
 			return;
 		}
-		const { pattern, row, fieldKey } = hit;
-		const raw = pattern.patternRows[row]?.[fieldKey];
-		const value = typeof raw === 'number' ? raw : 0;
-		if (fieldKey === 'noise0' || fieldKey === 'noise1') {
-			const driver = fieldKey === 'noise0' ? 'A' : 'D';
-			const group = fieldKey === 'noise0' ? 'A-C' : 'D-F';
-			const rich = saaNoiseColumnTooltip(value, driver);
-			columnHover = {
-				x: clientX,
-				y: clientY,
-				label: `Noise ${group} · ${rich.heading}`,
-				accentColor: 'var(--color-pattern-noise)',
-				rich
-			};
+		const located = columnHoverValue(
+			hit.pattern,
+			hit.row,
+			hit.fieldKey,
+			hit.charIndex,
+			hit.rowString
+		);
+		const tip = tooltipFor(hit.fieldKey, located.value, located.channelLabel);
+		if (!tip) {
+			clearColumnHover();
 			return;
 		}
-		const rich = saaEnvelopeColumnTooltip(value);
-		const channel = fieldKey === 'env0' ? 'C' : 'F';
-		columnHover = {
-			x: clientX,
-			y: clientY,
-			label: `Envelope ${channel} · ${rich.heading}`,
-			accentColor: 'var(--color-pattern-envelope)',
-			rich
-		};
+		const target = `${hit.pattern.id}:${hit.row}:${hit.fieldKey}:${hit.charIndex}`;
+		if (target === columnHoverTarget) {
+			if (columnHover) columnHover = { ...columnHover, x: clientX, y: clientY };
+			return;
+		}
+		if (columnHoverTimer !== null) clearTimeout(columnHoverTimer);
+		columnHover = null;
+		columnHoverTarget = target;
+		const origin = { x: clientX, y: clientY };
+		columnHoverTimer = setTimeout(() => {
+			columnHoverTimer = null;
+			if (columnHoverTarget !== target) return;
+			columnHover = { ...tip, ...origin };
+		}, COLUMN_HOVER_DELAY_MS);
 	}
 
 	function handleMouseEnter(event: MouseEvent): void {
@@ -2458,7 +2504,7 @@
 	}
 
 	function handleCanvasMouseDown(event: MouseEvent): void {
-		columnHover = null;
+		clearColumnHover();
 		if (!canvas || !currentPattern || !renderer || !textParser) return;
 		if (event.button === 2) return;
 

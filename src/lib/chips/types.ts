@@ -7,6 +7,7 @@ import type { ResourceLoader } from './base/resource-loader';
 import type { Component } from 'svelte';
 import type { ChipPlaybackDebugSpec } from './base/playback-debug';
 import type { PianoEffectGesture } from './base/piano-effect-gesture';
+import type { PatternColumnTooltip } from './base/column-tooltip';
 
 import type { Instrument } from '../models/song';
 import type { GenericPattern } from '../models/song/generic';
@@ -43,4 +44,10 @@ export interface Chip {
 		semitones: number,
 		tuningTable: number[]
 	) => void;
+	patternColumnHoverFields?: readonly string[];
+	patternColumnTooltip?: (
+		fieldKey: string,
+		value: number,
+		channelLabel: string | null
+	) => PatternColumnTooltip | null;
 }
