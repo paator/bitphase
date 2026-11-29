@@ -93,9 +93,11 @@
 		MAX_CHANNEL_EFFECT_COLUMNS,
 		MIN_CHANNEL_EFFECT_COLUMNS,
 		getPatternEffectColumnCounts,
+		isEffectFieldKey,
 		resolveChannelEffectColumnCount,
 		schemaHasChannelEffects
 	} from '../../chips/base/channel-effect-columns';
+	import { getEffectFromPattern } from '../../chips/base/effect-status';
 	import {
 		SelectionBoundsService,
 		type SelectionBounds
@@ -112,7 +114,10 @@
 	import { ContextMenu } from '../Menu';
 	import InstrumentMacroHoverTooltip from '../Instruments/InstrumentMacroHoverTooltip.svelte';
 	import { saaHeaderRoutes } from '../../chips/saa/header-routes';
-	import type { PatternColumnTooltip } from '../../chips/base/column-tooltip';
+	import {
+		patternFieldTooltip,
+		type PatternColumnTooltip
+	} from '../../chips/base/column-tooltip';
 	import type { MenuItem } from '../Menu/types';
 	import {
 		ACTION_PLAY_FROM_ROW,
@@ -2302,25 +2307,12 @@
 		else startAutoScrollX(direction);
 	}
 
-	const COLUMN_HOVER_DELAY_MS = 200;
-
 	let isHoveringLabel = $state(false);
 	let columnHover = $state<(PatternColumnTooltip & { x: number; y: number }) | null>(null);
-	let columnHoverTarget = '';
-	let columnHoverTimer: ReturnType<typeof setTimeout> | null = null;
 
 	function clearColumnHover(): void {
-		if (columnHoverTimer !== null) {
-			clearTimeout(columnHoverTimer);
-			columnHoverTimer = null;
-		}
-		columnHoverTarget = '';
 		columnHover = null;
 	}
-
-	$effect(() => () => {
-		if (columnHoverTimer !== null) clearTimeout(columnHoverTimer);
-	});
 
 	function handleMouseLeave(): void {
 		clearColumnHover();
@@ -2332,8 +2324,7 @@
 
 	function columnCellAt(
 		x: number,
-		y: number,
-		fields: ReadonlySet<string>
+		y: number
 	): {
 		pattern: Pattern;
 		row: number;
@@ -2359,7 +2350,7 @@
 		if (!pattern) return null;
 		const rowString = getPatternRowData(pattern, closestRow.rowIndex);
 		const positions = getCellPositions(rowString, closestRow.rowIndex);
-		const hit = columnHoverFieldAtX(positions, x, Math.round(lineHeight * 0.4), fields);
+		const hit = columnHoverFieldAtX(positions, x, Math.round(lineHeight * 0.4));
 		if (!hit) return null;
 		return {
 			pattern,
@@ -2376,65 +2367,54 @@
 		fieldKey: string,
 		charIndex: number,
 		rowString: string
-	): { value: number; channelLabel: string | null } {
-		if (schema.globalFields?.[fieldKey]) {
-			const raw = pattern.patternRows[row]?.[fieldKey];
-			return { value: typeof raw === 'number' ? raw : 0, channelLabel: null };
+	): unknown {
+		const global = Boolean(schema.globalFields?.[fieldKey]);
+		if (global && !isEffectFieldKey(fieldKey)) {
+			return pattern.patternRows[row]?.[fieldKey] ?? null;
 		}
-		const channelIndex = PatternTemplateParser.calculateChannelIndexForField(
-			fieldKey,
-			charIndex,
-			rowString,
-			schema,
-			getPatternEffectColumnCounts(pattern),
-			projectStore.songs[songIndex]?.virtualChannelMap
-		);
-		const channel = pattern.channels[channelIndex];
-		const raw = channel?.rows[row]?.[fieldKey];
-		return {
-			value: typeof raw === 'number' ? raw : 0,
-			channelLabel: channel?.label ?? null
-		};
+		const channelIndex = global
+			? 0
+			: PatternTemplateParser.calculateChannelIndexForField(
+					fieldKey,
+					charIndex,
+					rowString,
+					schema,
+					getPatternEffectColumnCounts(pattern),
+					projectStore.songs[songIndex]?.virtualChannelMap
+				);
+		if (isEffectFieldKey(fieldKey)) {
+			return getEffectFromPattern(pattern, row, fieldKey, channelIndex);
+		}
+		return pattern.channels[channelIndex]?.rows[row]?.[fieldKey] ?? null;
 	}
 
 	function updateColumnHover(clientX: number, clientY: number, x: number, y: number): void {
-		const fields = chip.patternColumnHoverFields;
-		const tooltipFor = chip.patternColumnTooltip;
-		if (!fields || !tooltipFor || mouseDownCell || playbackStore.isPlaying) {
+		if (mouseDownCell || playbackStore.isPlaying) {
 			clearColumnHover();
 			return;
 		}
-		const hit = columnCellAt(x, y, new Set(fields));
+		const hit = columnCellAt(x, y);
 		if (!hit) {
 			clearColumnHover();
 			return;
 		}
-		const located = columnHoverValue(
+		const value = columnHoverValue(
 			hit.pattern,
 			hit.row,
 			hit.fieldKey,
 			hit.charIndex,
 			hit.rowString
 		);
-		const tip = tooltipFor(hit.fieldKey, located.value, located.channelLabel);
-		if (!tip) {
-			clearColumnHover();
-			return;
-		}
-		const target = `${hit.pattern.id}:${hit.row}:${hit.fieldKey}:${hit.charIndex}`;
-		if (target === columnHoverTarget) {
-			if (columnHover) columnHover = { ...columnHover, x: clientX, y: clientY };
-			return;
-		}
-		if (columnHoverTimer !== null) clearTimeout(columnHoverTimer);
-		columnHover = null;
-		columnHoverTarget = target;
-		const origin = { x: clientX, y: clientY };
-		columnHoverTimer = setTimeout(() => {
-			columnHoverTimer = null;
-			if (columnHoverTarget !== target) return;
-			columnHover = { ...tip, ...origin };
-		}, COLUMN_HOVER_DELAY_MS);
+		const numeric = typeof value === 'number' ? value : 0;
+		const tip =
+			chip.patternColumnTooltip?.(hit.fieldKey, numeric) ??
+			patternFieldTooltip(schema, hit.fieldKey, value, {
+				tables,
+				instruments,
+				asHex: settingsStore.hexNumerals,
+				describeEffect: chip.describeEffect
+			});
+		columnHover = { ...tip, x: clientX, y: clientY };
 	}
 
 	function handleMouseEnter(event: MouseEvent): void {
@@ -3996,6 +3976,8 @@
 			x={columnHover?.x ?? 0}
 			y={columnHover?.y ?? 0}
 			label={columnHover?.label ?? ''}
+			value={columnHover?.value ?? ''}
+			detail={columnHover?.detail ?? ''}
 			accentColor={columnHover?.accentColor}
 			rich={columnHover?.rich ?? null} />
 

@@ -60,8 +60,6 @@ const SHAPE_LEVELS: Array<readonly number[] | null> = [
 
 const SHAPE_HINT = '1-3 decay once. 4-7 attack once. 8-E loop or hold. F turns the envelope off.';
 
-export const AY_PATTERN_COLUMN_HOVER_FIELDS = ['envelopeShape'] as const;
-
 function legend(active: number | null): InstrumentMacroTooltipLegend[] {
 	const items: InstrumentMacroTooltipLegend[] = [];
 	for (let shape = 0; shape < 16; shape++) {
@@ -133,14 +131,12 @@ export function ayEnvelopeSyncbuzzerTooltip(value: number): InstrumentMacroValue
 
 export function ayPatternColumnTooltip(
 	fieldKey: string,
-	value: number,
-	channelLabel: string | null
+	value: number
 ): PatternColumnTooltip | null {
 	if (fieldKey !== 'envelopeShape') return null;
 	const rich = ayEnvelopeColumnTooltip(value);
-	const channel = channelLabel ? ` ${channelLabel}` : '';
 	return {
-		label: `Envelope${channel} · ${rich.heading}`,
+		label: `Envelope · ${rich.heading}`,
 		accentColor: 'var(--color-pattern-envelope)',
 		rich
 	};

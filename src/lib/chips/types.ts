@@ -44,10 +44,5 @@ export interface Chip {
 		semitones: number,
 		tuningTable: number[]
 	) => void;
-	patternColumnHoverFields?: readonly string[];
-	patternColumnTooltip?: (
-		fieldKey: string,
-		value: number,
-		channelLabel: string | null
-	) => PatternColumnTooltip | null;
+	patternColumnTooltip?: (fieldKey: string, value: number) => PatternColumnTooltip | null;
 }

@@ -56,10 +56,10 @@ describe('AY envelope tooltips', () => {
 		expect(ayEnvelopeSyncbuzzerTooltip(15).detail).toBe('Off');
 	});
 
-	it('labels the pattern column with the channel', () => {
-		const tip = ayPatternColumnTooltip('envelopeShape', 12, 'B');
-		expect(tip?.label).toBe('Envelope B · C');
+	it('labels the pattern column with the shape', () => {
+		const tip = ayPatternColumnTooltip('envelopeShape', 12);
+		expect(tip?.label).toBe('Envelope · C');
 		expect(tip?.rich.detail).toBe('Attack, repeating');
-		expect(ayPatternColumnTooltip('volume', 12, 'A')).toBeNull();
+		expect(ayPatternColumnTooltip('volume', 12)).toBeNull();
 	});
 });

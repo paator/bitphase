@@ -7,6 +7,7 @@
 		x = 0,
 		y = 0,
 		label,
+		value = '',
 		detail = '',
 		accentColor,
 		rich = null
@@ -15,6 +16,7 @@
 		x?: number;
 		y?: number;
 		label: string;
+		value?: string;
 		detail?: string;
 		accentColor?: string;
 		rich?: InstrumentMacroValueTooltip | null;
@@ -44,7 +46,11 @@
 			: 'max-w-56'}"
 		style:left="{x + 14}px"
 		style:top="{y + 14}px">
-		<div class="text-[0.65rem] font-medium" style:color={accentColor}>{label}</div>
+		<div class="text-[0.65rem] font-medium" style:color={accentColor}>
+			{label}{#if value && !rich}<span
+					class="font-mono font-normal text-[var(--color-app-text)]">&nbsp;{value}</span
+				>{/if}
+		</div>
 		{#if rich}
 			<div class="text-[0.6rem] text-[var(--color-app-text-secondary)]">{rich.detail}</div>
 			{#if rich.icon === 'music'}
@@ -110,7 +116,9 @@
 				</p>
 			{/if}
 		{:else if detail}
-			<div class="text-[0.6rem] text-[var(--color-app-text-muted)]">{detail}</div>
+			<div class="text-[0.6rem] whitespace-pre-line text-[var(--color-app-text-muted)]">
+				{detail}
+			</div>
 		{/if}
 	</div>
 {/if}

@@ -38,6 +38,11 @@ describe('columnHoverFieldAtX', () => {
 		expect(columnHoverFieldAtX(cells, 126, 8, SAA_FIELDS)).toBeNull();
 	});
 
+	it('covers every field when no set is given', () => {
+		expect(columnHoverFieldAtX(cells, 70, 8)?.fieldKey).toBe('note');
+		expect(columnHoverFieldAtX(cells, 130, 8)?.fieldKey).toBe('instrument');
+	});
+
 	it('picks the envelope digit on the channel under the pointer', () => {
 		const shapes = [
 			cell(20, 8, 'envelopeShape', 10),

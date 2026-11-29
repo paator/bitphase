@@ -8,7 +8,7 @@ import { AY_PLAYBACK_DEBUG } from './playback-debug';
 import { copyAyInstrumentFields } from './instrument';
 import { describeAyEffect, listAyEffectStatusHints } from './effects';
 import { transposeAyAdditionalPitch } from './transpose';
-import { AY_PATTERN_COLUMN_HOVER_FIELDS, ayPatternColumnTooltip } from './envelope';
+import { ayPatternColumnTooltip } from './envelope';
 import type { Chip } from '../types';
 
 export const AY_CHIP: Chip = {
@@ -28,7 +28,6 @@ export const AY_CHIP: Chip = {
 	describeEffect: describeAyEffect,
 	listEffectStatusHints: listAyEffectStatusHints,
 	transposeAdditionalPitch: transposeAyAdditionalPitch,
-	patternColumnHoverFields: AY_PATTERN_COLUMN_HOVER_FIELDS,
 	patternColumnTooltip: ayPatternColumnTooltip
 };
 

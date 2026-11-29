@@ -25,13 +25,13 @@ export function columnHoverFieldAtX(
 	cells: readonly CellPosition[],
 	x: number,
 	pad: number,
-	fields: ReadonlySet<string>
+	fields?: ReadonlySet<string>
 ): ColumnHoverHit | null {
 	let best: { fieldKey: string; charIndex: number; distance: number } | null = null;
 	let index = 0;
 	while (index < cells.length) {
 		const fieldKey = cells[index]?.fieldKey;
-		if (!fieldKey || !fields.has(fieldKey)) {
+		if (!fieldKey || (fields && !fields.has(fieldKey))) {
 			index += 1;
 			continue;
 		}
