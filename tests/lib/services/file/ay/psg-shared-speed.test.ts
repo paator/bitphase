@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AY_CHIP_SCHEMA } from '@/lib/chips/ay/schema';
 import { Effect, EffectType, Pattern, Song } from '@/lib/models/song';
-import { Project } from '@/lib/models/project';
+import { Project, Table } from '@/lib/models/project';
 import { decodePsgFrames } from '@/lib/services/file/ay/psg-frames';
 import {
 	captureSongRegisterFrames,
@@ -71,5 +71,44 @@ describe('shared PSG speed', () => {
 		const lengths = buffers.map((buffer) => decodePsgFrames(new Uint8Array(buffer)).length);
 
 		expect(lengths).toEqual([7, 7]);
+	});
+
+	it('applies a speed command on the last of three AY chips to every PSG', async () => {
+		const modules = await loadModules();
+		const changed = new Pattern(0, 2, AY_CHIP_SCHEMA);
+		changed.channels[0]!.rows[0]!.effects = [new Effect(EffectType.Speed, 0, 1)];
+		const songs = [0, 1, 2].map((index) =>
+			aySong(index === 2 ? changed : new Pattern(0, 2, AY_CHIP_SCHEMA))
+		);
+		const project = new Project('shared speed', '', songs, 0, [0], [], {}, [], 3);
+		const buffers = await generateSharedPSGBuffers(project, [0, 1, 2], { modules });
+		const lengths = buffers.map((buffer) => decodePsgFrames(new Uint8Array(buffer)).length);
+
+		expect(lengths).toEqual([2, 2, 2]);
+	});
+
+	it('steps a speed table from one chip across every PSG', async () => {
+		const modules = await loadModules();
+		const quiet = new Pattern(0, 3, AY_CHIP_SCHEMA);
+		const changed = new Pattern(0, 3, AY_CHIP_SCHEMA);
+		changed.channels[0]!.rows[0]!.effects = [new Effect(EffectType.Speed, 0, 0, 1)];
+		const project = new Project(
+			'shared speed',
+			'',
+			[aySong(quiet), aySong(changed)],
+			0,
+			[0],
+			[new Table(1, [1, 8], 0)],
+			{},
+			[],
+			4
+		);
+		const buffers = await generateSharedPSGBuffers(project, [0, 1], { modules });
+		const lengths = buffers.map((buffer) => decodePsgFrames(new Uint8Array(buffer)).length);
+
+		expect(lengths).toEqual([10, 10]);
+
+		const alone = await captureSongRegisterFrames(project, 0, { modules });
+		expect(alone.frames).toHaveLength(12);
 	});
 });

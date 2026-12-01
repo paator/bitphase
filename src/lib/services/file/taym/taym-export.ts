@@ -2,9 +2,10 @@ import type { Project } from '../../../models/project';
 import { downloadFile, sanitizeFilename } from '../../../utils/file-download';
 import JSZip from 'jszip';
 import {
-	captureSongRegisterFrames,
+	captureSharedAyRegisterFrames,
 	type GenerateCaptureOptions,
-	type PsgExportModules
+	type PsgExportModules,
+	type SongCaptureResult
 } from '../ay/psg-export';
 import { buildTaymFromCapture } from './taym-builder';
 import { buildTaymMetadata } from './taym-metadata';
@@ -61,15 +62,12 @@ export function resolveSingleAyTaymSongIndex(project: Project, songIndex: number
 	return aySongIndices.length === 1 ? aySongIndices[0]! : songIndex;
 }
 
-export async function generateTaymFile(
+function buildTaymBuffer(
 	project: Project,
-	songIndex: number = 0,
+	songIndex: number,
+	capture: SongCaptureResult,
 	options?: TaymExportOptions
-): Promise<ArrayBuffer> {
-	const capture = await captureSongRegisterFrames(project, songIndex, {
-		...options,
-		captureDigiSamples: true
-	});
+): ArrayBuffer {
 	const song = project.songs[songIndex];
 	const metadata = song ? buildTaymMetadata(project, song) : undefined;
 	const loopFrame = resolveLoopFrame(
@@ -84,6 +82,30 @@ export async function generateTaymFile(
 			timerMode: options?.timerMode,
 			loopFrame: loopFrame ?? undefined
 		})
+	);
+}
+
+export async function generateTaymFile(
+	project: Project,
+	songIndex: number = 0,
+	options?: TaymExportOptions
+): Promise<ArrayBuffer> {
+	const files = await generateSharedTaymFiles(project, [songIndex], options);
+	return files[0]!;
+}
+
+export async function generateSharedTaymFiles(
+	project: Project,
+	songIndices: number[],
+	options?: TaymExportOptions
+): Promise<ArrayBuffer[]> {
+	const indices = songIndices.length > 0 ? songIndices : [0];
+	const captures = await captureSharedAyRegisterFrames(project, indices, {
+		...options,
+		captureDigiSamples: true
+	});
+	return captures.map((capture, index) =>
+		buildTaymBuffer(project, indices[index]!, capture, options)
 	);
 }
 
@@ -111,15 +133,17 @@ export async function exportToTaym(
 
 		if (aySongIndices.length > 1) {
 			const zip = new JSZip();
-			for (let index = 0; index < aySongIndices.length; index++) {
+			onProgress?.(20, `Generating ${aySongIndices.length} TAYMs...`);
+			const files = await generateSharedTaymFiles(project, aySongIndices, {
+				modules,
+				onProgress,
+				abortSignal
+			});
+			for (let index = 0; index < files.length; index++) {
 				if (abortSignal?.aborted) {
 					throw new Error('Export cancelled');
 				}
-				const currentSongIndex = aySongIndices[index]!;
-				const startProgress = 10 + (index / aySongIndices.length) * 80;
-				onProgress?.(startProgress, `Generating TAYM ${index + 1}/${aySongIndices.length}...`);
-				const taym = await generateTaymFile(project, currentSongIndex, { modules });
-				zip.file(`${sanitizedFilename}_ay${index + 1}.taym`, taym);
+				zip.file(`${sanitizedFilename}_ay${index + 1}.taym`, files[index]!);
 			}
 
 			onProgress?.(95, 'Creating ZIP archive...');

@@ -793,18 +793,18 @@ export async function generatePSGBuffer(
 	return encodePSG(capture.frames.map((frame) => frame.registers));
 }
 
-export async function generateSharedPSGBuffers(
+export async function captureSharedAyRegisterFrames(
 	project: Project,
 	songIndices: number[],
 	options?: GenerateCaptureOptions
-): Promise<ArrayBuffer[]> {
+): Promise<SongCaptureResult[]> {
 	if (songIndices.length <= 1) {
 		const songIndex = songIndices[0] ?? 0;
-		return [await generatePSGBuffer(project, songIndex, options)];
+		return [await captureSongRegisterFrames(project, songIndex, options)];
 	}
 
 	const { modules, captureDigiSamples } = await loadPsgExportModules(options);
-	const captures = await psgExportService.captureSharedAySongs(
+	return psgExportService.captureSharedAySongs(
 		project,
 		songIndices,
 		modules,
@@ -812,6 +812,14 @@ export async function generateSharedPSGBuffers(
 		options?.abortSignal,
 		{ captureDigiSamples }
 	);
+}
+
+export async function generateSharedPSGBuffers(
+	project: Project,
+	songIndices: number[],
+	options?: GenerateCaptureOptions
+): Promise<ArrayBuffer[]> {
+	const captures = await captureSharedAyRegisterFrames(project, songIndices, options);
 	return captures.map((capture) => encodePSG(capture.frames.map((frame) => frame.registers)));
 }
 

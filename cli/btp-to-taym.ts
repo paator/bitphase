@@ -5,7 +5,7 @@ import { loadBtpFromFile } from './btp-loader';
 import { FileSystemResourceLoader } from './resource-loader-node';
 import { ensureCoreRegistry } from '../src/lib/chips/registry-core';
 import type { PsgExportModules } from '../src/lib/services/file/ay/psg-export';
-import { generateTaymFile } from '../src/lib/services/file/taym/taym-export';
+import { generateSharedTaymFiles } from '../src/lib/services/file/taym/taym-export';
 import type { TaymTimerMode } from '../src/lib/services/file/taym/taym-export-timers';
 import type { Project } from '../src/lib/models/project';
 
@@ -115,14 +115,16 @@ async function main(): Promise<void> {
 		}
 
 		const multipleSongs = aySongIndices.length > 1;
+		process.stderr.write(`Generating ${aySongIndices.length} TAYM file(s)...\n`);
+		const files = await generateSharedTaymFiles(project, aySongIndices, {
+			modules,
+			timerMode
+		});
 
-		for (let index = 0; index < aySongIndices.length; index++) {
-			const songIndex = aySongIndices[index]!;
-			process.stderr.write(`\r[${index + 1}/${aySongIndices.length}] Generating TAYM...    `);
-			const taym = await generateTaymFile(project, songIndex, { modules, timerMode });
+		for (let index = 0; index < files.length; index++) {
 			const base = multipleSongs ? `${outputBase}_ay${index + 1}` : outputBase;
-			fs.writeFileSync(`${base}.taym`, Buffer.from(taym));
-			console.error(`\nWrote: ${base}.taym`);
+			fs.writeFileSync(`${base}.taym`, Buffer.from(files[index]!));
+			console.error(`Wrote: ${base}.taym`);
 		}
 	} catch (error) {
 		console.error('\nError:', error instanceof Error ? error.message : error);
