@@ -1,4 +1,4 @@
-import { saaEnvelopeByteFromCode } from '../../../../public/saa/saa-levels.js';
+import { saaEnvelopeByteFromCode } from './levels';
 import { sampleInstrumentMacroIndex } from '../../../../public/tracker/tracker-instrument-macros.js';
 import type { ChannelHeaderRoute, ChannelHeaderRouteProvider } from '../base/header-route';
 import {

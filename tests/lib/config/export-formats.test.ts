@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildExportMenuItems } from '../../../src/lib/config/export-formats';
+import { buildExportMenuItems, getExportFormat } from '../../../src/lib/config/export-formats';
 import { buildChipConfiguration } from '../../../src/lib/services/file/chip-configuration';
 
 describe('export formats', () => {
@@ -67,6 +67,19 @@ describe('export formats', () => {
 		).not.toContain('VGM');
 		expect(
 			buildExportMenuItems(buildChipConfiguration(['saa', 'saa', 'saa'])).map((i) => i.label)
+		).not.toContain('VGM');
+	});
+
+	it('looks up zip exports by their own ids', () => {
+		expect(getExportFormat('psg')?.label).toBe('PSG');
+		expect(getExportFormat('psg-zip')?.label).toBe('PSG (ZIP)');
+		expect(getExportFormat('taym')?.label).toBe('TAYM');
+		expect(getExportFormat('taym-zip')?.label).toBe('TAYM (ZIP)');
+	});
+
+	it('hides VGM when a song uses a chip without a codec', () => {
+		expect(
+			buildExportMenuItems(buildChipConfiguration(['ay', 'sid'])).map((item) => item.label)
 		).not.toContain('VGM');
 	});
 

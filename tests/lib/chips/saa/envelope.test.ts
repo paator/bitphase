@@ -4,7 +4,7 @@ import {
 	SAA_LEGACY_ENVELOPE_BYTES,
 	saaEnvelopeByteFromCode,
 	saaMigrateLegacyEnvelope
-} from '../../../../public/saa/saa-levels.js';
+} from '@/lib/chips/saa/levels';
 import {
 	describeSaaEnvelope,
 	saaEnvelopeColumnTooltip,

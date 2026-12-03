@@ -3,7 +3,8 @@ import { NES_CHIP as NES_CHIP_CORE } from './core';
 export const NES_CHIP = {
 	...NES_CHIP_CORE,
 	loadInstrumentEditor: () => import('./NESInstrumentEditor.svelte'),
-	loadPreviewRow: () => import('./NESPreviewRow.svelte')
+	loadPreviewRow: () => import('./NESPreviewRow.svelte'),
+	loadEffectReference: () => import('./NESEffectReference.svelte')
 } as const;
 
 export { NESProcessor } from './processor';

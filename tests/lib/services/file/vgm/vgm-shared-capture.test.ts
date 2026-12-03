@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { captureVgmProject } from '@/lib/services/file/vgm/vgm-shared-capture';
+import { generateVgmBuffer } from '@/lib/services/file/vgm/vgm-export';
 import { AY_VGM_CODEC } from '@/lib/services/file/vgm/chips/ay-vgm-codec';
 import { NES_VGM_CODEC } from '@/lib/services/file/vgm/chips/nes-vgm-codec';
 import { SAA_VGM_CODEC } from '@/lib/services/file/vgm/chips/saa-vgm-codec';
@@ -85,6 +86,19 @@ describe('vgm-shared-capture validation', () => {
 		await expect(
 			captureVgmProject(project, [{ codec: SAA_VGM_CODEC, songIndices: [0, 1] }])
 		).rejects.toThrow(/dual SAA/);
+	});
+
+	it('rejects a project that includes a chip without a VGM codec', async () => {
+		const project = {
+			name: 'test',
+			patternOrder: [0],
+			loopPointId: 0,
+			songs: [songStub(), songStub({ chipType: 'sid' })],
+			instruments: [],
+			tables: []
+		} as unknown as Project;
+
+		await expect(generateVgmBuffer(project)).rejects.toThrow(/does not support chip "sid"/);
 	});
 
 	it('rejects a selection without songs', async () => {

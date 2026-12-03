@@ -12,6 +12,12 @@ describe('chip registry', () => {
 		expect(types.size).toBe(CHIP_TYPES.length);
 	});
 
+	it('full registry can load an effect reference for every chip', () => {
+		for (const chip of getAllChips()) {
+			expect(typeof chip.loadEffectReference).toBe('function');
+		}
+	});
+
 	it('full getChipByType matches core getChipByType for identity fields', () => {
 		for (const t of CHIP_TYPES) {
 			const full = getChipByType(t);

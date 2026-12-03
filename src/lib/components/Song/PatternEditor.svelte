@@ -126,14 +126,16 @@
 	import { projectStore } from '../../stores/project.svelte';
 	import { filterInstrumentsForChip } from '../../services/instrument/instrument-filter';
 	import {
-		buildSongCarryOptions,
 		transportPause,
 		transportPlayFromCursor,
 		transportPlayFromPosition,
 		transportPlayPattern,
-		transportTogglePlayback,
-		type SongTransportTarget
+		transportTogglePlayback
 	} from '../../services/audio/song-transport';
+	import {
+		buildPatternSessionCarry,
+		createPatternSessionTransport
+	} from '../../services/pattern/pattern-session-transport';
 	import {
 		getVirtualChannelGroups,
 		getHardwareChannelIndex,
@@ -1073,53 +1075,14 @@
 		isEnterKeyHeld = false;
 	}
 
-	function buildCarryPlayOptions(orderIndex: number, startRow: number) {
+	function transportTarget() {
 		const chipProcessors = services.audioService.chipProcessors;
-		const singleChip = chipProcessors.length <= 1;
-		return buildSongCarryOptions({
-			patternsBySong: projectStore.patterns,
-			patternOrder,
-			tables: projectStore.tables,
-			orderIndex,
-			startRow,
-			focusChipIndex: songIndex,
-			chips: singleChip
-				? [
-						{
-							schema: chip.schema,
-							virtualChannelMap:
-								projectStore.songs[songIndex]?.virtualChannelMap ?? {},
-							patternById: (patternId) => findOrCreatePattern(patternId)
-						}
-					]
-				: chipProcessors.map((processor, index) => ({
-						schema: processor.chip.schema,
-						virtualChannelMap: projectStore.songs[index]?.virtualChannelMap ?? {},
-						patternById: (patternId) =>
-							(projectStore.patterns[index] ?? []).find(
-								(pattern) => pattern.id === patternId
-							)
-					}))
-		});
-	}
-
-	function transportTarget(): SongTransportTarget {
-		return {
-			get audioReady() {
-				return !!chipProcessor?.isAudioNodeAvailable();
-			},
-			get hasPattern() {
-				return currentPattern != null;
-			},
-			get playing() {
-				return services.audioService.playing;
-			},
-			get orderIndex() {
-				return currentPatternOrderIndex;
-			},
-			get row() {
-				return selectedRow;
-			},
+		return createPatternSessionTransport({
+			audioReady: () => !!chipProcessor?.isAudioNodeAvailable(),
+			hasPattern: () => currentPattern != null,
+			playing: () => services.audioService.playing,
+			orderIndex: () => currentPatternOrderIndex,
+			row: () => selectedRow,
 			stop: () => services.audioService.stop(),
 			playFromRow: (row, order, getSpeed, options) =>
 				services.audioService.playFromRow(row, order, getSpeed, options),
@@ -1128,7 +1091,25 @@
 			getSpeedForChip,
 			getSpeedForPlayPattern,
 			fallbackSpeed: () => projectStore.getInitialSpeed(),
-			buildCarry: buildCarryPlayOptions,
+			buildCarry: (orderIndex, startRow) =>
+				buildPatternSessionCarry({
+					singleChip: chipProcessors.length <= 1,
+					songIndex,
+					patternsBySong: projectStore.patterns,
+					patternOrder,
+					tables: projectStore.tables,
+					orderIndex,
+					startRow,
+					focusSchema: chip.schema,
+					focusVirtualChannelMap: projectStore.songs[songIndex]?.virtualChannelMap ?? {},
+					focusPatternById: (patternId) => findOrCreatePattern(patternId),
+					chips: chipProcessors.map((processor, index) => ({
+						schema: processor.chip.schema,
+						virtualChannelMap: projectStore.songs[index]?.virtualChannelMap ?? {},
+						patternById: (patternId) =>
+							(projectStore.patterns[index] ?? []).find((pattern) => pattern.id === patternId)
+					}))
+				}),
 			follow: {
 				armAt: armPlaybackFollow,
 				discardPending: discardPlaybackPending,
@@ -1140,9 +1121,8 @@
 				return services.audioService.getPlayPatternId() !== null
 					? Math.max(0, patternOrder.indexOf(currentPattern.id))
 					: 0;
-			},
-			markPlaying: () => {}
-		};
+			}
+		});
 	}
 
 	export function playFromPosition(orderIndex: number, row: number): void {

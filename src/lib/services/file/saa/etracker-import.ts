@@ -1,7 +1,7 @@
 import { syncSharedEffectColumnLayout } from '../../../chips/base/channel-effect-columns';
 import { applySchemaDefaults } from '../../../chips/base/schema';
 import { resolveSaaTuningTable, SAA_CHIP_SCHEMA, SAA_SAM_CLOCK } from '../../../chips/saa/schema';
-import { saaMigrateLegacyEnvelope } from '../../../../../public/saa/saa-levels.js';
+import { saaMigrateLegacyEnvelope } from '../../../chips/saa/levels';
 import { Project, Table } from '../../../models/project';
 import { Effect, EffectType, Instrument, Note, NoteName, Pattern, Song } from '../../../models/song';
 import { numberToInstrumentId } from '../../../utils/instrument-id';

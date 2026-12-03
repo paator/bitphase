@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { combineSaaLevel } from '../../../../public/saa/saa-levels.js';
+import { combineSaaLevel } from '@/lib/chips/saa/levels';
 import { createDefaultInstrumentMacros } from '@/lib/chips/base/instrument-macros';
 import { SAA_MIXER_MACRO_FIELDS } from '@/lib/chips/saa/mixer-macros';
 

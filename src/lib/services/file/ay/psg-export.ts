@@ -740,7 +740,7 @@ export interface GenerateCaptureOptions {
 	captureDigiSamples?: boolean;
 }
 
-async function loadPsgExportModules(
+export async function loadPsgExportModules(
 	options?: GenerateCaptureOptions
 ): Promise<{ modules: PsgExportModules; captureDigiSamples: boolean }> {
 	const captureDigiSamples = options?.captureDigiSamples === true;

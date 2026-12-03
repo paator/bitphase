@@ -1,4 +1,5 @@
 import type { Song } from '../../../../models/song';
+import { saaPeriodFromCode } from '../../../../chips/saa/levels';
 import { SAA_SAM_CLOCK, resolveSaaTuningTable } from '../../../../chips/saa/schema';
 import type { VgmHeaderChip } from '../vgm-encoder';
 import { VGM_HEADER_SAA1099_CLOCK } from './saa-vgm-commands';
@@ -96,7 +97,6 @@ export class SaaVgmCodec extends PatternFollowingVgmCodec<SaaVgmModules, SaaCapt
 		const { default: SaaVirtualChannelMixer } = await import(
 			`${baseUrl}saa/saa-virtual-channel-mixer.js`
 		);
-		const { saaPeriodFromCode } = await import(`${baseUrl}saa/saa-levels.js`);
 		return {
 			SaaState,
 			TrackerPatternProcessor,

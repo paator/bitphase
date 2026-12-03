@@ -4,9 +4,9 @@ import JSZip from 'jszip';
 import {
 	captureSharedAyRegisterFrames,
 	listAySongIndices,
+	loadPsgExportModules,
 	resolveSingleAySongIndex,
 	type GenerateCaptureOptions,
-	type PsgExportModules,
 	type SongCaptureResult
 } from '../ay/psg-export';
 import { buildTaymFromCapture } from './taym-builder';
@@ -19,33 +19,6 @@ import type { TaymTimerMode } from './taym-export-timers';
 
 export interface TaymExportOptions extends GenerateCaptureOptions {
 	timerMode?: TaymTimerMode;
-}
-
-async function loadPsgExportModules(): Promise<PsgExportModules> {
-	const baseUrl = import.meta.env.BASE_URL;
-	const { default: AyumiState } = await import(/* @vite-ignore */ `${baseUrl}ay/ayumi-state.js`);
-	const { default: TrackerPatternProcessor } = await import(
-		/* @vite-ignore */ `${baseUrl}tracker/tracker-pattern-processor.js`
-	);
-	const { default: AYAudioDriver } = await import(
-		/* @vite-ignore */ `${baseUrl}ay/ay-audio-driver.js`
-	);
-	const { default: AYChipRegisterState } = await import(
-		/* @vite-ignore */ `${baseUrl}ay/ay-chip-register-state.js`
-	);
-	const { default: VirtualChannelMixer } = await import(
-		/* @vite-ignore */ `${baseUrl}ay/virtual-channel-mixer.js`
-	);
-	const samplePlayback = await import(/* @vite-ignore */ `${baseUrl}ay/ay-sample-playback.js`);
-	return {
-		AyumiState,
-		TrackerPatternProcessor,
-		AYAudioDriver,
-		AYChipRegisterState,
-		VirtualChannelMixer,
-		instrumentHasSample: samplePlayback.instrumentHasSample,
-		advanceSamplePosition: samplePlayback.advanceSamplePosition
-	};
 }
 
 export function canExportTaym(config: ChipConfiguration): boolean {
@@ -125,7 +98,7 @@ export async function exportToTaym(
 		}
 
 		onProgress?.(10, 'Loading processor modules...');
-		const modules = await loadPsgExportModules();
+		const { modules } = await loadPsgExportModules({ captureDigiSamples: true });
 		const filename = project.name || 'export';
 		const sanitizedFilename = sanitizeFilename(filename);
 

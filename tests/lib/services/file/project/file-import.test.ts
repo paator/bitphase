@@ -4,7 +4,7 @@ import { FileExportService } from '@/lib/services/file/project/file-export';
 import { normalizeAyInstrumentFields, sampleTimerRowFromInstrument } from '@/lib/chips/ay/instrument';
 import { decodeTimerWaveform } from '@/lib/chips/ay/ay-timer-macros';
 import { Instrument, NoteName } from '@/lib/models/song';
-import { saaMigrateLegacyEnvelope } from '../../../../../public/saa/saa-levels.js';
+import { saaMigrateLegacyEnvelope } from '@/lib/chips/saa/levels';
 
 describe('FileImportService', () => {
 	it('migrates legacy SAA envelope codes through the schema field hook', async () => {

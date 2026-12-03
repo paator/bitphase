@@ -3,7 +3,11 @@ import { LEGACY_CHIP_TYPE } from '../../../chips/chip-registration';
 import { downloadFile, sanitizeFilename } from '../../../utils/file-download';
 import { appendWait, encodeVgm, samplesPerInterrupt, VGM_HEADER_SIZE } from './vgm-encoder';
 import type { VgmStreamEvent } from './vgm-chip-codec';
-import { VGM_CHIP_CODECS, VGM_MAX_CHIPS_PER_TYPE } from './vgm-chip-codecs';
+import {
+	unsupportedVgmChipTypes,
+	VGM_CHIP_CODECS,
+	VGM_MAX_CHIPS_PER_TYPE
+} from './vgm-chip-codecs';
 import {
 	captureVgmProject,
 	type VgmChipSelection,
@@ -22,6 +26,13 @@ function songIndicesForChip(project: Project, chipType: string): number[] {
 }
 
 function selectVgmChips(project: Project): VgmChipSelection[] {
+	const chipTypes = project.songs.flatMap((song) =>
+		song ? [song.chipType || LEGACY_CHIP_TYPE] : []
+	);
+	const unsupported = unsupportedVgmChipTypes(chipTypes);
+	if (unsupported.length > 0) {
+		throw new Error(`VGM export does not support chip "${unsupported[0]}"`);
+	}
 	const selections = VGM_CHIP_CODECS.map((codec) => ({
 		codec,
 		songIndices: songIndicesForChip(project, codec.chipType)

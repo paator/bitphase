@@ -37,6 +37,7 @@ export interface Chip {
 	previewRow?: Component<any>;
 	loadInstrumentEditor?: () => Promise<ChipViewModule>;
 	loadPreviewRow?: () => Promise<ChipViewModule>;
+	loadEffectReference?: () => Promise<ChipViewModule>;
 	playbackDebug?: ChipPlaybackDebugSpec;
 	instrument: ChipInstrumentSpec;
 	hints: ChipEditorHints;

@@ -15,6 +15,7 @@ import type { ResourceLoader } from '../base/resource-loader';
 import { BrowserResourceLoader } from '../base/resource-loader';
 import { filterInstrumentsForChip } from '../../services/instrument/instrument-filter';
 import { resolveSaaTuningTable } from './schema';
+import { saaPeriodFromCode } from './levels';
 import { createSaaSharedTimelineExportLane } from './shared-timeline-export-lane';
 import {
 	renderOfflineSharedTimeline,
@@ -132,7 +133,6 @@ export class SAAChipRenderer implements ChipRenderer {
 			{ default: SaaAudioDriver, resolveSaaHardwareState },
 			{ createSaaSoundEngine },
 			{ default: SaaRegisterState },
-			{ saaPeriodFromCode },
 			{ default: SaaVirtualChannelMixer }
 		] = await Promise.all([
 			this.loader.loadModule<{ default: SaaProcessorModules['SaaState'] }>(
@@ -150,9 +150,6 @@ export class SAAChipRenderer implements ChipRenderer {
 			}>('saa/saa-engine.js'),
 			this.loader.loadModule<{ default: SaaProcessorModules['SaaRegisterState'] }>(
 				'saa/saa-register-state.js'
-			),
-			this.loader.loadModule<{ saaPeriodFromCode: SaaProcessorModules['saaPeriodFromCode'] }>(
-				'saa/saa-levels.js'
 			),
 			this.loader.loadModule<{ default: SaaProcessorModules['SaaVirtualChannelMixer'] }>(
 				'saa/saa-virtual-channel-mixer.js'

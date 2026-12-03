@@ -36,6 +36,10 @@ export class AudioService {
 
 	chipProcessors: ChipProcessor[] = [];
 	private ui: AudioUiHost = silentAudioUiHost;
+	private readonly resumeAudioContext = () => {
+		void this._audioContext?.resume();
+	};
+	private readonly resumeEvents = ['keydown', 'mousedown', 'touchstart', 'touchend'] as const;
 
 	attachUi(host: AudioUiHost): void {
 		this.ui = host;
@@ -47,18 +51,11 @@ export class AudioService {
 			this._masterGainNode.connect(this._audioContext.destination);
 			this._masterGainNode.gain.value = 1.0;
 
-			document.addEventListener('keydown', () => this._audioContext?.resume(), {
-				once: true
-			});
-			document.addEventListener('mousedown', () => this._audioContext?.resume(), {
-				once: true
-			});
-			document.addEventListener('touchstart', () => this._audioContext?.resume(), {
-				once: true
-			});
-			document.addEventListener('touchend', () => this._audioContext?.resume(), {
-				once: true
-			});
+			if (typeof document !== 'undefined') {
+				for (const eventName of this.resumeEvents) {
+					document.addEventListener(eventName, this.resumeAudioContext, { once: true });
+				}
+			}
 		}
 	}
 
@@ -399,6 +396,11 @@ export class AudioService {
 	}
 
 	async dispose() {
+		if (typeof document !== 'undefined') {
+			for (const eventName of this.resumeEvents) {
+				document.removeEventListener(eventName, this.resumeAudioContext);
+			}
+		}
 		if (this._isPlaying) {
 			this.stop();
 		}

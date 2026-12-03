@@ -27,7 +27,7 @@ import {
 	saaNoiseClockByte,
 	saaPeriodFromCode,
 	saaPitchCode
-} from '../../../../public/saa/saa-levels.js';
+} from '@/lib/chips/saa/levels';
 import EffectAlgorithms from '../../../../public/tracker/effect-algorithms.js';
 
 const toneCodes = resolveSaaTuningTable(SAA_SAM_CLOCK, 440);

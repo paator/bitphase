@@ -2,7 +2,7 @@ import { AY_VGM_CODEC } from './chips/ay-vgm-codec';
 import { NES_VGM_CODEC } from './chips/nes-vgm-codec';
 import { SAA_VGM_CODEC } from './chips/saa-vgm-codec';
 import type { AnyVgmChipCodec } from './vgm-chip-codec';
-import { chipCount, type ChipConfiguration } from '../chip-configuration';
+import type { ChipConfiguration } from '../chip-configuration';
 
 export const VGM_MAX_CHIPS_PER_TYPE = 2;
 
@@ -16,10 +16,19 @@ export function getVgmChipCodec(chipType: string): AnyVgmChipCodec | null {
 	return VGM_CHIP_CODECS.find((codec) => codec.chipType === chipType) ?? null;
 }
 
+export function unsupportedVgmChipTypes(chipTypes: Iterable<string>): string[] {
+	const missing: string[] = [];
+	for (const chipType of chipTypes) {
+		if (!getVgmChipCodec(chipType) && !missing.includes(chipType)) {
+			missing.push(chipType);
+		}
+	}
+	return missing;
+}
+
 export function canExportVgm(config: ChipConfiguration): boolean {
-	const counts = VGM_CHIP_CODECS.map((codec) => chipCount(config, codec.chipType));
-	return (
-		counts.every((count) => count <= VGM_MAX_CHIPS_PER_TYPE) &&
-		counts.some((count) => count > 0)
-	);
+	const present = Object.entries(config).filter(([, count]) => count > 0);
+	if (present.length === 0) return false;
+	if (unsupportedVgmChipTypes(present.map(([type]) => type)).length > 0) return false;
+	return present.every(([, count]) => count <= VGM_MAX_CHIPS_PER_TYPE);
 }

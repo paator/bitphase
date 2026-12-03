@@ -1,6 +1,6 @@
 import type { ChipSchema } from '../base/schema';
 import { saaStickyChannelEffectGroup, saaStickyChannelEffectIsShared } from './effects';
-import { saaMigrateLegacyEnvelope } from '../../../../public/saa/saa-levels.js';
+import { saaMigrateLegacyEnvelope } from './levels';
 
 function migrateLoadedEnvelope(value: unknown): unknown {
 	return typeof value === 'number' ? saaMigrateLegacyEnvelope(value) : value;

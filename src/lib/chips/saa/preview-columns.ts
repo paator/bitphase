@@ -1,4 +1,4 @@
-import { saaEnvelopeByteFromCode } from '../../../../public/saa/saa-levels.js';
+import { saaEnvelopeByteFromCode } from './levels';
 import { Effect, Note, NoteName, type Pattern } from '../../models/song';
 import { parseNoteFromString } from '../../utils/note-utils';
 import { sanitizeHexInput } from '../base/preview-row-utils';

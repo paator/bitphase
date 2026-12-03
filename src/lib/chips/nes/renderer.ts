@@ -26,7 +26,7 @@ const SAMPLE_RATE = 44100;
 const DEFAULT_SPEED = 6;
 const DEFAULT_INTERRUPT_FREQUENCY = 50;
 
-type NesSlotLane = {
+export type NesSlotLane = {
 	songIndex: number;
 	song: {
 		patterns: Pattern[];

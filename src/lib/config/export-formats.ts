@@ -54,14 +54,14 @@ const EXPORT_FORMATS: readonly ExportFormat[] = [
 	{ id: 'psg', label: 'PSG', action: 'export-psg', isAvailable: canExportPsg, run: runPsg },
 	{ id: 'taym', label: 'TAYM', action: 'export-taym', isAvailable: canExportTaym, run: runTaym },
 	{
-		id: 'psg',
+		id: 'psg-zip',
 		label: 'PSG (ZIP)',
 		action: 'export-psg-zip',
 		isAvailable: canExportPsgZip,
 		run: runPsg
 	},
 	{
-		id: 'taym',
+		id: 'taym-zip',
 		label: 'TAYM (ZIP)',
 		action: 'export-taym-zip',
 		isAvailable: canExportTaymZip,

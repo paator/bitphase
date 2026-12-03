@@ -118,6 +118,22 @@ describe('AudioService chip setup', () => {
 		vi.unstubAllGlobals();
 	});
 
+	it('removes resume listeners when disposed', async () => {
+		const add = vi.spyOn(document, 'addEventListener');
+		const remove = vi.spyOn(document, 'removeEventListener');
+		const created = new AudioService();
+		const resumeEvents = ['keydown', 'mousedown', 'touchstart', 'touchend'];
+		expect(add.mock.calls.filter(([type]) => resumeEvents.includes(String(type)))).toHaveLength(4);
+
+		await created.dispose();
+
+		expect(remove.mock.calls.filter(([type]) => resumeEvents.includes(String(type)))).toHaveLength(
+			4
+		);
+		add.mockRestore();
+		remove.mockRestore();
+	});
+
 	it('keeps the song slot aligned when the first load fails and the retry succeeds', async () => {
 		failFetches = 1;
 		const { chip, indexes } = createChip();

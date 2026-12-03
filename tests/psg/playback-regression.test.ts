@@ -21,7 +21,7 @@ import SaaAudioDriver, { resolveSaaHardwareState } from '../../public/saa/saa-au
 import SaaVirtualChannelMixer from '../../public/saa/saa-virtual-channel-mixer.js';
 import SaaRegisterState from '../../public/saa/saa-register-state.js';
 import SaaState from '../../public/saa/saa-state.js';
-import { saaPeriodFromCode } from '../../public/saa/saa-levels.js';
+import { saaPeriodFromCode } from '@/lib/chips/saa/levels';
 import {
 	TIMER_EFFECTS_DEMOS,
 	VGM_DEMOS,

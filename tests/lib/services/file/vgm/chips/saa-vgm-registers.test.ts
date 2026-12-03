@@ -21,7 +21,7 @@ import SaaAudioDriver, {
 import SaaVirtualChannelMixer from '../../../../../../public/saa/saa-virtual-channel-mixer.js';
 import SaaRegisterState from '../../../../../../public/saa/saa-register-state.js';
 import SaaState from '../../../../../../public/saa/saa-state.js';
-import { saaPeriodFromCode } from '../../../../../../public/saa/saa-levels.js';
+import { saaPeriodFromCode } from '@/lib/chips/saa/levels';
 import TrackerPatternProcessor from '../../../../../../public/tracker/tracker-pattern-processor.js';
 import { VGM_HEADER_SIZE, VGM_VERSION_1_71 } from '@/lib/services/file/vgm/vgm-encoder';
 import { VGM_CMD_SAA1099 } from '@/lib/services/file/vgm/chips/saa-vgm-commands';

@@ -1,7 +1,7 @@
 import {
 	SAA_ENVELOPE_SHAPE_VALUES,
 	saaMigrateLegacyEnvelope
-} from '../../../../public/saa/saa-levels.js';
+} from './levels';
 import { saaEnvelopeMacroTooltip } from './envelope';
 import {
 	saaNoiseAccumulationTooltip,

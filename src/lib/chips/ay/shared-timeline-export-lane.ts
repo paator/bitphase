@@ -1,6 +1,15 @@
 import type { Project } from '../../models/project';
 import type { Pattern } from '../../models/song';
 import type {
+	AyAudioDriver,
+	AyPatternProcessor,
+	AyRegisterState,
+	AyTrackerState,
+	AyumiEngine,
+	AyumiWasmExports,
+	AyVirtualMixer
+} from './tracker-runtime';
+import type {
 	SharedTimelineExportBuildSession,
 	SharedTimelineExportLaneHandle
 } from '../base/renderer';
@@ -20,23 +29,22 @@ const TONE_CHANNELS = 3;
 
 type AyExportLaneContext = {
 	songIndex: number;
-	song: any;
-	state: any;
-	patternProcessor: any;
-	audioDriver: any;
-	ayumiEngine: any;
-	registerState: any;
-	mixer: any;
+	state: AyTrackerState;
+	patternProcessor: AyPatternProcessor;
+	audioDriver: AyAudioDriver;
+	ayumiEngine: AyumiEngine;
+	registerState: AyRegisterState;
+	mixer: AyVirtualMixer;
 	ayumiPtr: number;
 	patterns: Pattern[];
-	wasm: any;
+	wasm: AyumiWasmExports;
 	separateChannels: boolean;
 	panGains: { left: number; right: number }[] | null;
 	disableDcFilter: boolean;
 };
 
 type AyWasmBundle = {
-	wasm: any;
+	wasm: AyumiWasmExports;
 	wasmBuffer: ArrayBuffer;
 	modules: Awaited<ReturnType<AYChipRenderer['loadProcessorModules']>>;
 	getPanSettingsForLayout: (layout: string) => { channel: number; pan: number; isEqp: number }[];
@@ -80,7 +88,6 @@ function createAyLaneHandle(
 ): SharedTimelineExportLaneHandle {
 	const {
 		songIndex,
-		song,
 		state,
 		patternProcessor,
 		audioDriver,
@@ -101,7 +108,8 @@ function createAyLaneHandle(
 		audioSlotKind: AYUMI_AUDIO_SLOT_KIND,
 		separateChannels,
 		getLeaderPatternRowCount() {
-			return state.currentPattern?.length > 0 ? state.currentPattern.length : 0;
+			const length = state.currentPattern?.length ?? 0;
+			return length > 0 ? length : 0;
 		},
 		runSharedPlaybackQuantum() {
 			if (!state.currentPattern?.length) return;
@@ -259,7 +267,6 @@ export async function createAySharedTimelineExportLane(
 	return createAyLaneHandle(
 		{
 			songIndex,
-			song,
 			state,
 			patternProcessor,
 			audioDriver,

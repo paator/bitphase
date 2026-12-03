@@ -1,5 +1,4 @@
 import type { Project } from '../../models/project';
-import type { Pattern } from '../../models/song';
 import type {
 	SharedTimelineExportBuildSession,
 	SharedTimelineExportLaneHandle
@@ -7,22 +6,12 @@ import type {
 import { NES_AUDIO_SLOT_KIND } from './audio-slot-kind';
 import { NES_NTSC_CPU_FREQUENCY } from './schema';
 import { appendStemSample, stemBufferCount } from '../base/stem-samples';
-import type { NESChipRenderer } from './renderer';
+import type { NESChipRenderer, NesSlotLane } from './renderer';
 
 const SAMPLE_RATE = 44100;
 
-type NesExportLaneContext = {
-	songIndex: number;
-	song: any;
-	state: any;
-	patternProcessor: any;
-	audioDriver: any;
-	apuEngine: any;
-	registerState: any;
-	patterns: Pattern[];
+type NesExportLaneContext = NesSlotLane & {
 	wasm: Record<string, unknown>;
-	apuPtr: number;
-	dmcPtr: number;
 	separateChannels: boolean;
 	stereo: boolean;
 };
@@ -76,7 +65,8 @@ function createNesLaneHandle(
 		audioSlotKind: NES_AUDIO_SLOT_KIND,
 		separateChannels,
 		getLeaderPatternRowCount() {
-			return state.currentPattern?.length > 0 ? state.currentPattern.length : 0;
+			const length = state.currentPattern?.length ?? 0;
+			return length > 0 ? length : 0;
 		},
 		runSharedPlaybackQuantum() {
 			if (!state.currentPattern?.length) return;

@@ -30,7 +30,7 @@
 	import { themeService } from './lib/services/theme/theme-service';
 	import { themeEditorStore } from './lib/stores/theme-editor.svelte';
 	import ThemeEditorModal from './lib/components/Theme/ThemeEditorModal.svelte';
-	import { tick } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 	import { keybindingsStore } from './lib/stores/keybindings.svelte';
 	import { ShortcutString } from './lib/utils/shortcut-string';
 	import {
@@ -97,6 +97,10 @@
 	});
 
 	const projectService = new ProjectService(container.audioService);
+
+	onDestroy(() => {
+		void container.audioService.dispose();
+	});
 	let chipProcessors = $state<ChipProcessor[]>([]);
 
 	function syncChipProcessors() {
