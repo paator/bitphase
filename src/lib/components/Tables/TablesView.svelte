@@ -100,35 +100,16 @@
 		return true;
 	}
 
-	let pendingTableUpdateBefore: Table[] | null = null;
-	let pendingTableUpdateLabel = '';
-	let pendingTableUpdateTimeout: ReturnType<typeof setTimeout> | null = null;
-
-	function scheduleTableUpdateHistory(before: Table[], label: string): void {
-		pendingTableUpdateBefore ??= before;
-		pendingTableUpdateLabel = label;
-		if (pendingTableUpdateTimeout !== null) {
-			clearTimeout(pendingTableUpdateTimeout);
-		}
-		pendingTableUpdateTimeout = setTimeout(flushTableUpdateHistory, 120);
-	}
-
-	function flushTableUpdateHistory(): void {
-		if (pendingTableUpdateTimeout !== null) {
-			clearTimeout(pendingTableUpdateTimeout);
-			pendingTableUpdateTimeout = null;
-		}
-		if (!pendingTableUpdateBefore) return;
-		projectStore.recordHistory(
+	function recordTableUpdate(before: Table[], label: string): void {
+		projectStore.recordCoalescedHistory(
+			'table.update',
 			{
 				type: 'table.update',
-				label: pendingTableUpdateLabel,
+				label,
 				affectedDomains: ['tables']
 			},
-			[projectStore.createSetDiff(['tables'], pendingTableUpdateBefore, projectStore.tables)]
+			[projectStore.createSetDiff(['tables'], before, projectStore.tables)]
 		);
-		pendingTableUpdateBefore = null;
-		pendingTableUpdateLabel = '';
 	}
 
 	function handleTableChange(table: Table): void {
@@ -136,12 +117,11 @@
 		const updated = [...tables];
 		updated[selectedTableIndex] = { ...table };
 		projectStore.tables = updated;
-		scheduleTableUpdateHistory(beforeTables, `Edit table ${tableIdToDisplayChar(table.id)}`);
+		recordTableUpdate(beforeTables, `Edit table ${tableIdToDisplayChar(table.id)}`);
 		services.audioService.updateTables(projectStore.tables);
 	}
 
 	function updateTableId(index: number, displayChar: string): void {
-		flushTableUpdateHistory();
 		const newId = tableDisplayCharToId(displayChar);
 		if (newId < 0) return;
 		const existingIds = tables.map((t, i) => (i === index ? -1 : t.id));
@@ -164,7 +144,7 @@
 			[
 				projectStore.createSetDiff(['tables'], beforeTables, projectStore.tables),
 				projectStore.createSetDiff(['songs'], beforeSongs, projectStore.songs),
-				projectStore.createSetDiff(['patterns'], beforePatterns, projectStore.patterns)
+				...projectStore.diffPatterns(beforePatterns)
 			]
 		);
 		services.audioService.updateTables(projectStore.tables);
@@ -172,7 +152,6 @@
 	}
 
 	async function addTable(): Promise<void> {
-		flushTableUpdateHistory();
 		const existingIds = tables.map((t) => t.id);
 		const newId = getNextAvailableTableId(existingIds);
 		if (newId < 0) return;
@@ -202,7 +181,6 @@
 	}
 
 	function removeTable(index: number): void {
-		flushTableUpdateHistory();
 		if (tables.length <= 1) return;
 		const beforeTables = projectStore.cloneForHistory(projectStore.tables);
 		const removed = tables[index];
@@ -222,7 +200,6 @@
 	}
 
 	async function copyTable(copiedIndex: number): Promise<void> {
-		flushTableUpdateHistory();
 		const table = tables[copiedIndex];
 		if (!table) return;
 		const existingIds = tables.map((t) => t.id);
@@ -342,7 +319,6 @@
 	}
 
 	async function loadTable(): Promise<void> {
-		flushTableUpdateHistory();
 		if (tables.length === 0) return;
 		try {
 			const text = await pickFileAsText();
@@ -480,7 +456,9 @@
 						label="Add"
 						onclick={addTable}
 						disabled={tables.length > MAX_TABLE_ID}
-						title={tables.length > MAX_TABLE_ID ? 'Maximum 35 tables' : 'Add new table'} />
+						title={tables.length > MAX_TABLE_ID
+							? 'Maximum 35 tables'
+							: 'Add new table'} />
 					<ToolbarButton
 						icon={IconCarbonSave}
 						label="Save"

@@ -5,7 +5,6 @@ import {
 	buildSquareEnvelopeVolumeReg,
 	buildSquareSweepReg,
 	buildTriangleLinearReg,
-	copyNesInstrumentFields,
 	createDefaultNesInstrumentRow,
 	cyclePulseWidth,
 	ensureNesInstrumentRows,
@@ -16,6 +15,7 @@ import {
 	resolveLengthCounterIndex,
 	usesTriangleLinearCounter
 } from '@/lib/chips/nes/instrument';
+import { NES_INSTRUMENT_SPEC } from '@/lib/chips/nes/instrument-spec';
 import { Instrument } from '@/lib/models/song';
 
 describe('nes instrument', () => {
@@ -129,7 +129,7 @@ describe('nes instrument', () => {
 			dpcmAssignments: [{ sampleIndex: 0, pitch: 15, loop: true, delta: 32 }]
 		});
 		const target = new Instrument('02', 'Copy', 'nes');
-		copyNesInstrumentFields(source, target);
+		NES_INSTRUMENT_SPEC.copyPayload(source, target);
 		const copied = target as Instrument & {
 			dpcmSamples?: { name: string; data: number[] }[];
 			dpcmAssignments?: ({ sampleIndex: number } | null)[];

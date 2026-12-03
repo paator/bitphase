@@ -1,4 +1,26 @@
-import type { ChipPlaybackHzState } from '../../stores/playback-tone-debug.svelte';
+export type PlaybackDebugSeries = Readonly<Record<string, readonly (number | null)[]>>;
+
+export interface ChipPlaybackDebugState {
+	series: PlaybackDebugSeries;
+	channelInstrumentIndex: readonly number[];
+	registers: readonly number[];
+}
+
+export type ChipPlaybackDebugUpdate = Partial<ChipPlaybackDebugState>;
+
+export const EMPTY_CHIP_PLAYBACK_DEBUG: ChipPlaybackDebugState = {
+	series: {},
+	channelInstrumentIndex: [],
+	registers: []
+};
+
+export function readPlaybackDebugValue(
+	state: ChipPlaybackDebugState | undefined,
+	seriesKey: string,
+	channelIndex: number
+): number | null {
+	return state?.series[seriesKey]?.[channelIndex] ?? null;
+}
 
 export function formatPlaybackFrequencyHz(hz: number | null): string {
 	if (hz === null || !Number.isFinite(hz) || hz <= 0) {
@@ -20,7 +42,6 @@ export interface PlaybackDebugMetricSpec {
 	label: string;
 	icon: PlaybackDebugMetricIcon;
 	accentClass: string;
-	readHz: (state: ChipPlaybackHzState | undefined, channelIndex: number) => number | null;
 	formatHz: (hz: number | null) => string;
 }
 
@@ -28,7 +49,7 @@ export interface PlaybackDebugRegisterSpec {
 	count: number;
 	names: readonly string[];
 	defaultValues: readonly number[];
-	normalizeRegisters: (registers: number[] | undefined) => readonly number[];
+	normalizeRegisters: (registers: readonly number[] | undefined) => readonly number[];
 }
 
 export interface ChipPlaybackDebugSpec {

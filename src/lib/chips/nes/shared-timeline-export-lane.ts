@@ -6,7 +6,7 @@ import type {
 } from '../base/renderer';
 import { NES_AUDIO_SLOT_KIND } from './audio-slot-kind';
 import { NES_NTSC_CPU_FREQUENCY } from './schema';
-import { appendStemSample, stemBufferCount } from '../../services/file/wav/stem-samples';
+import { appendStemSample, stemBufferCount } from '../base/stem-samples';
 import type { NESChipRenderer } from './renderer';
 
 const SAMPLE_RATE = 44100;
@@ -41,8 +41,8 @@ async function loadNesWasmBundle(
 	const cached = session.resourceCache?.get(NES_AUDIO_SLOT_KIND) as NesWasmBundle | undefined;
 	if (cached) return cached;
 
-	const wasmBundle = await (renderer as any).loadWasmModule(onProgress);
-	const modules = await (renderer as any).loadProcessorModules(onProgress);
+	const wasmBundle = await renderer.loadWasmModule(onProgress);
+	const modules = await renderer.loadProcessorModules(onProgress);
 	const bundle: NesWasmBundle = {
 		wasm: wasmBundle.wasm,
 		wasmBuffer: wasmBundle.wasmBuffer,
@@ -121,7 +121,7 @@ function createNesLaneHandle(
 		},
 		release() {
 			apuEngine.dispose();
-			(renderer as any).freeWasmPointers(wasm, apuPtr, dmcPtr);
+			renderer.freeWasmPointers(wasm, apuPtr, dmcPtr);
 		}
 	};
 }
@@ -154,7 +154,7 @@ export async function createNesSharedTimelineExportLane(
 		session.sharedTimeline = state.timeline;
 	}
 
-	(renderer as any).setupExportState(
+	renderer.setupExportState(
 		state,
 		song,
 		project,
@@ -173,10 +173,10 @@ export async function createNesSharedTimelineExportLane(
 		postMessage: () => {}
 	});
 
-	const patterns = (renderer as any).getPatterns(song, session.patternOrder) as Pattern[];
+	const patterns = renderer.getPatterns(song, session.patternOrder);
 	if (patterns.length === 0) {
 		engine.dispose();
-		(renderer as any).freeWasmPointers(wasm, apuPtr, dmcPtr);
+		renderer.freeWasmPointers(wasm, apuPtr, dmcPtr);
 		throw new Error('No patterns found');
 	}
 

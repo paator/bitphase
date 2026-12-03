@@ -1,5 +1,4 @@
 import type { Chip } from './types';
-import type { ResourceLoader } from './base/resource-loader';
 import type { ChipType } from './chip-registration';
 import { AY_CHIP } from './ay';
 import { NES_CHIP } from './nes';
@@ -26,8 +25,4 @@ export function getConverter(chip: Chip) {
 
 export function getFormatter(chip: Chip) {
 	return chip.createFormatter();
-}
-
-export function createRenderer(chip: Chip, loader?: ResourceLoader) {
-	return chip.createRenderer(loader, { chipType: chip.type, audioSlotKind: chip.audioSlotKind });
 }

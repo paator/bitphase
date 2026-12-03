@@ -4,7 +4,7 @@ import {
 	createAyTimerRuntime,
 	expandAyFrameTimerWrites,
 	samplesForTimerPeriod
-} from '@/lib/services/file/vgm/vgm-ay-timers';
+} from '@/lib/services/file/vgm/chips/ay-vgm-timers';
 import type { SongCaptureFrame } from '@/lib/services/file/ay/ay-export-utils';
 
 const CHIP_HZ = 2_000_000;

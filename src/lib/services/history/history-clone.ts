@@ -1,6 +1,5 @@
 import { Project, Table } from '../../models/project';
-import { copyAyInstrumentFields } from '../../chips/ay/instrument';
-import { copyNesInstrumentFields } from '../../chips/nes/instrument';
+import { cloneInstrument } from '../instrument/instrument-copy';
 import {
 	Channel,
 	Effect,
@@ -59,9 +58,9 @@ export class HistoryClone {
 		cloned.virtualChannelMap = { ...song.virtualChannelMap };
 		cloned.virtualChannelRoles = cloneVirtualChannelRoles(song.virtualChannelRoles);
 
-		for (const [key, value] of Object.entries(song as unknown as Record<string, unknown>)) {
+		for (const [key, value] of Object.entries(song)) {
 			if (key in cloned) continue;
-			(cloned as unknown as Record<string, unknown>)[key] = this.value(value);
+			cloned.setSetting(key, this.value(value));
 		}
 
 		return cloned;
@@ -119,20 +118,7 @@ export class HistoryClone {
 	}
 
 	static instrument(instrument: Instrument): Instrument {
-		const cloned = new Instrument(
-			instrument.id,
-			instrument.name,
-			instrument.chipType ?? 'ay'
-		);
-		if (instrument.color) {
-			cloned.color = instrument.color;
-		}
-		if ((instrument.chipType ?? 'ay') === 'nes') {
-			copyNesInstrumentFields(instrument, cloned);
-		} else {
-			copyAyInstrumentFields(instrument, cloned);
-		}
-		return cloned;
+		return cloneInstrument(instrument);
 	}
 
 	static instrumentRow(row: InstrumentRow): InstrumentRow {

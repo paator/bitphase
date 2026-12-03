@@ -4,23 +4,15 @@ import type { Chip } from '../../../chips/types';
 import type { ResourceLoader } from '../../../chips/base/resource-loader';
 import type {
 	RenderOptions,
+	SharedTimelineExportLaneHandle,
 	SharedTimelineExportResult,
 	SharedTimelineExportSlot
 } from '../../../chips/base/renderer';
-import { AYUMI_AUDIO_SLOT_KIND } from '../../../chips/ay/audio-slot-kind';
-import { NES_AUDIO_SLOT_KIND } from '../../../chips/nes/audio-slot-kind';
-import { SAA_AUDIO_SLOT_KIND } from '../../../chips/saa/audio-slot-kind';
-import { AYChipRenderer } from '../../../chips/ay/renderer';
-import { NESChipRenderer } from '../../../chips/nes/renderer';
-import { SAAChipRenderer } from '../../../chips/saa/renderer';
-import { createAySharedTimelineExportLane } from '../../../chips/ay/shared-timeline-export-lane';
-import { createNesSharedTimelineExportLane } from '../../../chips/nes/shared-timeline-export-lane';
-import { createSaaSharedTimelineExportLane } from '../../../chips/saa/shared-timeline-export-lane';
 import {
 	renderOfflineSharedTimeline,
 	type OfflineSharedTimeline
-} from './offline-shared-timeline-render';
-import { exportRowTotal } from './render-sample-limit';
+} from '../../../chips/base/offline-shared-timeline-render';
+import { exportRowTotal } from '../../../chips/base/render-sample-limit';
 
 const SAMPLE_RATE = 44100;
 
@@ -55,63 +47,6 @@ function calculateCurrentRow(
 	return currentRow;
 }
 
-async function createLaneForSlot(
-	project: Project,
-	slot: SharedTimelineExportSlot,
-	chip: Chip,
-	session: {
-		patternOrder: number[];
-		startOrderIndex: number;
-		sharedTimeline: unknown | null;
-		separateChannels: boolean;
-		stereo?: boolean;
-		resourceCache: Map<string, unknown>;
-	},
-	resourceLoader: ResourceLoader | undefined,
-	onProgress?: (progress: number, message: string) => void
-) {
-	if (slot.audioSlotKind === AYUMI_AUDIO_SLOT_KIND) {
-		const renderer = chip.createRenderer(resourceLoader, {
-			chipType: chip.type,
-			audioSlotKind: chip.audioSlotKind
-		}) as AYChipRenderer;
-		return createAySharedTimelineExportLane(
-			renderer,
-			project,
-			slot.songIndex,
-			session,
-			onProgress
-		);
-	}
-	if (slot.audioSlotKind === NES_AUDIO_SLOT_KIND) {
-		const renderer = chip.createRenderer(resourceLoader, {
-			chipType: chip.type,
-			audioSlotKind: chip.audioSlotKind
-		}) as NESChipRenderer;
-		return createNesSharedTimelineExportLane(
-			renderer,
-			project,
-			slot.songIndex,
-			session,
-			onProgress
-		);
-	}
-	if (slot.audioSlotKind === SAA_AUDIO_SLOT_KIND) {
-		const renderer = chip.createRenderer(resourceLoader, {
-			chipType: chip.type,
-			audioSlotKind: chip.audioSlotKind
-		}) as SAAChipRenderer;
-		return createSaaSharedTimelineExportLane(
-			renderer,
-			project,
-			slot.songIndex,
-			session,
-			onProgress
-		);
-	}
-	throw new Error(`Unsupported audio slot kind for mixed export: ${slot.audioSlotKind}`);
-}
-
 export async function renderMixedChipSharedTimelineSlots(
 	project: Project,
 	slots: readonly SharedTimelineExportSlot[],
@@ -139,7 +74,7 @@ export async function renderMixedChipSharedTimelineSlots(
 		resourceCache: new Map<string, unknown>()
 	};
 
-	const lanes = [];
+	const lanes: SharedTimelineExportLaneHandle[] = [];
 	try {
 		for (const slot of slots) {
 			const song = project.songs[slot.songIndex];
@@ -150,8 +85,17 @@ export async function renderMixedChipSharedTimelineSlots(
 			if (!chip) {
 				throw new Error(`No chip available for song ${slot.songIndex + 1}`);
 			}
+			const renderer = chip.createRenderer(resourceLoader, {
+				chipType: chip.type,
+				audioSlotKind: chip.audioSlotKind
+			});
 			lanes.push(
-				await createLaneForSlot(project, slot, chip, session, resourceLoader, onProgress)
+				await renderer.createSharedTimelineExportLane(
+					project,
+					slot.songIndex,
+					session,
+					onProgress
+				)
 			);
 		}
 

@@ -66,10 +66,14 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 	}
 
 	async handleInit({ wasmBuffer }) {
-		if (!wasmBuffer) return;
+		if (!wasmBuffer) {
+			this.reportInitFailure(new Error('Missing WASM buffer'));
+			return;
+		}
 
 		if (this._isReadyForPlayback()) {
 			this._applyAyumiConfiguration();
+			this.announceSlotReady();
 			return;
 		}
 
@@ -99,8 +103,9 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 			this.registerState.reset();
 			this._applyRegisterStateToEngine();
 			this.initialized = true;
+			this.notePlaybackReady();
 		} catch (error) {
-			console.error('Failed to initialize Ayumi:', error);
+			this.reportInitFailure(error);
 		}
 	}
 
@@ -129,10 +134,7 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 
 	handleUpdateAyFrequency(data) {
 		this.state.setAymFrequency(data.aymFrequency);
-		if (this._applyAyumiConfiguration()) {
-			return;
-		}
-		this.handleInit({ wasmBuffer: this.state.wasmBuffer });
+		this._applyAyumiConfiguration();
 	}
 
 	handleUpdateIntFrequency(data) {
@@ -141,10 +143,7 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 
 	handleUpdateChipVariant(data) {
 		this.state.setChipVariant(data.chipVariant);
-		if (this._applyAyumiConfiguration()) {
-			return;
-		}
-		this.handleInit({ wasmBuffer: this.state.wasmBuffer });
+		this._applyAyumiConfiguration();
 	}
 
 	handleUpdateStMixing(data) {
@@ -153,10 +152,7 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 			this.state.setChipVariant('YM');
 			this.stereoLayout = 'mono';
 		}
-		if (this._applyAyumiConfiguration()) {
-			return;
-		}
-		this.handleInit({ wasmBuffer: this.state.wasmBuffer });
+		this._applyAyumiConfiguration();
 	}
 
 	applyPanSettings(wasmModule, ayumiPtr) {
@@ -282,8 +278,8 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 			);
 		}
 		this._post({
-			type: 'timer_pwm_sweep_phase',
-			timerPwmSweepPhase,
+			type: 'channel_debug_update',
+			series: { timerPwmSweepPhase },
 			channelInstrumentIndex
 		});
 	}
@@ -431,11 +427,13 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 			this._post({ type: 'channel_levels', levels: this._collectChannelLevels() });
 			const playbackHz = this._collectChannelPlaybackHz();
 			this._post({
-				type: 'channel_tone_hz',
-				frequencies: playbackHz.toneHz,
-				sidTimerHz: playbackHz.sidTimerHz,
-				syncbuzzerTimerHz: playbackHz.syncbuzzerTimerHz,
-				timerPwmSweepPhase: playbackHz.timerPwmSweepPhase,
+				type: 'channel_debug',
+				series: {
+					tone: playbackHz.toneHz,
+					sid: playbackHz.sidTimerHz,
+					sync: playbackHz.syncbuzzerTimerHz,
+					timerPwmSweepPhase: playbackHz.timerPwmSweepPhase
+				},
 				channelInstrumentIndex: playbackHz.channelInstrumentIndex,
 				registers: this._collectHardwareRegisters()
 			});

@@ -1,16 +1,18 @@
 export const VGM_VERSION_1_71 = 0x00000171;
 export const VGM_HEADER_SIZE = 0x100;
 export const VGM_DUAL_CHIP_CLOCK_BIT = 0x40000000;
-export const VGM_CMD_AY8910 = 0xa0;
-export const VGM_CMD_NES_APU = 0xb4;
-export const VGM_CMD_SAA1099 = 0xbd;
 export const VGM_CMD_WAIT = 0x61;
 export const VGM_CMD_WAIT_735 = 0x62;
 export const VGM_CMD_WAIT_882 = 0x63;
 export const VGM_CMD_END = 0x66;
-export const VGM_AY_TYPE_AY8910 = 0x00;
-export const VGM_AY_TYPE_YM2149 = 0x10;
 export const VGM_SAMPLE_RATE = 44100;
+
+export type VgmHeaderChip = {
+	clockOffset: number;
+	clock: number;
+	dual: boolean;
+	bytes?: ReadonlyArray<readonly [offset: number, value: number]>;
+};
 
 export type VgmGd3Fields = {
 	trackName?: string;
@@ -23,13 +25,7 @@ export type VgmGd3Fields = {
 };
 
 export type EncodeVgmOptions = {
-	ayClock?: number;
-	ayDual?: boolean;
-	ayType?: number;
-	nesClock?: number;
-	nesDual?: boolean;
-	saaClock?: number;
-	saaDual?: boolean;
+	chips?: readonly VgmHeaderChip[];
 	totalSamples: number;
 	loopSamples?: number;
 	loopDataOffset?: number;
@@ -102,152 +98,35 @@ export function appendWait(commands: number[], sampleWait: number): void {
 	}
 }
 
-export function appendAyWrite(
-	commands: number[],
-	register: number,
-	value: number,
-	chipIndex: 0 | 1 = 0
-): void {
-	const addr = (register & 0x7f) | (chipIndex === 1 ? 0x80 : 0);
-	commands.push(VGM_CMD_AY8910, addr, value & 0xff);
-}
-
-export function appendNesWrite(
-	commands: number[],
-	addressOffset: number,
-	value: number,
-	chipIndex: 0 | 1 = 0
-): void {
-	const addr = (addressOffset & 0x7f) | (chipIndex === 1 ? 0x80 : 0);
-	commands.push(VGM_CMD_NES_APU, addr, value & 0xff);
-}
-
-export function appendSaaWrite(
-	commands: number[],
-	register: number,
-	value: number,
-	chipIndex: 0 | 1 = 0
-): void {
-	const addr = (register & 0x1f) | (chipIndex === 1 ? 0x80 : 0);
-	commands.push(VGM_CMD_SAA1099, addr, value & 0xff);
-}
-
-export function appendRegisterDiffs(
-	commands: number[],
-	previous: number[],
-	next: number[],
-	write: (commands: number[], index: number, value: number) => void
-): void {
-	const length = Math.min(previous.length, next.length);
-	for (let i = 0; i < length; i++) {
-		if (previous[i] !== next[i]) {
-			write(commands, i, next[i]!);
-			previous[i] = next[i]!;
-		}
-	}
-}
-
-const NES_LENGTH_REG_BY_ENABLE_BIT = [0x03, 0x07, 0x0b, 0x0f] as const;
-
-export function appendNesRegisterDiffs(
-	commands: number[],
-	previous: number[],
-	next: number[],
-	chipIndex: 0 | 1 = 0,
-	lengthReloads: readonly number[] = []
-): void {
-	const prevStatus = previous[0x15] ?? 0;
-	const nextStatus = next[0x15] ?? 0;
-	const newlyEnabledBits = nextStatus & ~prevStatus & 0x0f;
-
-	if (prevStatus !== nextStatus) {
-		appendNesWrite(commands, 0x15, nextStatus, chipIndex);
-		previous[0x15] = nextStatus;
-	}
-
-	const written = new Set<number>();
-	const length = Math.min(previous.length, next.length, 0x15);
-	for (let i = 0; i < length; i++) {
-		if ((next[i] ?? 0) < 0) continue;
-		if (previous[i] !== next[i]) {
-			appendNesWrite(commands, i, next[i]!, chipIndex);
-			previous[i] = next[i]!;
-			written.add(i);
-		}
-	}
-
-	for (const register of lengthReloads) {
-		if (written.has(register)) continue;
-		const value = next[register];
-		if (value == null || value < 0) continue;
-		appendNesWrite(commands, register, value, chipIndex);
-	}
-
-	if (newlyEnabledBits === 0) {
-		return;
-	}
-
-	for (let bit = 0; bit < NES_LENGTH_REG_BY_ENABLE_BIT.length; bit++) {
-		if ((newlyEnabledBits & (1 << bit)) === 0) {
-			continue;
-		}
-		const lengthReg = NES_LENGTH_REG_BY_ENABLE_BIT[bit]!;
-		const value = next[lengthReg] ?? 0;
-		appendNesWrite(commands, lengthReg, value, chipIndex);
-		previous[lengthReg] = value;
-	}
-}
-
 const VGM_CMD_DATA_BLOCK = 0x67;
-const VGM_DATA_BLOCK_END = 0x66;
-const VGM_DATA_NES_APU_RAM = 0xc2;
-const NES_DPCM_RAM_ORIGIN = 0xc000;
+const VGM_DATA_BLOCK_COMPAT = 0x66;
 
-export function appendNesDpcmSample(
+export function appendDataBlock(
 	commands: number[],
-	bytes: Uint8Array,
-	_chipIndex: 0 | 1 = 0,
-	address = NES_DPCM_RAM_ORIGIN
+	dataType: number,
+	payload: ArrayLike<number>
 ): void {
-	const payloadSize = 2 + bytes.length;
+	const size = payload.length;
 	commands.push(
 		VGM_CMD_DATA_BLOCK,
-		VGM_DATA_BLOCK_END,
-		VGM_DATA_NES_APU_RAM,
-		payloadSize & 0xff,
-		(payloadSize >> 8) & 0xff,
-		(payloadSize >> 16) & 0xff,
-		(payloadSize >> 24) & 0xff,
-		address & 0xff,
-		(address >> 8) & 0xff
+		VGM_DATA_BLOCK_COMPAT,
+		dataType,
+		size & 0xff,
+		(size >> 8) & 0xff,
+		(size >> 16) & 0xff,
+		(size >> 24) & 0xff
 	);
-	for (let i = 0; i < bytes.length; i++) {
-		commands.push(bytes[i]! & 0xff);
+	for (let i = 0; i < size; i++) {
+		commands.push(payload[i]! & 0xff);
 	}
 }
 
-export function appendNesDpcmTrigger(
-	commands: number[],
-	previous: number[],
-	next: number[],
-	chipIndex: 0 | 1,
-	bytes: Uint8Array | null
-): void {
-	if (bytes && bytes.length > 0) {
-		appendNesDpcmSample(commands, bytes, chipIndex);
-	}
-	for (const register of [0x10, 0x11, 0x12, 0x13]) {
-		const value = next[register];
-		if (value == null || value < 0) continue;
-		appendNesWrite(commands, register, value, chipIndex);
-		previous[register] = value & 0xff;
-	}
-	const status = next[0x15] ?? 0;
-	if (status < 0 || (status & 0x10) === 0) return;
-	if ((previous[0x15] ?? -1) >= 0 && (previous[0x15]! & 0x10) !== 0) {
-		appendNesWrite(commands, 0x15, status & ~0x10, chipIndex);
-		appendNesWrite(commands, 0x15, status, chipIndex);
-		previous[0x15] = status & 0xff;
+function writeHeaderChip(view: DataView, bytes: Uint8Array, chip: VgmHeaderChip): void {
+	if (!(chip.clock > 0)) return;
+	const clock = (chip.clock >>> 0) | (chip.dual ? VGM_DUAL_CHIP_CLOCK_BIT : 0);
+	writeU32LE(view, chip.clockOffset, clock);
+	for (const [offset, value] of chip.bytes ?? []) {
+		bytes[offset] = value & 0xff;
 	}
 }
 
@@ -287,29 +166,8 @@ export function encodeVgm(options: EncodeVgmOptions): ArrayBuffer {
 	writeU32LE(view, 0x24, Math.round(options.rateHz) >>> 0);
 	writeU32LE(view, 0x34, dataStart - 0x34);
 
-	if (options.ayClock && options.ayClock > 0) {
-		let clock = options.ayClock >>> 0;
-		if (options.ayDual) {
-			clock |= VGM_DUAL_CHIP_CLOCK_BIT;
-		}
-		writeU32LE(view, 0x74, clock);
-		bytes[0x78] = options.ayType ?? VGM_AY_TYPE_AY8910;
-	}
-
-	if (options.nesClock && options.nesClock > 0) {
-		let clock = options.nesClock >>> 0;
-		if (options.nesDual) {
-			clock |= VGM_DUAL_CHIP_CLOCK_BIT;
-		}
-		writeU32LE(view, 0x84, clock);
-	}
-
-	if (options.saaClock && options.saaClock > 0) {
-		let clock = options.saaClock >>> 0;
-		if (options.saaDual) {
-			clock |= VGM_DUAL_CHIP_CLOCK_BIT;
-		}
-		writeU32LE(view, 0xc8, clock);
+	for (const chip of options.chips ?? []) {
+		writeHeaderChip(view, bytes, chip);
 	}
 
 	bytes.set(endWithTerminator, dataStart);
@@ -318,11 +176,4 @@ export function encodeVgm(options: EncodeVgmOptions): ArrayBuffer {
 	}
 
 	return buffer;
-}
-
-export function resolveVgmAyType(chipVariant: unknown, stMixing?: boolean): number {
-	if (stMixing === true || chipVariant === 'YM') {
-		return VGM_AY_TYPE_YM2149;
-	}
-	return VGM_AY_TYPE_AY8910;
 }

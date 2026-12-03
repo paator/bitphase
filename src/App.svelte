@@ -2,17 +2,26 @@
 	import MenuBar from './lib/components/Menu/MenuBar.svelte';
 	import './app.css';
 	import { buildMenuItems } from './lib/config/app-menu';
-	import { buildChipConfiguration } from './lib/config/export-formats';
+	import { buildChipConfiguration } from './lib/services/file/chip-configuration';
 	import { handleFileImport } from './lib/services/file/project/file-import';
 	import { handleFileExport } from './lib/services/file/project/file-export';
-	import type { Song } from './lib/models/song';
 	import PatternEditor from './lib/components/Song/PatternEditor.svelte';
 	import ModalContainer from './lib/components/Modal/ModalContainer.svelte';
 	import { open } from './lib/services/modal/modal-service';
 	import { setContext } from 'svelte';
 	import { AudioService } from './lib/services/audio/audio-service';
+	import { bindAudioUi } from './lib/services/audio/audio-ui-binding';
+	import { syncProjectChipSettingsToAudio } from './lib/services/audio/project-chip-settings-sync';
+	import ConfirmModal from './lib/components/Modal/ConfirmModal.svelte';
+	import SettingsModal from './lib/components/Settings/SettingsModal.svelte';
+	import AboutModal from './lib/components/Modal/AboutModal.svelte';
+	import EffectsModal from './lib/components/Modal/EffectsModal.svelte';
+	import UserScriptsModal from './lib/components/Modal/UserScriptsModal.svelte';
+	import TransposeSongModal from './lib/components/Modal/TransposeSongModal.svelte';
+	import WavExportSettingsModal from './lib/components/Modal/WavExportSettingsModal.svelte';
+	import ProgressModal from './lib/components/Modal/ProgressModal.svelte';
 	import { ProjectService } from './lib/services/project/project-service';
-	import { getChipByType } from './lib/chips/registry';
+	import type { Song } from './lib/models/song';
 	import SongView from './lib/components/Song/SongView.svelte';
 	import { playbackStore } from './lib/stores/playback.svelte';
 	import { settingsStore } from './lib/stores/settings.svelte';
@@ -28,15 +37,18 @@
 		ACTION_PLAY_FROM_ROW,
 		ACTION_OCTAVE_UP,
 		ACTION_OCTAVE_DOWN,
-		GLOBAL_ACTION_IDS
+		GLOBAL_ACTION_IDS,
+		canRunPatternEditCommand,
+		currentPatternEditTarget
 	} from './lib/config/keybindings';
 	import { isEditableElement } from './lib/utils/shortcut-input-exclusion';
 	import { autobackupService } from './lib/services/backup/autobackup-service';
+	import { readPersistedProjectSignals } from './lib/services/backup/persisted-project-signals';
+	import { openEditingSession } from './lib/services/app/session-recovery';
 	import { runAppBootstrap } from './lib/app-bootstrap';
 	import { createMenuActionHandler } from './lib/services/app/menu-action-handler';
 	import type { MenuActionContext } from './lib/services/app/menu-action-context';
 	import type { ChipProcessor } from './lib/chips/base/processor';
-	import { PROJECT_FIELDS } from './lib/models/project-fields';
 	import { projectStore } from './lib/stores/project.svelte';
 	import AlphaNoticeModal from './lib/components/Modal/AlphaNoticeModal.svelte';
 	import { alphaNoticeStore } from './lib/stores/alpha-notice.svelte';
@@ -57,11 +69,16 @@
 	let lastAppliedThemeId = $state<string | null>(null);
 
 	$effect(() => {
-		if ('serviceWorker' in navigator) {
-			window.addEventListener('load', () => {
-				navigator.serviceWorker.register('/sw.js');
-			});
+		if (!('serviceWorker' in navigator)) return;
+		const register = () => {
+			void navigator.serviceWorker.register('/sw.js');
+		};
+		if (document.readyState === 'complete') {
+			register();
+			return;
 		}
+		window.addEventListener('load', register);
+		return () => window.removeEventListener('load', register);
 	});
 
 	$effect(() => {
@@ -76,7 +93,7 @@
 	});
 
 	let container: { audioService: AudioService } = $state({
-		audioService: new AudioService()
+		audioService: bindAudioUi(new AudioService())
 	});
 
 	const projectService = new ProjectService(container.audioService);
@@ -108,6 +125,10 @@
 
 	let activeSongIndex = $state(0);
 	let songView: SongView | null = $state(null);
+	let startupAttempt = $state(0);
+	let startupFailure = $state<string | null>(null);
+	let startupBusy = $state(false);
+	let startupToken = 0;
 
 	const menuItems = $derived.by(() => {
 		undoRedoStore.nextUndoLabel;
@@ -121,31 +142,72 @@
 		);
 	});
 
+	async function loadInitialSession(): Promise<void> {
+		const token = ++startupToken;
+		startupBusy = true;
+		try {
+			const result = await openEditingSession({
+				readBackup: () => autobackupService.getAutobackup(),
+				restoreAudio: (project) =>
+					projectService.restoreChipProcessorsForSongs(project.songs),
+				createProject: () => projectService.resetProject(),
+				publish: (project, source) => {
+					if (source === 'backup') {
+						ProjectService.ensureChipSettingsConsistency(project.songs);
+					}
+					projectStore.applyProject(project);
+				},
+				rollbackAudio: () => {
+					container.audioService.clearChipProcessors();
+				}
+			});
+			if (token !== startupToken || projectStore.initialized) return;
+			syncChipProcessors();
+			if (result.status === 'failed') {
+				startupFailure = result.message;
+				return;
+			}
+			startupFailure = null;
+			projectStore.initialized = true;
+		} finally {
+			if (token === startupToken) startupBusy = false;
+		}
+	}
+
+	async function startFreshSession(): Promise<void> {
+		const token = ++startupToken;
+		startupBusy = true;
+		startupFailure = null;
+		try {
+			await autobackupService.preserveLatestAutobackup();
+			if (token !== startupToken) return;
+			const project = await projectService.resetProject();
+			if (token !== startupToken) return;
+			await autobackupService.clearAutobackup();
+			if (token !== startupToken) return;
+			syncChipProcessors();
+			projectStore.applyProject(project);
+			autobackupService.saveAutobackup(project);
+			startupFailure = null;
+			projectStore.initialized = true;
+		} catch (error) {
+			console.error('Failed to start a new project', error);
+			if (token !== startupToken) return;
+			startupFailure = 'A new project could not be created. The saved backup was kept.';
+		} finally {
+			if (token === startupToken) startupBusy = false;
+		}
+	}
+
 	$effect(() => {
 		if (projectStore.initialized) return;
-
-		(async () => {
-			const backup = await autobackupService.getAutobackup();
-			if (backup) {
-				await projectService.restoreChipProcessorsForSongs(backup.songs);
-				syncChipProcessors();
-				ProjectService.ensureChipSettingsConsistency(backup.songs);
-				projectStore.applyProject(backup);
-			} else {
-				const newProject = await projectService.resetProject();
-				syncChipProcessors();
-				projectStore.applyProject(newProject);
-			}
-			projectStore.initialized = true;
-		})();
+		startupAttempt;
+		void loadInitialSession();
 	});
 
 	$effect(() => {
 		if (!projectStore.initialized) return;
-		projectStore.songs;
-		projectStore.patterns;
-		projectStore.patternOrder;
-		projectStore.patternOrderColors;
+		void readPersistedProjectSignals(projectStore);
 		$state.snapshot(projectStore.settings);
 		$state.snapshot(projectStore.tables);
 		$state.snapshot(projectStore.instruments);
@@ -185,38 +247,11 @@
 			projectStore.settings.interruptFrequency = sharedInterruptFrequency;
 		}
 
-		const grouped = new Map<string, Song[]>();
-		for (const song of projectStore.songs) {
-			if (!song.chipType) continue;
-			if (!grouped.has(song.chipType)) {
-				grouped.set(song.chipType, []);
-			}
-			grouped.get(song.chipType)!.push(song);
-		}
-
-		grouped.forEach((songsOfType, chipType) => {
-			if (songsOfType.length === 0) return;
-
-			const firstSong = songsOfType[0] as unknown as Record<string, unknown>;
-			const chip = getChipByType(chipType);
-			if (!chip) return;
-
-			const settings = [
-				...(chip.schema.settings || []).filter(
-					(s) => s.group === 'chip' && s.notifyAudioService
-				),
-				...PROJECT_FIELDS.filter((s) => s.notifyAudioService)
-			];
-			settings.forEach((s) => {
-				const value =
-					s.group === 'project'
-						? (projectStore.settings[s.key] ?? s.defaultValue)
-						: (firstSong[s.key] ?? s.defaultValue);
-				if (value !== undefined) {
-					container.audioService.chipSettings.forChip(chipType).set(s.key, value);
-				}
-			});
-		});
+		syncProjectChipSettingsToAudio(
+			container.audioService,
+			projectStore.songs,
+			projectStore.settings
+		);
 	});
 
 	let patternEditor: PatternEditor | null = $state(null);
@@ -246,6 +281,16 @@
 		container,
 		projectService,
 		playbackStore,
+		modals: {
+			confirm: ConfirmModal,
+			settings: SettingsModal,
+			about: AboutModal,
+			effects: EffectsModal,
+			userScripts: UserScriptsModal,
+			transpose: TransposeSongModal,
+			wavExportSettings: WavExportSettingsModal,
+			progress: ProgressModal
+		},
 		open: open as MenuActionContext['open'],
 		handleFileImport,
 		handleFileExport,
@@ -258,6 +303,10 @@
 		syncChipProcessors,
 		toggleExpandPanel: () => {
 			songView?.toggleExpandPanel?.();
+		},
+		runPatternEditCommand: (action) => {
+			if (!canRunPatternEditCommand(action, currentPatternEditTarget())) return;
+			songView?.runVisibleEditCommand(action);
 		}
 	};
 
@@ -308,7 +357,6 @@
 		if (shouldStop) {
 			enterPlayFromRowActive = false;
 			patternEditor?.clearEnterPlayFromRowState?.();
-			playbackStore.isPlaying = false;
 			container.audioService.stop();
 		}
 	}
@@ -327,6 +375,32 @@
 				bind:activeEditorIndex={activeSongIndex}
 				onaction={handleMenuAction}
 				{chipProcessors} />
+		{:else if startupFailure}
+			<div class="flex h-full items-center justify-center p-6">
+				<div
+					class="flex w-full max-w-md flex-col gap-3 border border-[var(--color-app-border)] bg-[var(--color-app-surface)] p-4">
+					<p class="text-sm text-[var(--color-app-text-primary)]">
+						Couldn't restore the last session
+					</p>
+					<p class="text-[var(--color-app-text-secondary)]">{startupFailure}</p>
+					<div class="flex gap-2">
+						<button
+							type="button"
+							class="border border-[var(--color-app-border)] bg-[var(--color-app-surface-secondary)] px-3 py-1 text-[var(--color-app-text-primary)] disabled:opacity-50"
+							disabled={startupBusy}
+							onclick={() => startupAttempt++}>
+							Retry
+						</button>
+						<button
+							type="button"
+							class="border border-[var(--color-app-border)] bg-[var(--color-app-surface-secondary)] px-3 py-1 text-[var(--color-app-text-primary)] disabled:opacity-50"
+							disabled={startupBusy}
+							onclick={() => void startFreshSession()}>
+							Start with a new project
+						</button>
+					</div>
+				</div>
+			</div>
 		{/if}
 	</div>
 	<ModalContainer />

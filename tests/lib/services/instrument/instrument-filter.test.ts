@@ -31,6 +31,10 @@ describe('instrument-filter', () => {
 
 		expect(getOrderedProjectChipTypes(chipProcessors)).toEqual(['ay', 'nes']);
 		expect(getOrderedProjectChipTypes([{ chip: { type: 'nes' } }])).toEqual(['nes']);
+		expect(
+			getOrderedProjectChipTypes([{ chip: { type: 'nes' } }, { chip: { type: 'ay' } }])
+		).toEqual(['nes', 'ay']);
+		expect(getOrderedProjectChipTypes([{ chip: { type: 'sid' } }])).toEqual(['sid']);
 	});
 
 	it('resolves preview chip from the instruments tab over the active song chip', () => {

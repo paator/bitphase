@@ -34,6 +34,21 @@ describe('AY chip settings schema hooks', () => {
 		});
 	});
 
+	it('migrates the legacy ST chip variant to ST mixing', () => {
+		expect(
+			normalizeChipSettingsRecord(AY_CHIP_SCHEMA, {
+				chipVariant: 'ST',
+				stereoLayout: 'ABC',
+				chipFrequency: 1773400
+			})
+		).toEqual({
+			stMixing: true,
+			chipVariant: 'YM',
+			stereoLayout: 'mono',
+			chipFrequency: ATARI_ST_CHIP_FREQUENCY
+		});
+	});
+
 	it('returns YM, mono, and Atari ST frequency as side effects when ST mixing is turned on', () => {
 		expect(
 			collectSettingSideEffects(AY_CHIP_SCHEMA, 'stMixing', true, {

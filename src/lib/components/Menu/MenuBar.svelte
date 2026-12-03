@@ -22,6 +22,9 @@
 	import { IconButton } from '../IconButton';
 	import { autoEnvStore, AUTO_ENV_PRESETS } from '../../stores/auto-env.svelte';
 	import { projectStore } from '../../stores/project.svelte';
+	import { getChipByType } from '../../chips/registry';
+	import { LEGACY_CHIP_TYPE } from '../../chips/chip-registration';
+	import { AutoEnvService } from '../../services/pattern/auto-env-service';
 
 	let activeMenu = $state('');
 	let {
@@ -32,7 +35,11 @@
 		onAction?: (data: { action: string }) => void;
 	} = $props();
 
-	const hasAYSong = $derived(projectStore.songs.some((song) => song.chipType === 'ay'));
+	const hasAutoEnvelopeSong = $derived(
+		projectStore.songs.some((song) =>
+			AutoEnvService.supports(getChipByType(song.chipType || LEGACY_CHIP_TYPE))
+		)
+	);
 	function handleVolumeChange(event: Event) {
 		const target = event.target as HTMLInputElement;
 		settingsStore.set('volume', Number(target.value));
@@ -114,7 +121,7 @@
 
 <div
 	class="flex w-full items-center border-b border-[var(--color-app-border)] bg-[var(--color-app-surface-hover)] px-2 text-center">
-	{#each menuItems as item}
+	{#each menuItems as item (item.label)}
 		<MenuButton
 			label={item.label}
 			items={item.items || []}
@@ -157,7 +164,7 @@
 					decrementStep();
 				}
 			}} />
-		{#if hasAYSong}
+		{#if hasAutoEnvelopeSong}
 			<div
 				class="auto-env-presets-container relative flex items-center gap-1.5"
 				title="Auto Envelope">
@@ -207,7 +214,7 @@
 						<div
 							class="absolute top-full left-0 z-50 mt-1 flex flex-wrap gap-1 rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] p-2 shadow-lg"
 							style="width: 200px;">
-							{#each AUTO_ENV_PRESETS as preset}
+							{#each AUTO_ENV_PRESETS as preset (preset.label)}
 								<button
 									type="button"
 									class="cursor-pointer rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-2 py-1 font-mono text-xs text-[var(--color-app-text-primary)] transition-colors hover:bg-[var(--color-app-surface-hover)]"

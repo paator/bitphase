@@ -4,8 +4,6 @@
 	import IconCarbonAlignHorizontalRight from '~icons/carbon/align-horizontal-right';
 	import IconCarbonRepeat from '~icons/carbon/repeat';
 	import { LabeledMonoInput } from '../LabeledMonoInput';
-	import type { AyChipVariant } from '../../chips/ay/ay-sample-lut';
-	import { sampleByteToDisplayFloat } from '../../chips/ay/ay-sample-lut';
 	import type { WaveformPeak } from '../../utils/audio-sample-decode';
 	import { normalizeWaveformPeaksForDisplay } from '../../utils/audio-sample-decode';
 
@@ -21,7 +19,7 @@
 	let {
 		peaks = [],
 		sampleData = undefined,
-		chipVariant = 'AY',
+		sampleToDisplay = (sampleValue: number) => (sampleValue - 128) / 128,
 		height = 140,
 		totalSamples = 0,
 		regionStart = $bindable(0),
@@ -32,7 +30,7 @@
 	}: {
 		peaks?: WaveformPeak[];
 		sampleData?: Uint8Array;
-		chipVariant?: AyChipVariant;
+		sampleToDisplay?: (sampleValue: number) => number;
 		height?: number;
 		totalSamples?: number;
 		regionStart?: number;
@@ -161,9 +159,9 @@
 		sampleValue: number,
 		midY: number,
 		halfHeight: number,
-		variant: AyChipVariant
+		toDisplay: (sampleValue: number) => number
 	): number {
-		return midY - sampleByteToDisplayFloat(sampleValue, variant) * halfHeight;
+		return midY - toDisplay(sampleValue) * halfHeight;
 	}
 
 	function drawDacSteppedWaveform(
@@ -172,7 +170,7 @@
 		canvasHeight: number,
 		samples: Uint8Array,
 		strokeColor: string,
-		variant: AyChipVariant
+		toDisplay: (sampleValue: number) => number
 	): void {
 		const sampleCount = samples.length;
 		if (sampleCount < 1) return;
@@ -186,7 +184,7 @@
 		ctx.beginPath();
 		ctx.moveTo(0, midY);
 		for (let i = 0; i < sampleCount; i++) {
-			const y = sampleToCanvasY(samples[i], midY, halfHeight, variant);
+			const y = sampleToCanvasY(samples[i], midY, halfHeight, toDisplay);
 			const xStart = i * stepWidth;
 			const xEnd = (i + 1) * stepWidth;
 			ctx.lineTo(xStart, y);
@@ -201,7 +199,7 @@
 		ctx.lineWidth = 1;
 		ctx.beginPath();
 		for (let i = 0; i < sampleCount; i++) {
-			const y = sampleToCanvasY(samples[i], midY, halfHeight, variant);
+			const y = sampleToCanvasY(samples[i], midY, halfHeight, toDisplay);
 			const xStart = i * stepWidth;
 			const xEnd = (i + 1) * stepWidth;
 			if (i === 0) {
@@ -249,13 +247,13 @@
 		strokeColor: string,
 		editorBounds: EditorBounds,
 		samples: Uint8Array | undefined,
-		variant: AyChipVariant
+		toDisplay: (sampleValue: number) => number
 	): void {
 		ctx.clearRect(0, 0, width, canvasHeight);
 
 		const midY = canvasHeight / 2;
 		if (samples?.length) {
-			drawDacSteppedWaveform(ctx, width, canvasHeight, samples, strokeColor, variant);
+			drawDacSteppedWaveform(ctx, width, canvasHeight, samples, strokeColor, toDisplay);
 		} else if (data.length > 0) {
 			drawPeakWaveform(ctx, width, canvasHeight, data, strokeColor);
 		} else {
@@ -308,7 +306,16 @@
 		const ctx = el.getContext('2d');
 		if (!ctx) return;
 
-		drawPeaks(ctx, w, h, displayPeaks, resolveStrokeColor(el), editorBounds, sampleData, chipVariant);
+		drawPeaks(
+			ctx,
+			w,
+			h,
+			displayPeaks,
+			resolveStrokeColor(el),
+			editorBounds,
+			sampleData,
+			sampleToDisplay
+		);
 	}
 
 	function sampleIndexFromClientX(clientX: number): number {
@@ -466,7 +473,7 @@
 	$effect(() => {
 		displayPeaks;
 		sampleData;
-		chipVariant;
+		sampleToDisplay;
 		canvasEl;
 		height;
 		regionStart;

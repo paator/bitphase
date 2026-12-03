@@ -41,6 +41,7 @@ class BitphaseAudioProcessor extends AudioWorkletProcessor {
 			const kind = data.slotKind;
 			if (!kind || typeof kind !== 'string') {
 				console.error('bitphase init missing slotKind');
+				this.port.postMessage({ type: 'slot_init_failed', chipIndex });
 				return;
 			}
 			if (!this.sharedTimeline) {
@@ -50,7 +51,10 @@ class BitphaseAudioProcessor extends AudioWorkletProcessor {
 				this.slots.push(undefined);
 			}
 			const slot = createAudioSlot(kind, this.port, chipIndex, this.sharedTimeline, data);
-			if (!slot) return;
+			if (!slot) {
+				this.port.postMessage({ type: 'slot_init_failed', chipIndex });
+				return;
+			}
 			this.slots[chipIndex] = slot;
 			return;
 		}
@@ -90,8 +94,13 @@ class BitphaseAudioProcessor extends AudioWorkletProcessor {
 		const leaderLen = leaderPatternLengthFromSlots(slots.filter(Boolean));
 		let playbackHalted = false;
 
+		const timelineActive = !anyPreview && playSlots.length > 0;
 		for (let i = 0; i < numSamples; i++) {
-			tl.tickAccumulator += tl.tickStep;
+			if (timelineActive || (!anyPreview && tl.songEnded)) {
+				tl.tickAccumulator += tl.tickStep;
+			} else if (!anyPreview && tl.tickAccumulator > 1) {
+				tl.tickAccumulator = 1;
+			}
 			const mix = { l: 0, r: 0 };
 
 			if (anyPreview) {

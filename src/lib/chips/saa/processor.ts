@@ -1,283 +1,37 @@
-import type { Chip } from '../types';
-import type { Pattern, Instrument } from '../../models/song';
-import type { Table } from '../../models/project';
-import type {
-	MixerWorkletSlotProcessor,
-	SettingsSubscriber,
-	TuningTableSupport,
-	InstrumentSupport,
-	PreviewNoteSupport,
-	VirtualChannelSupport
-} from '../base/processor';
-import type { ChipSettings } from '../../services/audio/chip-settings';
-import type { PlaybackCarryState } from '../../services/audio/play-from-position';
-import { MixerWorkletBridge } from '../../services/audio/mixer-worklet-bridge';
+import type { Instrument } from '../../models/song';
+import {
+	copyMacrosForWorklet,
+	MixerWorkletChipProcessor,
+	onNumber,
+	type ParameterHandler
+} from '../base/mixer-worklet-processor';
+import type { WorkletInstrumentPayload } from '../../services/audio/mixer-worklet-bridge';
 
 export function sanitizeInstrumentForWorklet(instrument: Instrument) {
 	return {
 		id: instrument.id,
 		chipType: instrument.chipType,
 		name: instrument.name,
-		macros: instrument.macros
-			? Object.fromEntries(
-					Object.entries(instrument.macros).map(([id, macro]) => [
-						id,
-						{
-							values: [...macro.values],
-							loop: macro.loop,
-							...(typeof macro.release === 'number' && macro.release >= 0
-								? { release: macro.release }
-								: {})
-						}
-					])
-				)
-			: undefined
+		macros: copyMacrosForWorklet(instrument.macros)
 	};
 }
 
-export class SAAProcessor
-	implements
-		MixerWorkletSlotProcessor,
-		SettingsSubscriber,
-		TuningTableSupport,
-		InstrumentSupport,
-		PreviewNoteSupport,
-		VirtualChannelSupport
-{
-	chip: Chip;
-	private readonly bridge: MixerWorkletBridge;
-	private settingsUnsubscribers: (() => void)[] = [];
+type SaaWorkletCommand = { type: 'update_clock_rate'; clockRate: number };
 
-	constructor(chip: Chip) {
-		this.chip = chip;
-		this.bridge = new MixerWorkletBridge(chip);
+export class SAAProcessor extends MixerWorkletChipProcessor<SaaWorkletCommand> {
+	protected parameterHandlers(): Record<string, ParameterHandler> {
+		return {
+			chipFrequency: onNumber((value) => this.sendUpdateClockRate(value)),
+			interruptFrequency: onNumber((value) => this.sendUpdateIntFrequency(value)),
+			tempo: onNumber((value) => this.sendUpdateTempo(value))
+		};
 	}
 
-	bindChipIndex(index: number): void {
-		this.bridge.bindChipIndex(index);
-	}
-
-	subscribeToSettings(chipSettings: ChipSettings): void {
-		this.settingsUnsubscribers.push(
-			chipSettings.subscribe('chipFrequency', (value) => {
-				if (typeof value === 'number') {
-					this.sendUpdateClockRate(value);
-				}
-			})
-		);
-		this.settingsUnsubscribers.push(
-			chipSettings.subscribe('interruptFrequency', (value) => {
-				if (typeof value === 'number') {
-					this.sendUpdateIntFrequency(value);
-				}
-			})
-		);
-		this.settingsUnsubscribers.push(
-			chipSettings.subscribe('tempo', (value) => {
-				if (typeof value === 'number') {
-					this.sendUpdateTempo(value);
-				}
-			})
-		);
-		this.settingsUnsubscribers.push(
-			chipSettings.subscribe('tuningTable', (value) => {
-				if (Array.isArray(value) && value.length > 0) {
-					this.sendInitTuningTable(value as number[]);
-				}
-			})
-		);
-	}
-
-	unsubscribeFromSettings(): void {
-		for (const unsubscribe of this.settingsUnsubscribers) {
-			unsubscribe();
-		}
-		this.settingsUnsubscribers = [];
-	}
-
-	initialize(wasmBuffer: ArrayBuffer, audioNode: AudioWorkletNode): void {
-		if (!wasmBuffer || wasmBuffer.byteLength === 0) {
-			throw new Error('WASM buffer not available or empty');
-		}
-		this.bridge.attachNode(audioNode);
-		this.bridge.postInitCommand({ type: 'init', wasmBuffer });
-		this.bridge.flushCommandQueue();
-	}
-
-	acceptWorkletPayload(data: unknown): void {
-		this.bridge.acceptWorkletPayload(data);
-	}
-
-	setCallbacks(
-		onPositionUpdate: (currentRow: number, currentPatternOrderIndex?: number) => void,
-		onPatternRequest: (patternOrderIndex: number) => void
-	): void {
-		this.bridge.setCallbacks(onPositionUpdate, onPatternRequest);
-	}
-
-	setWaveformCallback(callback: (channels: Float32Array[]) => void): void {
-		this.bridge.setWaveformCallback(callback);
-	}
-
-	setChannelLevelsCallback(callback: (levels: number[]) => void): void {
-		this.bridge.setChannelLevelsCallback(callback);
-	}
-
-	setChannelToneHzCallback(
-		callback: (payload: {
-			frequencies: (number | null)[];
-			sidTimerHz: (number | null)[];
-			syncbuzzerTimerHz: (number | null)[];
-			timerPwmSweepPhase: (number | null)[];
-			channelInstrumentIndex: number[];
-			registers: number[];
-		}) => void
-	): void {
-		this.bridge.setChannelToneHzCallback(callback);
-	}
-
-	play(initialSpeed?: number): void {
-		this.bridge.sendCommand({ type: 'play', initialSpeed });
-	}
-
-	playFromRow(
-		row: number,
-		patternOrderIndex?: number,
-		speed?: number | null,
-		carry?: PlaybackCarryState | null
-	): void {
-		this.bridge.sendCommand({ type: 'play_from_row', row, patternOrderIndex, speed, carry });
-	}
-
-	stop(): void {
-		this.bridge.sendCommand({ type: 'stop' });
-	}
-
-	updateOrder(order: number[], loopPointId: number): void {
-		this.bridge.sendCommand({ type: 'update_order', order: Array.from(order), loopPointId });
-	}
-
-	sendInitPattern(pattern: Pattern, patternOrderIndex: number): void {
-		this.bridge.sendCommand({ type: 'init_pattern', pattern, patternOrderIndex });
-	}
-
-	sendInitTuningTable(tuningTable: number[]): void {
-		this.bridge.sendCommand({ type: 'init_tuning_table', tuningTable });
-	}
-
-	sendInitSpeed(speed: number): void {
-		this.bridge.sendCommand({ type: 'init_speed', speed });
-	}
-
-	sendInitTables(tables: Table[]): void {
-		const sanitized: Table[] = tables.map((table) => ({
-			id: table.id,
-			rows: Array.from(table.rows),
-			loop: table.loop,
-			name: table.name,
-			additive: table.additive
-		}));
-		this.bridge.sendCommand({ type: 'init_tables', tables: sanitized });
-	}
-
-	sendInitInstruments(instruments: Instrument[]): void {
-		const sanitized = instruments.map((instrument) => sanitizeInstrumentForWorklet(instrument));
-		this.bridge.sendCommand({
-			type: 'init_instruments',
-			instruments: sanitized as unknown as Instrument[]
-		});
-	}
-
-	sendRequestedPattern(pattern: Pattern, patternOrderIndex: number): void {
-		this.bridge.sendCommand({ type: 'set_pattern_data', pattern, patternOrderIndex });
-	}
-
-	changePatternDuringPlayback(
-		row: number,
-		patternOrderIndex: number,
-		pattern?: Pattern,
-		speed?: number | null
-	): void {
-		this.bridge.sendCommand({
-			type: 'change_pattern_during_playback',
-			row,
-			patternOrderIndex,
-			pattern,
-			speed
-		});
-	}
-
-	playPreviewRow(
-		pattern: Pattern,
-		rowIndex: number,
-		instrument?: Instrument,
-		channelIndex?: number
-	): void {
-		const sanitized = instrument ? sanitizeInstrumentForWorklet(instrument) : undefined;
-		this.bridge.sendCommand({
-			type: 'preview_row',
-			pattern,
-			rowIndex,
-			instrument: sanitized as unknown as Instrument,
-			channelIndex
-		});
-	}
-
-	stopPreviewNote(channel?: number): void {
-		this.bridge.sendCommand({ type: 'stop_preview', channel });
-	}
-
-	releasePreviewNote(channel?: number): void {
-		this.bridge.sendCommand({ type: 'release_preview', channel });
-	}
-
-	sendVirtualChannelConfig(
-		virtualChannelMap: Record<number, number>,
-		hwChannelCount: number,
-		virtualChannelRoles?: Record<number, Record<number, string>>
-	): void {
-		this.bridge.sendCommand({
-			type: 'set_virtual_channel_config',
-			virtualChannelMap,
-			hwChannelCount,
-			virtualChannelRoles: virtualChannelRoles ?? {}
-		});
+	protected sanitizeInstrument(instrument: Instrument): WorkletInstrumentPayload {
+		return sanitizeInstrumentForWorklet(instrument);
 	}
 
 	sendUpdateClockRate(clockRate: number): void {
 		this.bridge.sendCommand({ type: 'update_clock_rate', clockRate });
-	}
-
-	sendUpdateIntFrequency(intFrequency: number): void {
-		this.bridge.sendCommand({ type: 'update_int_frequency', intFrequency });
-	}
-
-	sendUpdateTempo(tempo: number): void {
-		this.bridge.sendCommand({ type: 'update_tempo', tempo });
-	}
-
-	updateParameter(parameter: string, value: unknown): void {
-		if (parameter.startsWith('channelMute_')) {
-			const channelIndex = parseInt(parameter.replace('channelMute_', ''), 10);
-			if (!isNaN(channelIndex) && typeof value === 'boolean') {
-				this.bridge.sendCommand({ type: 'set_channel_mute', channelIndex, muted: value });
-			}
-			return;
-		}
-		switch (parameter) {
-			case 'chipFrequency':
-				if (typeof value === 'number') this.sendUpdateClockRate(value);
-				break;
-			case 'interruptFrequency':
-				if (typeof value === 'number') this.sendUpdateIntFrequency(value);
-				break;
-			case 'tempo':
-				if (typeof value === 'number') this.sendUpdateTempo(value);
-				break;
-		}
-	}
-
-	isAudioNodeAvailable(): boolean {
-		return this.bridge.isAudioNodeAvailable();
 	}
 }

@@ -22,8 +22,8 @@
 	import type { AudioService } from '../../services/audio/audio-service';
 	import type { ChipProcessor } from '../../chips/base/processor';
 	import { getChipByType } from '../../chips/registry';
-	import { instrumentHasSample } from '../../chips/ay/sample-region';
-	import { instrumentHasDpcm } from '../../chips/nes/dpcm';
+	import { DEFAULT_CHIP_TYPE } from '../../chips/chip-registration';
+	import { cloneInstrument, isInstrumentUsed } from '../../services/instrument/instrument-copy';
 	import PillTabs, { type PillTab } from '../PillTabs/PillTabs.svelte';
 	import {
 		isValidInstrumentId,
@@ -84,7 +84,8 @@
 	});
 	let lastSyncedEditorIndex = $state(-1);
 	const chip = $derived.by(() => {
-		const chipType = selectedChipType || chipTypeTabs[0]?.id || syncChipType || 'ay';
+		const chipType =
+			selectedChipType || chipTypeTabs[0]?.id || syncChipType || DEFAULT_CHIP_TYPE;
 		return getChipByType(chipType);
 	});
 	const chipInstruments = $derived(
@@ -114,7 +115,7 @@
 			selectedChipType ||
 			getOrderedProjectChipTypes(chipProcessors)[0] ||
 			syncChipType ||
-			'ay';
+			DEFAULT_CHIP_TYPE;
 		const instruments = filterInstrumentsForChip(projectStore.instruments, chipType);
 		const targetId = editorStateStore.getCurrentInstrument(chipType);
 		if (!targetId) return 0;
@@ -201,7 +202,11 @@
 		});
 	});
 
-	const InstrumentEditor = $derived(chip?.instrumentEditor);
+	const instrumentEditorRequest = $derived.by(() => {
+		const loader = chip?.loadInstrumentEditor;
+		if (!chip || !loader) return null;
+		return { type: chip.type, promise: loader() };
+	});
 	const asHex = $derived(settingsStore.hexNumerals);
 
 	const hexIcon = $derived(asHex ? IconCarbonHexagonSolid : IconCarbonHexagonOutline);
@@ -239,54 +244,16 @@
 		}
 	}
 
-	function isInstrumentUsed(instrument: Instrument): boolean {
-		if (instrumentHasSample(instrument as { sampleData?: number[] })) return true;
-		if (instrumentHasDpcm(instrument as { dpcmSamples?: { data?: unknown[] }[] })) return true;
-		const extra = instrument as Instrument & { timerMacros?: typeof instrument.macros };
-		if (extra.timerMacros && Object.values(extra.timerMacros).some((macro) => macro.values.length > 0)) {
-			return true;
-		}
-		if (instrument.macros) {
-			return Object.values(instrument.macros).some((macro) => macro.values.length > 0);
-		}
-		return false;
-	}
-
-	let pendingInstrumentUpdateBefore: Instrument[] | null = null;
-	let pendingInstrumentUpdateLabel = '';
-	let pendingInstrumentUpdateTimeout: ReturnType<typeof setTimeout> | null = null;
-
-	function scheduleInstrumentUpdateHistory(before: Instrument[], label: string): void {
-		pendingInstrumentUpdateBefore ??= before;
-		pendingInstrumentUpdateLabel = label;
-		if (pendingInstrumentUpdateTimeout !== null) {
-			clearTimeout(pendingInstrumentUpdateTimeout);
-		}
-		pendingInstrumentUpdateTimeout = setTimeout(flushInstrumentUpdateHistory, 120);
-	}
-
-	function flushInstrumentUpdateHistory(): void {
-		if (pendingInstrumentUpdateTimeout !== null) {
-			clearTimeout(pendingInstrumentUpdateTimeout);
-			pendingInstrumentUpdateTimeout = null;
-		}
-		if (!pendingInstrumentUpdateBefore) return;
-		projectStore.recordHistory(
+	function recordInstrumentUpdate(before: Instrument[], label: string): void {
+		projectStore.recordCoalescedHistory(
+			'instrument.update',
 			{
 				type: 'instrument.update',
-				label: pendingInstrumentUpdateLabel,
+				label,
 				affectedDomains: ['instruments']
 			},
-			[
-				projectStore.createSetDiff(
-					['instruments'],
-					pendingInstrumentUpdateBefore,
-					projectStore.instruments
-				)
-			]
+			[projectStore.createSetDiff(['instruments'], before, projectStore.instruments)]
 		);
-		pendingInstrumentUpdateBefore = null;
-		pendingInstrumentUpdateLabel = '';
 	}
 
 	function handleInstrumentChange(instrument: Instrument): void {
@@ -298,14 +265,13 @@
 			const updated = [...allInstruments];
 			updated[idx] = { ...instrument };
 			projectStore.instruments = updated;
-			scheduleInstrumentUpdateHistory(beforeInstruments, `Edit instrument ${id}`);
+			recordInstrumentUpdate(beforeInstruments, `Edit instrument ${id}`);
 		}
 		services.audioService.updateInstruments(projectStore.instruments);
 	}
 
 	async function addInstrument(): Promise<void> {
 		if (!hasSongs) return;
-		flushInstrumentUpdateHistory();
 		const existingIds = allInstruments.map((inst) => inst.id);
 		const newId = getNextAvailableInstrumentId(existingIds);
 		if (!newId) return;
@@ -338,7 +304,6 @@
 
 	function removeInstrument(index: number): void {
 		if (!hasSongs) return;
-		flushInstrumentUpdateHistory();
 		const toRemove = chipInstruments[index];
 		if (!toRemove || chipInstruments.length <= 1) return;
 		const beforeInstruments = projectStore.cloneForHistory(projectStore.instruments);
@@ -365,34 +330,12 @@
 
 	async function copyInstrument(copiedIndex: number): Promise<void> {
 		if (!hasSongs) return;
-		flushInstrumentUpdateHistory();
 		const instrument = chipInstruments[copiedIndex];
 		if (!instrument || !chip) return;
 		const existingIds = allInstruments.map((inst) => inst.id);
 		const newId = getNextAvailableInstrumentId(existingIds);
 		if (!newId) return;
-		const copy = new InstrumentModel(newId, instrument.name + ' (Copy)', chip.type);
-		if (instrument.color) {
-			copy.color = instrument.color;
-		}
-		if (instrument.macros) {
-			copy.macros = Object.fromEntries(
-				Object.entries(instrument.macros).map(([id, macro]) => [
-					id,
-					{ values: [...macro.values], loop: macro.loop }
-				])
-			);
-		}
-		const sourceExtended = instrument as Instrument & { timerMacros?: typeof instrument.macros };
-		if (sourceExtended.timerMacros) {
-			(copy as typeof sourceExtended).timerMacros = Object.fromEntries(
-				Object.entries(sourceExtended.timerMacros).map(([id, macro]) => [
-					id,
-					{ values: [...macro.values], loop: macro.loop }
-				])
-			);
-		}
-		chip.copyInstrumentFields?.(instrument, copy);
+		const copy = cloneInstrument(instrument, { id: newId, name: instrument.name + ' (Copy)' });
 
 		const beforeInstruments = projectStore.cloneForHistory(projectStore.instruments);
 		projectStore.instruments = [...allInstruments, copy];
@@ -420,7 +363,6 @@
 	}
 
 	function updateInstrumentId(index: number, newId: string): void {
-		flushInstrumentUpdateHistory();
 		const normalizedId = normalizeInstrumentId(newId);
 		if (!isValidInstrumentId(normalizedId) || !isInstrumentIdInRange(normalizedId)) {
 			return;
@@ -455,7 +397,7 @@
 					projectStore.instruments
 				),
 				projectStore.createSetDiff(['songs'], beforeSongs, projectStore.songs),
-				projectStore.createSetDiff(['patterns'], beforePatterns, projectStore.patterns)
+				...projectStore.diffPatterns(beforePatterns)
 			]
 		);
 		services.audioService.updateInstruments(projectStore.instruments);
@@ -520,7 +462,6 @@
 	}
 
 	async function loadInstrument(): Promise<void> {
-		flushInstrumentUpdateHistory();
 		if (!chip || chipInstruments.length === 0) return;
 		try {
 			const text = await pickFileAsText();
@@ -538,7 +479,6 @@
 	}
 
 	async function openPresets(): Promise<void> {
-		flushInstrumentUpdateHistory();
 		if (!chip || chipInstruments.length === 0) return;
 		const payload = parseInstrumentPreset(
 			await open(PresetsModal, { presetType: 'instrument' })
@@ -702,13 +642,20 @@
 				class:pointer-events-none={!hasSongs}
 				class:opacity-50={!hasSongs}>
 				<div class="h-full overflow-auto p-4">
-					{#if chipInstruments[selectedInstrumentIndex] && InstrumentEditor}
-						{#key `${chip?.type}:${chipInstruments[selectedInstrumentIndex].id}`}
-							<InstrumentEditor
-								instrument={chipInstruments[selectedInstrumentIndex]}
-								{asHex}
-								{isExpanded}
-								onInstrumentChange={handleInstrumentChange} />
+					{#if chipInstruments[selectedInstrumentIndex] && instrumentEditorRequest}
+						{#key `${instrumentEditorRequest.type}:${chipInstruments[selectedInstrumentIndex].id}`}
+							{#await instrumentEditorRequest.promise}
+								<p class="text-sm text-[var(--color-app-text-muted)]">
+									Loading instrument editor…
+								</p>
+							{:then module}
+								{@const InstrumentEditor = module.default}
+								<InstrumentEditor
+									instrument={chipInstruments[selectedInstrumentIndex]}
+									{asHex}
+									{isExpanded}
+									onInstrumentChange={handleInstrumentChange} />
+							{/await}
 						{/key}
 					{:else if chipInstruments[selectedInstrumentIndex] && chip}
 						<p class="text-sm text-[var(--color-app-text-muted)]">

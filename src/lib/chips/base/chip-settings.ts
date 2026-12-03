@@ -1,4 +1,4 @@
-import type { ChipSchema, ChipSetting, ChipSettingSideEffect } from './schema';
+import type { ChipSchema, ChipSetting, ChipSettingSideEffect, ChipSettingsTarget } from './schema';
 
 export function buildChipSettingsContext(
 	settings: ChipSetting[],
@@ -29,4 +29,17 @@ export function normalizeChipSettingsRecord(
 	record: Record<string, unknown>
 ): Record<string, unknown> {
 	return schema.normalizeSettings?.(record) ?? record;
+}
+
+export function copyChipSettings(
+	source: ChipSettingsTarget,
+	target: ChipSettingsTarget,
+	settings: readonly ChipSetting[]
+): void {
+	for (const { key } of settings) {
+		const value = source.getSetting(key);
+		if (value !== undefined && target.getSetting(key) !== value) {
+			target.setSetting(key, value);
+		}
+	}
 }

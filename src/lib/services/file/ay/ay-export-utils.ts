@@ -8,12 +8,17 @@ import {
 	type SamplePlaybackBounds
 } from '../../../chips/ay/sample-region';
 import { sidRegisterVolume, type AyChipVariant } from '../../../chips/ay/sid-waveform-volume';
+import type { ChipType } from '../../../chips/chip-registration';
+import { AY_REGISTER_COUNT, DEFAULT_AY_REGISTERS } from '../../../chips/ay/registers';
+import type {
+	HardwareSidState,
+	TimerEffectRegisterState
+} from '../../../chips/ay/tracker-runtime';
 
-export const AY_REGISTER_COUNT = 14;
-export const DEFAULT_AY_REGISTERS: readonly number[] = Array.from(
-	{ length: AY_REGISTER_COUNT },
-	() => 0
-);
+export type { HardwareSidState, TimerEffectRegisterState };
+
+export const AY_FORMAT_CHIP_TYPE: ChipType = 'ay';
+export { AY_REGISTER_COUNT, DEFAULT_AY_REGISTERS };
 export const TONE_CHANNELS = 3;
 
 const TIMER_EFFECT_KIND_VOLUME = 1;
@@ -22,31 +27,6 @@ const TIMER_EFFECT_KIND_TONE = 3;
 const TIMER_EFFECT_KIND_ENVELOPE_PERIOD = 4;
 const TIMER_PWM_MODE_BY_DUTY_INDEX = 2;
 const SAMPLE_CAPTURE_FALLBACK_RATE_HZ = 44100;
-
-type TimerEffectRegisterState = {
-	enabled?: boolean;
-	kind?: number;
-	pwmMode?: number;
-	period?: number;
-	periodLow?: number;
-	baseVolume?: number;
-	baseTonePeriod?: number;
-	fmOffsetMode?: 'semitone' | 'period' | number;
-	waveform?: number[];
-	waveformLoop?: number;
-	resetPhase?: boolean;
-};
-
-export type HardwareSidState = {
-	enabled: boolean;
-	pwm: boolean;
-	period: number;
-	periodLow: number;
-	baseVolume: number;
-	waveform: number[];
-	waveformLoop: number;
-	resetPhase?: boolean;
-};
 
 export type HardwareSyncBuzzerState = {
 	enabled: boolean;
@@ -488,9 +468,10 @@ export function extractHardwareTaymSampleStates(
 			track.instrumentIndex !== instrumentIndex ||
 			track.regionKey !== regionKey ||
 			!!sampleRestartFlags[channelIndex];
-		const startPosition = track.instanceId !== 0 && isNewInstance
-			? bounds.start
-			: samplePositionForCapture(state, channelIndex, bounds);
+		const startPosition =
+			track.instanceId !== 0 && isNewInstance
+				? bounds.start
+				: samplePositionForCapture(state, channelIndex, bounds);
 		if (isNewInstance) {
 			track.instanceId = tracker.nextInstanceId++;
 			const sample = buildSampleBytesFromPosition(
@@ -654,15 +635,17 @@ function createDisabledSampleState(hardwareChannelIndex: number): HardwareSample
 	};
 }
 
+export type AySampleStateSource = {
+	channelInstruments?: number[];
+	channelSoundEnabled?: boolean[];
+	channelMuted?: boolean[];
+	channelSamplePositions?: number[];
+	channelSamplePhase?: number[];
+	instruments?: Array<{ sampleData?: number[] }>;
+};
+
 export function extractHardwareSampleStates(
-	state: {
-		channelInstruments?: number[];
-		channelSoundEnabled?: boolean[];
-		channelMuted?: boolean[];
-		channelSamplePositions?: number[];
-		channelSamplePhase?: number[];
-		instruments?: Array<{ sampleData?: number[] }>;
-	},
+	state: AySampleStateSource,
 	getEffectiveTone: (channelIndex: number) => number,
 	getHardwareChannelIndex: (channelIndex: number) => number
 ): HardwareSampleState[] {

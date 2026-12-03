@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ProjectService } from '../../../../src/lib/services/project/project-service';
+import '../../../../src/lib/chips/registry';
 import { Project } from '../../../../src/lib/models/project';
 import { Song } from '../../../../src/lib/models/song';
 import type { Chip } from '../../../../src/lib/chips/types';
@@ -114,6 +115,23 @@ describe('ProjectService', () => {
 			const song = await projectService.createNewSong(mockChip, [existing]);
 
 			expect(song.interruptFrequency).toBe(60);
+		});
+
+		it('copies the first song clock onto every song of that chip', () => {
+			const first = new Song();
+			first.chipType = 'ay';
+			first.chipFrequency = 1_773_400;
+			first.interruptFrequency = 50;
+			const second = new Song();
+			second.chipType = 'ay';
+			second.chipFrequency = 2_000_000;
+			second.interruptFrequency = 60;
+
+			ProjectService.ensureChipSettingsConsistency([first, second]);
+
+			expect(first.chipFrequency).toBe(1_773_400);
+			expect(second.chipFrequency).toBe(1_773_400);
+			expect(second.interruptFrequency).toBe(50);
 		});
 
 		it('should copy interrupt frequency from the first song onto every chip', () => {

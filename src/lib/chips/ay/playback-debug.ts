@@ -2,10 +2,7 @@ import {
 	formatPlaybackFrequencyHz,
 	type ChipPlaybackDebugSpec
 } from '../base/playback-debug';
-import {
-	AY_REGISTER_COUNT,
-	DEFAULT_AY_REGISTERS
-} from '../../services/file/ay/ay-export-utils';
+import { AY_REGISTER_COUNT, DEFAULT_AY_REGISTERS } from './registers';
 
 const AY_REGISTER_NAMES = [
 	'Tone A fine',
@@ -24,6 +21,8 @@ const AY_REGISTER_NAMES = [
 	'Env shape'
 ] as const;
 
+export const AY_TIMER_PWM_SWEEP_PHASE_SERIES = 'timerPwmSweepPhase';
+
 export const AY_PLAYBACK_DEBUG: ChipPlaybackDebugSpec = {
 	metrics: [
 		{
@@ -31,7 +30,6 @@ export const AY_PLAYBACK_DEBUG: ChipPlaybackDebugSpec = {
 			label: 'Tone',
 			icon: 'tone',
 			accentClass: 'text-[var(--color-pattern-note)]',
-			readHz: (state, channelIndex) => state?.toneHz[channelIndex] ?? null,
 			formatHz: formatPlaybackFrequencyHz
 		},
 		{
@@ -39,7 +37,6 @@ export const AY_PLAYBACK_DEBUG: ChipPlaybackDebugSpec = {
 			label: 'SID/PWM',
 			icon: 'sid',
 			accentClass: 'text-[var(--color-pattern-instrument)]',
-			readHz: (state, channelIndex) => state?.sidTimerHz[channelIndex] ?? null,
 			formatHz: formatPlaybackFrequencyHz
 		},
 		{
@@ -47,7 +44,6 @@ export const AY_PLAYBACK_DEBUG: ChipPlaybackDebugSpec = {
 			label: 'Syncbuzzer',
 			icon: 'sync',
 			accentClass: 'text-[var(--color-pattern-envelope)]',
-			readHz: (state, channelIndex) => state?.syncbuzzerTimerHz[channelIndex] ?? null,
 			formatHz: formatPlaybackFrequencyHz
 		}
 	],

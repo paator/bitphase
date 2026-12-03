@@ -375,7 +375,7 @@
 		);
 		return listPianoRollLanes(chip.schema, effectCount, hardwareChannel);
 	});
-	const effectHints = $derived(chip ? listPatternEffectStatusHints(chip) : []);
+	const effectHints = $derived(chip ? listPatternEffectStatusHints(chip.hints) : []);
 	const activeLane = $derived(
 		lanes.find((lane) => lane.key === editorStateStore.pianoRollLaneKey) ??
 			lanes.find((lane) => lane.kind === 'value') ??
@@ -1218,6 +1218,7 @@
 	function withAutoEnvelope(source: Pattern, row: number): Pattern {
 		if (!selected || !noteKey) return source;
 		return AutoEnvService.applyAutoEnvelopeIfEligible(
+			chip,
 			source,
 			row,
 			{ channelIndex: selected.channelIndex, fieldType: 'note', fieldKey: noteKey },
@@ -2478,6 +2479,10 @@
 		[ACTION_PASTE]: pasteClipboard,
 		[ACTION_SELECT_ALL]: selectVisibleNotes
 	};
+
+	export function runEditCommand(action: string): void {
+		commandShortcuts[action]?.();
+	}
 
 	function handleCommandShortcut(event: KeyboardEvent): boolean {
 		const action = keybindingsStore.getActionForShortcut(ShortcutString.fromEvent(event));

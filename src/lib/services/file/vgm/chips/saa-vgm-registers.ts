@@ -7,8 +7,8 @@ import {
 	SAA_REG_NOISE_CLOCK,
 	SAA_REG_NOISE_MIXER,
 	SAA_REG_TONE_MIXER
-} from '../../../../../public/saa/saa-constants.js';
-import { appendSaaWrite } from './vgm-encoder';
+} from '../../../../../../public/saa/saa-constants.js';
+import { appendSaaWrite } from './saa-vgm-commands';
 
 function saaNoiseClockByte(noise0: number, noise1: number): number {
 	return ((noise1 & 3) << 4) | (noise0 & 3);

@@ -1,4 +1,4 @@
-import { computeEnvFmEnvelopePeriod, computeFmTonePeriod } from '../../../chips/ay/instrument';
+import { computeEnvFmEnvelopePeriod, computeFmTonePeriod } from '../../../../chips/ay/instrument';
 import {
 	ENVELOPE_SHAPE_REGISTER,
 	sidVolumeLevel,
@@ -11,8 +11,8 @@ import {
 	type HardwareSidState,
 	type HardwareSyncBuzzerState,
 	type SongCaptureFrame
-} from '../ay/ay-export-utils';
-import { VGM_SAMPLE_RATE } from './vgm-encoder';
+} from '../../ay/ay-export-utils';
+import { VGM_SAMPLE_RATE } from '../vgm-encoder';
 
 export type AyTimedWrite = {
 	sample: number;
@@ -288,7 +288,8 @@ function usesDutyIndexPwm(slot: TimerSlotRuntime): boolean {
 	}
 	if (slot.kind === 'fm' && slot.fm) {
 		return (
-			isPwmActive(slot.fm.pwm, slot.fm.period, slot.fm.periodLow) && slot.fm.waveform.length >= 2
+			isPwmActive(slot.fm.pwm, slot.fm.period, slot.fm.periodLow) &&
+			slot.fm.waveform.length >= 2
 		);
 	}
 	if (slot.kind === 'envFm' && slot.envFm) {
@@ -342,9 +343,7 @@ function findSlot(
 	kind: TimerSlotKind,
 	channelIndex: number
 ): TimerSlotRuntime {
-	return runtime.slots.find(
-		(slot) => slot.kind === kind && slot.channelIndex === channelIndex
-	)!;
+	return runtime.slots.find((slot) => slot.kind === kind && slot.channelIndex === channelIndex)!;
 }
 
 function configureSidSlot(

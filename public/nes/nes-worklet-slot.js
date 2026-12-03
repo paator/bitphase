@@ -240,11 +240,15 @@ export class NesWorkletSlot extends TrackerWorkletSlot {
 	}
 
 	async handleInit({ wasmBuffer }) {
-		if (!wasmBuffer) return;
+		if (!wasmBuffer) {
+			this.reportInitFailure(new Error('Missing WASM buffer'));
+			return;
+		}
 
 		if (this._isReadyForPlayback()) {
 			this.apuEngine?.setCpuFrequency(this.state.cpuFrequency);
 			this.apuEngine?.setChipVariant(this.state.chipVariant);
+			this.announceSlotReady();
 			return;
 		}
 
@@ -271,8 +275,9 @@ export class NesWorkletSlot extends TrackerWorkletSlot {
 			this.registerState.reset();
 			this.initialized = true;
 			this._applyRegisterStateToEngine();
+			this.notePlaybackReady();
 		} catch (error) {
-			console.error('Failed to initialize NES APU:', error);
+			this.reportInitFailure(error);
 		}
 	}
 
@@ -524,10 +529,8 @@ export class NesWorkletSlot extends TrackerWorkletSlot {
 			this._post({ type: 'channel_levels', levels: this._collectChannelLevels() });
 			const playbackHz = this._collectPlaybackHz();
 			this._post({
-				type: 'channel_tone_hz',
-				frequencies: playbackHz.toneHz,
-				sidTimerHz: [],
-				syncbuzzerTimerHz: [],
+				type: 'channel_debug',
+				series: { tone: playbackHz.toneHz },
 				registers: this.apuEngine?.getApuRegisters?.() ?? []
 			});
 		}

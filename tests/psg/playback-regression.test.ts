@@ -111,7 +111,9 @@ async function assertVgmMatchesReference(
 	btpFilename: string,
 	vgmFilename: string
 ): Promise<void> {
-	const generated = await generateVgmBuffer(project, { saaModules: saaProcessorModules });
+	const generated = await generateVgmBuffer(project, {
+		modules: { saa: saaProcessorModules }
+	});
 	if (btpFilename === 'angel_island.btp') {
 		assertAngelIslandVgm(generated);
 	}

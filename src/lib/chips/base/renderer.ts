@@ -29,6 +29,7 @@ export type SharedTimelineExportBuildSession = {
 	sharedTimeline: unknown | null;
 	separateChannels: boolean;
 	stereo?: boolean;
+	disableDcFilter?: boolean;
 	resourceCache?: Map<string, unknown>;
 };
 
@@ -73,9 +74,10 @@ export interface ChipRenderer {
 		onProgress?: (progress: number, message: string) => void,
 		options?: RenderOptions
 	): Promise<SharedTimelineExportResult[]>;
-	createSharedTimelineExportLane?(
+	createSharedTimelineExportLane(
 		project: Project,
 		songIndex: number,
-		session: SharedTimelineExportBuildSession
+		session: SharedTimelineExportBuildSession,
+		onProgress?: (progress: number, message: string) => void
 	): Promise<SharedTimelineExportLaneHandle>;
 }

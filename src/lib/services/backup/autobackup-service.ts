@@ -6,6 +6,7 @@ const DB_NAME = 'bitphase';
 const DB_VERSION = 1;
 const STORE_NAME = 'autobackup';
 const KEY_LATEST = 'latest';
+const KEY_PRESERVED = 'preserved';
 
 export interface AutobackupEntry {
 	timestamp: number;
@@ -23,6 +24,51 @@ function openDb(): Promise<IDBDatabase> {
 				db.createObjectStore(STORE_NAME);
 			}
 		};
+	});
+}
+
+export async function preserveBackupRecord(
+	read: (key: string) => Promise<AutobackupEntry | undefined>,
+	write: (key: string, entry: AutobackupEntry) => Promise<void>
+): Promise<boolean> {
+	const latest = await read(KEY_LATEST);
+	if (!hasBackupData(latest)) return false;
+	await write(KEY_PRESERVED, {
+		timestamp: latest.timestamp,
+		data: latest.data.slice(0)
+	});
+	return true;
+}
+
+function hasBackupData(entry: AutobackupEntry | undefined): entry is AutobackupEntry {
+	return !!entry?.data && entry.data.byteLength > 0;
+}
+
+export function resolveAutobackupEntry(
+	latest: AutobackupEntry | undefined,
+	preserved: AutobackupEntry | undefined
+): AutobackupEntry | null {
+	if (hasBackupData(latest)) return latest;
+	if (hasBackupData(preserved)) return preserved;
+	return null;
+}
+
+function readStore(db: IDBDatabase, key: string): Promise<AutobackupEntry | undefined> {
+	return new Promise((resolve, reject) => {
+		const request = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(key);
+		request.onerror = () => reject(request.error);
+		request.onsuccess = () => resolve(request.result as AutobackupEntry | undefined);
+	});
+}
+
+function writeStore(db: IDBDatabase, key: string, entry: AutobackupEntry): Promise<void> {
+	return new Promise((resolve, reject) => {
+		const request = db
+			.transaction(STORE_NAME, 'readwrite')
+			.objectStore(STORE_NAME)
+			.put(entry, key);
+		request.onerror = () => reject(request.error);
+		request.onsuccess = () => resolve();
 	});
 }
 
@@ -84,6 +130,18 @@ export const autobackupService = {
 		void runSaveQueue(project);
 	},
 
+	async preserveLatestAutobackup(): Promise<void> {
+		const db = await openDb();
+		try {
+			await preserveBackupRecord(
+				(key) => readStore(db, key),
+				(key, entry) => writeStore(db, key, entry)
+			);
+		} finally {
+			db.close();
+		}
+	},
+
 	scheduleAutobackup(readProject: () => Project): void {
 		cancelScheduledSave();
 		scheduledSave = setTimeout(() => {
@@ -94,25 +152,20 @@ export const autobackupService = {
 
 	async getAutobackup(): Promise<Project | null> {
 		const db = await openDb();
-		const entry = await new Promise<AutobackupEntry | undefined>((resolve, reject) => {
-			const tx = db.transaction(STORE_NAME, 'readonly');
-			const store = tx.objectStore(STORE_NAME);
-			const request = store.get(KEY_LATEST);
-			request.onerror = () => {
-				db.close();
-				reject(request.error);
-			};
-			request.onsuccess = () => {
-				db.close();
-				resolve(request.result);
-			};
-		});
+		try {
+			const latest = await readStore(db, KEY_LATEST);
+			const preserved = hasBackupData(latest)
+				? undefined
+				: await readStore(db, KEY_PRESERVED);
+			const entry = resolveAutobackupEntry(latest, preserved);
+			if (!entry) return null;
 
-		if (!entry?.data) return null;
-
-		const blob = new Blob([entry.data], { type: 'application/gzip' });
-		const text = await FileImportService.decompressData(blob);
-		return await FileImportService.reconstructFromJsonAsync(text);
+			const blob = new Blob([entry.data], { type: 'application/gzip' });
+			const text = await FileImportService.decompressData(blob);
+			return await FileImportService.reconstructFromJsonAsync(text);
+		} finally {
+			db.close();
+		}
 	},
 
 	async clearAutobackup(): Promise<void> {

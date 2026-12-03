@@ -50,4 +50,36 @@ describe('HistoryClone.instrument', () => {
 		expect(cloned.dpcmSamples?.[0].data).toEqual([1, 2]);
 		expect(cloned.dpcmSamples?.[0].data).not.toBe(source.dpcmSamples[0].data);
 	});
+
+	it('leaves AY timer fields off SAA instruments', () => {
+		const source = Object.assign(new Instrument('03', 'Pad', 'saa'), {
+			macros: { left: { values: [4, 8], loop: 0 } }
+		});
+		const cloned = HistoryClone.instrument(source) as Instrument & Record<string, unknown>;
+
+		expect(cloned.chipType).toBe('saa');
+		expect(cloned.macros?.left?.values).toEqual([4, 8]);
+		expect(cloned.timerPwmDuty).toBeUndefined();
+		expect(cloned.timerMacros).toBeUndefined();
+	});
+
+	it('keeps macro release points', () => {
+		const source = Object.assign(new Instrument('01', 'Lead', 'ay'), {
+			macros: { volume: { values: [15, 10, 5], loop: 0, release: 2 } }
+		});
+		const cloned = HistoryClone.instrument(source);
+
+		expect(cloned.macros?.volume?.release).toBe(2);
+	});
+
+	it('copies macros of a chip type it does not know', () => {
+		const source = Object.assign(new Instrument('04', 'Wave', 'gameboy'), {
+			macros: { duty: { values: [0, 2], loop: 1 } }
+		});
+		const cloned = HistoryClone.instrument(source);
+
+		expect(cloned.chipType).toBe('gameboy');
+		expect(cloned.macros?.duty).toEqual({ values: [0, 2], loop: 1 });
+		expect(cloned.macros?.duty).not.toBe(source.macros!.duty);
+	});
 });

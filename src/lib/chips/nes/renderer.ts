@@ -1,21 +1,22 @@
 import type { Project } from '../../models/project';
-import type { Pattern } from '../../models/song';
+import type { Pattern, Song } from '../../models/song';
 import {
 	assertSharedTimelineSlotsForChip,
 	type ChipRenderer,
 	type ChipRendererBinding,
 	type RenderOptions,
+	type SharedTimelineExportBuildSession,
+	type SharedTimelineExportLaneHandle,
 	type SharedTimelineExportResult,
 	type SharedTimelineExportSlot
 } from '../base/renderer';
+import { createNesSharedTimelineExportLane } from './shared-timeline-export-lane';
 import { NES_AUDIO_SLOT_KIND } from './audio-slot-kind';
+import { exportRowTotal } from '../base/render-sample-limit';
 import {
-	describeWavRender,
-	exportRowTotal,
-	renderSampleLimit,
-	type WavRenderRowSpan
-} from '../../services/file/wav/render-sample-limit';
-import { pushStemSample, stemBufferCount } from '../../services/file/wav/stem-samples';
+	renderOfflineSharedTimeline,
+	type OfflineSharedTimeline
+} from '../base/offline-shared-timeline-render';
 import type { ResourceLoader } from '../base/resource-loader';
 import { BrowserResourceLoader } from '../base/resource-loader';
 import { filterInstrumentsForChip } from '../../services/instrument/instrument-filter';
@@ -80,7 +81,7 @@ type NesSlotLane = {
 };
 
 export class NESChipRenderer implements ChipRenderer {
-	private loader: ResourceLoader;
+	loader: ResourceLoader;
 	private readonly binding: ChipRendererBinding;
 
 	constructor(loader?: ResourceLoader, binding?: ChipRendererBinding) {
@@ -91,7 +92,7 @@ export class NESChipRenderer implements ChipRenderer {
 		};
 	}
 
-	private async loadWasmModule(
+	async loadWasmModule(
 		onProgress?: (progress: number, message: string) => void
 	): Promise<{ wasm: Record<string, unknown>; wasmBuffer: ArrayBuffer }> {
 		onProgress?.(0, 'Loading WASM module...');
@@ -103,7 +104,7 @@ export class NESChipRenderer implements ChipRenderer {
 		return { wasm: result.instance.exports as Record<string, unknown>, wasmBuffer };
 	}
 
-	private async loadProcessorModules(
+	async loadProcessorModules(
 		onProgress?: (progress: number, message: string) => void
 	): Promise<{
 		NesState: new (sharedTimeline?: unknown) => NesSlotLane['state'];
@@ -156,8 +157,17 @@ export class NESChipRenderer implements ChipRenderer {
 		};
 	}
 
-	private setupExportState(
-		state: NesSlotLane['state'] & {
+	setupExportState(
+		state: NesSlotLane['state'],
+		song: NesSlotLane['song'],
+		project: Project,
+		wasm: Record<string, unknown>,
+		apuPtr: number,
+		dmcPtr: number,
+		wasmBuffer: ArrayBuffer,
+		ownsSharedPlaybackTimeline: boolean
+	): void {
+		const configured = state as NesSlotLane['state'] & {
 			setWasmModule: (
 				wasm: unknown,
 				apuPtr: number,
@@ -174,34 +184,26 @@ export class NESChipRenderer implements ChipRenderer {
 			setSpeed: (speed: number) => void;
 			setTempo: (tempo: number) => void;
 			updateSamplesPerTick: (sampleRate: number) => void;
-		},
-		song: NesSlotLane['song'],
-		project: Project,
-		wasm: Record<string, unknown>,
-		apuPtr: number,
-		dmcPtr: number,
-		wasmBuffer: ArrayBuffer,
-		ownsSharedPlaybackTimeline: boolean
-	): void {
-		state.setWasmModule(wasm, apuPtr, dmcPtr, wasmBuffer);
-		state.setCpuFrequency(song.chipFrequency ?? NES_NTSC_CPU_FREQUENCY);
-		state.setChipVariant(song.chipVariant ?? 'NTSC');
-		state.setTuningTable(song.tuningTable);
-		state.setInstruments(filterInstrumentsForChip(project.instruments, song.chipType ?? 'nes'));
-		state.setTables(project.tables);
+		};
+		configured.setWasmModule(wasm, apuPtr, dmcPtr, wasmBuffer);
+		configured.setCpuFrequency(song.chipFrequency ?? NES_NTSC_CPU_FREQUENCY);
+		configured.setChipVariant(song.chipVariant ?? 'NTSC');
+		configured.setTuningTable(song.tuningTable);
+		configured.setInstruments(filterInstrumentsForChip(project.instruments, song.chipType ?? 'nes'));
+		configured.setTables(project.tables);
 		if (ownsSharedPlaybackTimeline) {
-			state.setIntFrequency(
+			configured.setIntFrequency(
 				song.interruptFrequency ?? DEFAULT_INTERRUPT_FREQUENCY,
 				SAMPLE_RATE
 			);
-			state.setPatternOrder(project.patternOrder || [0], project.loopPointId || 0);
-			state.setSpeed(project.initialSpeed || DEFAULT_SPEED);
-			state.setTempo(project.tempo ?? 0);
-			state.updateSamplesPerTick(SAMPLE_RATE);
+			configured.setPatternOrder(project.patternOrder || [0], project.loopPointId || 0);
+			configured.setSpeed(project.initialSpeed || DEFAULT_SPEED);
+			configured.setTempo(project.tempo ?? 0);
+			configured.updateSamplesPerTick(SAMPLE_RATE);
 		}
 	}
 
-	private getPatterns(song: NesSlotLane['song'], patternOrder: number[]): Pattern[] {
+	getPatterns(song: NesSlotLane['song'], patternOrder: number[]): Pattern[] {
 		const patterns: Pattern[] = [];
 		for (const patternId of patternOrder) {
 			const pattern = song.patterns.find((p) => p.id === patternId);
@@ -212,33 +214,78 @@ export class NESChipRenderer implements ChipRenderer {
 		return patterns;
 	}
 
-	private calculateTotalRows(song: NesSlotLane['song'], patternOrder: number[]): number {
+	private countRows(song: Song, patternOrder: number[]): number {
 		let totalRows = 0;
 		for (const patternId of patternOrder) {
-			const pattern = song.patterns.find((p) => p.id === patternId);
-			if (pattern) {
-				totalRows += pattern.length;
-			}
+			const pattern = song.patterns.find((entry) => entry.id === patternId);
+			if (pattern) totalRows += pattern.length;
 		}
 		return totalRows;
 	}
 
-	private calculateCurrentRow(state: NesSlotLane['state'], song: NesSlotLane['song']): number {
+	private currentRow(timeline: OfflineSharedTimeline, song: Song): number {
 		let currentRow = 0;
-		for (let i = 0; i < state.timeline.currentPatternOrderIndex; i++) {
-			const patternId = state.timeline.patternOrder[i];
-			const pattern = song.patterns.find((p) => p.id === patternId);
-			if (pattern) {
-				currentRow += pattern.length;
-			}
+		for (let i = 0; i < timeline.currentPatternOrderIndex; i++) {
+			const patternId = timeline.patternOrder[i];
+			const pattern = song.patterns.find((entry) => entry.id === patternId);
+			if (pattern) currentRow += pattern.length;
 		}
-		if (state.currentPattern) {
-			currentRow += state.timeline.currentRow;
-		}
+		currentRow += timeline.currentRow;
 		return currentRow;
 	}
 
-	private freeWasmPointers(wasm: Record<string, unknown>, apuPtr: number, dmcPtr: number): void {
+	private buildSession(
+		project: Project,
+		separateChannels: boolean,
+		options?: RenderOptions
+	): SharedTimelineExportBuildSession {
+		const patternOrder = project.patternOrder?.length ? project.patternOrder : [0];
+		const requestedStart = options?.startPatternOrderIndex ?? 0;
+		const startOrderIndex =
+			requestedStart >= 0 && requestedStart < patternOrder.length ? requestedStart : 0;
+		return {
+			patternOrder,
+			startOrderIndex,
+			sharedTimeline: null,
+			separateChannels,
+			stereo: options?.stereo === true,
+			disableDcFilter: options?.disableDcFilter ?? false,
+			resourceCache: new Map()
+		};
+	}
+
+	private async renderSession(
+		project: Project,
+		lanes: SharedTimelineExportLaneHandle[],
+		session: SharedTimelineExportBuildSession,
+		leaderSong: Song,
+		loopCount: number,
+		onProgress?: (progress: number, message: string) => void
+	): Promise<Float32Array[][]> {
+		const timeline = session.sharedTimeline as OfflineSharedTimeline | null;
+		if (!timeline) throw new Error('Shared timeline was not initialized');
+		onProgress?.(50, 'Initializing renderer...');
+		const firstPassRows = this.countRows(leaderSong, session.patternOrder);
+		const validLoopPointId =
+			project.loopPointId >= 0 && project.loopPointId < session.patternOrder.length
+				? project.loopPointId
+				: 0;
+		const loopSegmentRows = this.countRows(leaderSong, session.patternOrder.slice(validLoopPointId));
+		const buffers = await renderOfflineSharedTimeline({
+			lanes,
+			timeline,
+			sampleRate: SAMPLE_RATE,
+			loopCount,
+			totalRows: exportRowTotal(firstPassRows, loopSegmentRows, loopCount),
+			rowSpan: { firstPassRows, loopSegmentRows },
+			onProgress,
+			calculateCurrentRow: () => this.currentRow(timeline, leaderSong)
+		});
+		onProgress?.(100, 'Rendering complete');
+		return buffers;
+	}
+
+	freeWasmPointers(wasm: Record<string, unknown>, apuPtr: number, dmcPtr: number): void {
 		const free = wasm.free as ((ptr: number) => void) | undefined;
 		if (!free) return;
 		try {
@@ -249,249 +296,13 @@ export class NESChipRenderer implements ChipRenderer {
 		}
 	}
 
-	private async renderAudioLoop(
-		lane: NesSlotLane,
-		song: NesSlotLane['song'],
-		totalRows: number,
-		patterns: Pattern[],
-		loopCount: number,
-		onProgress?: (progress: number, message: string) => void,
-		separateChannels = false,
-		stereo = false,
-		rowSpan: WavRenderRowSpan = { firstPassRows: totalRows, loopSegmentRows: 0 }
-	): Promise<Float32Array[]> {
-		const leftSamples: number[] = [];
-		const rightSamples: number[] = [];
-		const channelSamples: number[][] | null = separateChannels
-			? Array.from({ length: stemBufferCount(5, stereo) }, () => [])
-			: null;
-		let totalSamples = 0;
-		const maxSamples = renderSampleLimit(
-			SAMPLE_RATE,
-			totalRows,
-			loopCount,
-			lane.state.timeline.intFrequency
-		);
-		let completedLoops = 0;
-		let lastProgressUpdate = 0;
-		const progressUpdateInterval = SAMPLE_RATE * 0.1;
-		let lastProgressTime = Date.now();
-		const minProgressUpdateMs = 100;
-
-		onProgress?.(50, 'Starting render...');
-
-		while (totalSamples < maxSamples) {
-			const now = Date.now();
-			if (
-				(totalSamples - lastProgressUpdate >= progressUpdateInterval ||
-					now - lastProgressTime >= minProgressUpdateMs) &&
-				totalSamples > 0
-			) {
-				const described = describeWavRender(
-					this.calculateCurrentRow(lane.state, song),
-					completedLoops,
-					totalRows,
-					rowSpan
-				);
-				onProgress?.(described.value, described.message);
-				lastProgressUpdate = totalSamples;
-				lastProgressTime = now;
-				await new Promise((resolve) => setTimeout(resolve, 0));
-			}
-
-			const tl = lane.state.timeline;
-			tl.tickAccumulator += tl.tickStep;
-
-			if (tl.tickAccumulator >= 1.0) {
-				if (tl.songEnded) break;
-				if (tl.currentTick === 0 && lane.state.currentPattern) {
-					lane.patternProcessor.parsePatternRow(
-						lane.state.currentPattern,
-						tl.currentRow,
-						lane.registerState
-					);
-					lane.patternProcessor.processSpeedTable();
-				}
-
-				lane.patternProcessor.processTrackerTick(lane.registerState);
-				lane.audioDriver.advancePulseWidthTable(lane.state);
-				lane.audioDriver.advanceSweepTable(lane.state);
-				lane.audioDriver.advanceDeltaCounterTable(lane.state);
-				lane.audioDriver.syncSweepTableRegisterState(lane.state, lane.registerState);
-				lane.apuEngine.applyRegisterState(lane.registerState);
-
-				const isLastPattern = tl.currentPatternOrderIndex >= tl.patternOrder.length - 1;
-				const isLastRow =
-					lane.state.currentPattern != null &&
-					tl.currentRow >= lane.state.currentPattern.length - 1;
-				const isLastTick = tl.isLastFrameOfRow();
-
-				if (!tl.isSongEndFrame() && isLastPattern && isLastRow && isLastTick) {
-					completedLoops++;
-					if (completedLoops >= loopCount) {
-						break;
-					}
-				}
-
-				const needsPatternChange = lane.state.advancePosition();
-				if (needsPatternChange) {
-					if (tl.currentPatternOrderIndex >= tl.patternOrder.length) {
-						break;
-					}
-					if (tl.currentPatternOrderIndex < patterns.length) {
-						lane.state.currentPattern = patterns[tl.currentPatternOrderIndex]!;
-					} else {
-						break;
-					}
-				}
-
-				tl.tickAccumulator -= 1.0;
-			}
-
-			const { left, right } = lane.apuEngine.process(SAMPLE_RATE);
-			if (channelSamples) {
-				const samples = lane.apuEngine.getExportChannelSamples();
-				for (let ch = 0; ch < 5; ch++) {
-					const sample = samples[ch] ?? 0;
-					pushStemSample(channelSamples, ch, stereo, sample, sample, sample);
-				}
-			} else {
-				leftSamples.push(left);
-				rightSamples.push(right);
-			}
-			totalSamples++;
-		}
-
-		if (channelSamples) {
-			return channelSamples.map((samples) => new Float32Array(samples));
-		}
-		return [new Float32Array(leftSamples), new Float32Array(rightSamples)];
-	}
-
-	private async renderAudioLoopSharedTimeline(
-		contexts: NesSlotLane[],
-		leaderSong: NesSlotLane['song'],
-		totalRows: number,
-		loopCount: number,
-		onProgress?: (progress: number, message: string) => void,
-		separateChannels = false,
-		stereo = false,
-		rowSpan: WavRenderRowSpan = { firstPassRows: totalRows, loopSegmentRows: 0 }
-	): Promise<Float32Array[][]> {
-		const leftByChip: number[][] = contexts.map(() => []);
-		const rightByChip: number[][] = contexts.map(() => []);
-		const channelsByChip: number[][][] | null = separateChannels
-			? contexts.map(() => Array.from({ length: stemBufferCount(5, stereo) }, () => []))
-			: null;
-		let totalSamples = 0;
-		const maxSamples = renderSampleLimit(
-			SAMPLE_RATE,
-			totalRows,
-			loopCount,
-			contexts[0]!.state.timeline.intFrequency
-		);
-		let completedLoops = 0;
-		let lastProgressUpdate = 0;
-		const progressUpdateInterval = SAMPLE_RATE * 0.1;
-		let lastProgressTime = Date.now();
-		const minProgressUpdateMs = 100;
-		const leader = contexts[0]!;
-
-		while (totalSamples < maxSamples) {
-			const now = Date.now();
-			if (
-				(totalSamples - lastProgressUpdate >= progressUpdateInterval ||
-					now - lastProgressTime >= minProgressUpdateMs) &&
-				totalSamples > 0
-			) {
-				const described = describeWavRender(
-					this.calculateCurrentRow(leader.state, leaderSong),
-					completedLoops,
-					totalRows,
-					rowSpan
-				);
-				onProgress?.(described.value, described.message);
-				lastProgressUpdate = totalSamples;
-				lastProgressTime = now;
-				await new Promise((resolve) => setTimeout(resolve, 0));
-			}
-
-			const tl = leader.state.timeline;
-			tl.tickAccumulator += tl.tickStep;
-
-			if (tl.tickAccumulator >= 1.0) {
-				if (tl.songEnded) break;
-				for (const ctx of contexts) {
-					if (tl.currentTick === 0 && ctx.state.currentPattern) {
-						ctx.patternProcessor.parsePatternRow(
-							ctx.state.currentPattern,
-							tl.currentRow,
-							ctx.registerState
-						);
-						ctx.patternProcessor.processSpeedTable();
-					}
-					ctx.patternProcessor.processTrackerTick(ctx.registerState);
-					ctx.audioDriver.advancePulseWidthTable(ctx.state);
-					ctx.audioDriver.advanceSweepTable(ctx.state);
-					ctx.audioDriver.advanceDeltaCounterTable(ctx.state);
-					ctx.audioDriver.syncSweepTableRegisterState(ctx.state, ctx.registerState);
-					ctx.apuEngine.applyRegisterState(ctx.registerState);
-				}
-
-				const isLastPattern = tl.currentPatternOrderIndex >= tl.patternOrder.length - 1;
-				const isLastRow =
-					leader.state.currentPattern != null &&
-					tl.currentRow >= leader.state.currentPattern.length - 1;
-				const isLastTick = tl.isLastFrameOfRow();
-
-				if (!tl.isSongEndFrame() && isLastPattern && isLastRow && isLastTick) {
-					completedLoops++;
-					if (completedLoops >= loopCount) {
-						break;
-					}
-				}
-
-				const needsPatternChange = leader.state.advancePosition();
-				if (needsPatternChange) {
-					if (tl.currentPatternOrderIndex >= tl.patternOrder.length) {
-						break;
-					}
-					for (const ctx of contexts) {
-						const pattern = ctx.patterns[tl.currentPatternOrderIndex];
-						if (pattern) {
-							ctx.state.currentPattern = pattern;
-						}
-					}
-				}
-
-				tl.tickAccumulator -= 1.0;
-			}
-
-			for (let ci = 0; ci < contexts.length; ci++) {
-				const { left, right } = contexts[ci]!.apuEngine.process(SAMPLE_RATE);
-				if (channelsByChip) {
-					const samples = contexts[ci]!.apuEngine.getExportChannelSamples();
-					for (let ch = 0; ch < 5; ch++) {
-						const sample = samples[ch] ?? 0;
-						pushStemSample(channelsByChip[ci]!, ch, stereo, sample, sample, sample);
-					}
-				} else {
-					leftByChip[ci]!.push(left);
-					rightByChip[ci]!.push(right);
-				}
-			}
-			totalSamples++;
-		}
-
-		if (channelsByChip) {
-			return channelsByChip.map((channels) =>
-				channels.map((samples) => new Float32Array(samples))
-			);
-		}
-		return contexts.map((_, ci) => [
-			new Float32Array(leftByChip[ci]),
-			new Float32Array(rightByChip[ci])
-		]);
+	createSharedTimelineExportLane(
+		project: Project,
+		songIndex: number,
+		session: SharedTimelineExportBuildSession,
+		onProgress?: (progress: number, message: string) => void
+	): Promise<SharedTimelineExportLaneHandle> {
+		return createNesSharedTimelineExportLane(this, project, songIndex, session, onProgress);
 	}
 
 	async renderSharedTimelineSlots(
@@ -501,147 +312,37 @@ export class NESChipRenderer implements ChipRenderer {
 		options?: RenderOptions
 	): Promise<SharedTimelineExportResult[]> {
 		assertSharedTimelineSlotsForChip(slots, this.binding);
-		const songIndices = slots.map((s) => s.songIndex);
 		const loopCount = Math.max(1, options?.loopCount ?? 1);
-		const separateChannels = options?.separateChannels ?? false;
-		const stereo = separateChannels && options?.stereo === true;
-		const patternOrder = project.patternOrder || [0];
-		const requestedStartOrderIndex = options?.startPatternOrderIndex ?? 0;
-		const startOrderIndex =
-			requestedStartOrderIndex >= 0 && requestedStartOrderIndex < patternOrder.length
-				? requestedStartOrderIndex
-				: 0;
-
-		const { wasm, wasmBuffer } = await this.loadWasmModule(onProgress);
-		const {
-			NesState,
-			TrackerPatternProcessor,
-			NesAudioDriver,
-			createNesApuEngine,
-			NesChipRegisterState
-		} = await this.loadProcessorModules(onProgress);
-
-		const contexts: NesSlotLane[] = [];
-		const ptrPairs: Array<{ apuPtr: number; dmcPtr: number }> = [];
-
+		const session = this.buildSession(project, options?.separateChannels ?? false, options);
+		const lanes: SharedTimelineExportLaneHandle[] = [];
 		try {
-			for (const songIndex of songIndices) {
-				const song = project.songs[songIndex];
-				if (!song?.patterns?.length) {
-					throw new Error('Song is empty');
-				}
-
-				const { engine, apuPtr, dmcPtr } = createNesApuEngine(wasm);
-				ptrPairs.push({ apuPtr, dmcPtr });
-
-				const state = (
-					contexts.length === 0
-						? new NesState()
-						: new NesState(contexts[0]!.state.timeline)
-				) as NesSlotLane['state'] & {
-					setWasmModule: (...args: unknown[]) => void;
-					setCpuFrequency: (frequency: number) => void;
-					setChipVariant: (variant: string) => void;
-					setTuningTable: (table: number[]) => void;
-					setInstruments: (instruments: unknown[]) => void;
-					setTables: (tables: unknown[]) => void;
-					setIntFrequency: (frequency: number, sampleRate: number) => void;
-					setPatternOrder: (order: number[], loopPointId: number) => void;
-					setSpeed: (speed: number) => void;
-					setTempo: (tempo: number) => void;
-					updateSamplesPerTick: (sampleRate: number) => void;
-				};
-
-				this.setupExportState(
-					state,
-					song as NesSlotLane['song'],
-					project,
-					wasm,
-					apuPtr,
-					dmcPtr,
-					wasmBuffer,
-					contexts.length === 0
+			for (const slot of slots) {
+				lanes.push(
+					await createNesSharedTimelineExportLane(
+						this,
+						project,
+						slot.songIndex,
+						session,
+						onProgress
+					)
 				);
-
-				const audioDriver = new NesAudioDriver();
-				engine.setCpuFrequency(song.chipFrequency ?? NES_NTSC_CPU_FREQUENCY);
-				engine.setChipVariant(song.chipVariant ?? 'NTSC');
-				const registerState = new NesChipRegisterState();
-				const patternProcessor = new TrackerPatternProcessor(state, audioDriver, {
-					postMessage: () => {}
-				});
-
-				const patterns = this.getPatterns(song as NesSlotLane['song'], patternOrder);
-				if (patterns.length === 0) {
-					throw new Error('No patterns found');
-				}
-
-				state.currentPattern = patterns[startOrderIndex]!;
-				state.timeline.currentPatternOrderIndex = startOrderIndex;
-				if (contexts.length === 0) {
-					state.timeline.tickAccumulator = 1.0;
-				}
-
-				engine.applyRegisterState(registerState);
-
-				contexts.push({
-					songIndex,
-					song: song as NesSlotLane['song'],
-					state,
-					patternProcessor,
-					audioDriver,
-					apuEngine: engine,
-					registerState,
-					patterns,
-					apuPtr,
-					dmcPtr
-				});
 			}
-
-			const leaderSong = contexts[0]!.song;
-			const firstPassRows = this.calculateTotalRows(leaderSong, patternOrder);
-			const validLoopPointId =
-				project.loopPointId >= 0 && project.loopPointId < patternOrder.length
-					? project.loopPointId
-					: 0;
-			const loopOrderSegment = patternOrder.slice(validLoopPointId);
-			const loopSegmentRows = this.calculateTotalRows(leaderSong, loopOrderSegment);
-			const totalRows = exportRowTotal(firstPassRows, loopSegmentRows, loopCount);
-
-			const buffers = await this.renderAudioLoopSharedTimeline(
-				contexts,
+			const leaderSong = project.songs[slots[0]!.songIndex];
+			if (!leaderSong) throw new Error('Song is empty');
+			const buffers = await this.renderSession(
+				project,
+				lanes,
+				session,
 				leaderSong,
-				totalRows,
 				loopCount,
-				onProgress,
-				separateChannels,
-				stereo,
-				{ firstPassRows, loopSegmentRows }
+				onProgress
 			);
-
-			for (const ctx of contexts) {
-				ctx.apuEngine.dispose();
-			}
-			for (const { apuPtr, dmcPtr } of ptrPairs) {
-				this.freeWasmPointers(wasm, apuPtr, dmcPtr);
-			}
-
-			return contexts.map((ctx, i) => ({
-				songIndex: ctx.songIndex,
-				channels: buffers[i]!
+			return lanes.map((lane, index) => ({
+				songIndex: lane.songIndex,
+				channels: buffers[index]!
 			}));
-		} catch (error) {
-			for (const ctx of contexts) {
-				try {
-					ctx.apuEngine.dispose();
-				} catch {
-					/* ignore */
-				}
-			}
-			for (const { apuPtr, dmcPtr } of ptrPairs) {
-				this.freeWasmPointers(wasm, apuPtr, dmcPtr);
-			}
-			throw error;
+		} finally {
+			for (const lane of lanes) lane.release();
 		}
 	}
 
@@ -652,125 +353,21 @@ export class NESChipRenderer implements ChipRenderer {
 		options?: RenderOptions
 	): Promise<Float32Array[]> {
 		const song = project.songs[songIndex];
-		if (!song || song.patterns.length === 0) {
-			throw new Error('Song is empty');
-		}
-
+		if (!song?.patterns?.length) throw new Error('Song is empty');
 		const loopCount = Math.max(1, options?.loopCount ?? 1);
-		const separateChannels = options?.separateChannels ?? false;
-		const stereo = separateChannels && options?.stereo === true;
-		const patternOrder = project.patternOrder || [0];
-		const requestedStartOrderIndex = options?.startPatternOrderIndex ?? 0;
-		const startOrderIndex =
-			requestedStartOrderIndex >= 0 && requestedStartOrderIndex < patternOrder.length
-				? requestedStartOrderIndex
-				: 0;
-
-		const { wasm, wasmBuffer } = await this.loadWasmModule(onProgress);
-		const {
-			NesState,
-			TrackerPatternProcessor,
-			NesAudioDriver,
-			createNesApuEngine,
-			NesChipRegisterState
-		} = await this.loadProcessorModules(onProgress);
-
-		const { engine, apuPtr, dmcPtr } = createNesApuEngine(wasm);
-
+		const session = this.buildSession(project, options?.separateChannels ?? false, options);
+		const lane = await createNesSharedTimelineExportLane(
+			this,
+			project,
+			songIndex,
+			session,
+			onProgress
+		);
 		try {
-			const state = new NesState() as NesSlotLane['state'] & {
-				setWasmModule: (...args: unknown[]) => void;
-				setCpuFrequency: (frequency: number) => void;
-				setChipVariant: (variant: string) => void;
-				setTuningTable: (table: number[]) => void;
-				setInstruments: (instruments: unknown[]) => void;
-				setTables: (tables: unknown[]) => void;
-				setIntFrequency: (frequency: number, sampleRate: number) => void;
-				setPatternOrder: (order: number[], loopPointId: number) => void;
-				setSpeed: (speed: number) => void;
-				setTempo: (tempo: number) => void;
-				updateSamplesPerTick: (sampleRate: number) => void;
-			};
-
-			this.setupExportState(
-				state,
-				song as NesSlotLane['song'],
-				project,
-				wasm,
-				apuPtr,
-				dmcPtr,
-				wasmBuffer,
-				true
-			);
-
-			const audioDriver = new NesAudioDriver();
-			engine.setCpuFrequency(song.chipFrequency ?? NES_NTSC_CPU_FREQUENCY);
-			engine.setChipVariant(song.chipVariant ?? 'NTSC');
-			const registerState = new NesChipRegisterState();
-			const patternProcessor = new TrackerPatternProcessor(state, audioDriver, {
-				postMessage: () => {}
-			});
-
-			engine.applyRegisterState(registerState);
-
-			const patterns = this.getPatterns(song as NesSlotLane['song'], patternOrder);
-			if (patterns.length === 0) {
-				throw new Error('No patterns found');
-			}
-
-			state.currentPattern = patterns[startOrderIndex]!;
-			state.timeline.currentPatternOrderIndex = startOrderIndex;
-			state.timeline.tickAccumulator = 1.0;
-
-			onProgress?.(50, 'Initializing renderer...');
-			const firstPassRows = this.calculateTotalRows(
-				song as NesSlotLane['song'],
-				patternOrder
-			);
-			const validLoopPointId =
-				project.loopPointId >= 0 && project.loopPointId < patternOrder.length
-					? project.loopPointId
-					: 0;
-			const loopOrderSegment = patternOrder.slice(validLoopPointId);
-			const loopSegmentRows = this.calculateTotalRows(
-				song as NesSlotLane['song'],
-				loopOrderSegment
-			);
-			const totalRows = exportRowTotal(firstPassRows, loopSegmentRows, loopCount);
-
-			const lane: NesSlotLane = {
-				songIndex,
-				song: song as NesSlotLane['song'],
-				state,
-				patternProcessor,
-				audioDriver,
-				apuEngine: engine,
-				registerState,
-				patterns,
-				apuPtr,
-				dmcPtr
-			};
-
-			const channels = await this.renderAudioLoop(
-				lane,
-				song as NesSlotLane['song'],
-				totalRows,
-				patterns,
-				loopCount,
-				onProgress,
-				separateChannels,
-				stereo,
-				{ firstPassRows, loopSegmentRows }
-			);
-
-			engine.dispose();
-			this.freeWasmPointers(wasm, apuPtr, dmcPtr);
-			onProgress?.(100, 'Rendering complete');
-			return channels;
-		} catch (error) {
-			engine.dispose();
-			this.freeWasmPointers(wasm, apuPtr, dmcPtr);
-			throw error;
+			const buffers = await this.renderSession(project, [lane], session, song, loopCount, onProgress);
+			return buffers[0]!;
+		} finally {
+			lane.release();
 		}
 	}
 }

@@ -4,6 +4,7 @@ import { PatternNoteInput } from './editing/pattern-note-input';
 import { PatternEnvelopeNoteInput } from './editing/pattern-envelope-note-input';
 import { PatternFieldInput } from './editing/pattern-field-input';
 import { PatternDeleteHandler } from './editing/pattern-delete-handler';
+import { isNoteEquivalentFieldKey } from '../../chips/base/channel-effect-columns';
 import { editorStateStore } from '../../stores/editor-state.svelte';
 
 export type { EditingContext, FieldInfo } from './editing/editing-context';
@@ -53,7 +54,7 @@ export class PatternEditingService {
 			return PatternNoteInput.handleMidiNoteInput(context, fieldInfo, midiNote);
 		}
 		if (
-			fieldInfo.fieldKey === 'envelopeValue' &&
+			isNoteEquivalentFieldKey(context.schema, fieldInfo.fieldKey) &&
 			context.tuningTable &&
 			editorStateStore.envelopeAsNote
 		) {

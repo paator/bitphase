@@ -12,12 +12,17 @@ import {
 
 describe('clipboard field mapping', () => {
 	it('converts envelope and note only for a single-field clipboard', () => {
-		expect(clipboardAllowsNoteEnvelopeConversion(['envelopeValue'])).toBe(true);
-		expect(clipboardAllowsNoteEnvelopeConversion(['note'])).toBe(true);
-		expect(clipboardAllowsNoteEnvelopeConversion(['envelopeValue', 'envelopeValue'])).toBe(
-			true
+		expect(clipboardAllowsNoteEnvelopeConversion(['envelopeValue'], AY_CHIP_SCHEMA)).toBe(true);
+		expect(clipboardAllowsNoteEnvelopeConversion(['note'], AY_CHIP_SCHEMA)).toBe(true);
+		expect(
+			clipboardAllowsNoteEnvelopeConversion(['envelopeValue', 'envelopeValue'], AY_CHIP_SCHEMA)
+		).toBe(true);
+		expect(clipboardAllowsNoteEnvelopeConversion(['note', 'volume'], AY_CHIP_SCHEMA)).toBe(
+			false
 		);
-		expect(clipboardAllowsNoteEnvelopeConversion(['note', 'volume'])).toBe(false);
+		expect(clipboardAllowsNoteEnvelopeConversion(['envelopeValue'], SAA_CHIP_SCHEMA)).toBe(
+			false
+		);
 	});
 
 	it('maps source channels relative to the paste origin channel', () => {

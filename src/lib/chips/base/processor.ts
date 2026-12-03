@@ -3,49 +3,7 @@ import type { Pattern, Instrument } from '../../models/song';
 import type { Table } from '../../models/project';
 import type { ChipSettings } from '../../services/audio/chip-settings';
 import type { PlaybackCarryState } from '../../services/audio/play-from-position';
-
-export interface ChipProcessor {
-	chip: Chip;
-	acceptWorkletPayload?(data: unknown): void;
-	initialize(wasmBuffer: ArrayBuffer, audioNode: AudioWorkletNode): void;
-	play(initialSpeed?: number): void;
-	playFromRow(
-		row: number,
-		patternOrderIndex?: number,
-		speed?: number | null,
-		carry?: PlaybackCarryState | null
-	): void;
-	stop(): void;
-	updateOrder(order: number[], loopPointId: number): void;
-	sendInitPattern(pattern: Pattern, patternOrderIndex: number): void;
-	sendRequestedPattern(pattern: Pattern, patternOrderIndex: number): void;
-	sendInitTables(tables: Table[]): void;
-	setCallbacks(
-		onPositionUpdate: (currentRow: number, currentPatternOrderIndex?: number) => void,
-		onPatternRequest: (patternOrderIndex: number) => void
-	): void;
-	isAudioNodeAvailable(): boolean;
-	sendInitSpeed(speed: number): void;
-	updateParameter(parameter: string, value: unknown): void;
-	changePatternDuringPlayback?(
-		row: number,
-		patternOrderIndex: number,
-		pattern?: Pattern,
-		speed?: number | null
-	): void;
-}
-
-export interface MixerWorkletSlotProcessor extends ChipProcessor {
-	bindChipIndex(index: number): void;
-	acceptWorkletPayload(data: unknown): void;
-}
-
-export function isMixerWorkletSlotProcessor(p: ChipProcessor): p is MixerWorkletSlotProcessor {
-	const slot = p as MixerWorkletSlotProcessor;
-	return (
-		typeof slot.bindChipIndex === 'function' && typeof slot.acceptWorkletPayload === 'function'
-	);
-}
+import type { ChipPlaybackDebugState, ChipPlaybackDebugUpdate } from './playback-debug';
 
 export interface SettingsSubscriber {
 	subscribeToSettings(chipSettings: ChipSettings): void;
@@ -76,5 +34,51 @@ export interface VirtualChannelSupport {
 		virtualChannelMap: Record<number, number>,
 		hwChannelCount: number,
 		virtualChannelRoles?: Record<number, Record<number, string>>
+	): void;
+}
+
+export interface PlaybackMonitorSupport {
+	setWaveformCallback(callback: (channels: Float32Array[]) => void): void;
+	setChannelLevelsCallback(callback: (levels: number[]) => void): void;
+	setChannelDebugCallback(callback: (state: ChipPlaybackDebugState) => void): void;
+	setChannelDebugUpdateCallback(callback: (update: ChipPlaybackDebugUpdate) => void): void;
+}
+
+export interface ChipProcessor
+	extends SettingsSubscriber,
+		TuningTableSupport,
+		InstrumentSupport,
+		PreviewNoteSupport,
+		VirtualChannelSupport,
+		PlaybackMonitorSupport {
+	readonly chip: Chip;
+	bindChipIndex(index: number): void;
+	acceptWorkletPayload(data: unknown): void;
+	initialize(wasmBuffer: ArrayBuffer, audioNode: AudioWorkletNode): void;
+	play(initialSpeed?: number): void;
+	playFromRow(
+		row: number,
+		patternOrderIndex?: number,
+		speed?: number | null,
+		carry?: PlaybackCarryState | null
+	): void;
+	stop(): void;
+	updateOrder(order: number[], loopPointId: number): void;
+	sendInitPattern(pattern: Pattern, patternOrderIndex: number): void;
+	sendRequestedPattern(pattern: Pattern, patternOrderIndex: number): void;
+	sendInitTables(tables: Table[]): void;
+	setCallbacks(
+		onPositionUpdate: (currentRow: number, currentPatternOrderIndex?: number) => void,
+		onPatternRequest: (patternOrderIndex: number) => void
+	): void;
+	isAudioNodeAvailable(): boolean;
+	sendInitSpeed(speed: number): void;
+	updateParameter(parameter: string, value: unknown): void;
+	setChannelMute(channelIndex: number, muted: boolean): void;
+	changePatternDuringPlayback(
+		row: number,
+		patternOrderIndex: number,
+		pattern?: Pattern,
+		speed?: number | null
 	): void;
 }

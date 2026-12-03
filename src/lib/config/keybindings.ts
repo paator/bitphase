@@ -1,5 +1,7 @@
 import type { MenuItem } from '../components/Menu/types';
+import { editorStateStore } from '../stores/editor-state.svelte';
 import { playbackStore } from '../stores/playback.svelte';
+import { settingsStore } from '../stores/settings.svelte';
 import { undoRedoStore } from '../stores/undo-redo.svelte';
 
 export const ACTION_UNDO = 'undo';
@@ -199,6 +201,47 @@ const dividerAfter = new Set([
 	ACTION_TRANSPOSE_SONG
 ]);
 
+export type PatternEditTarget = 'tracker' | 'piano-roll';
+
+const PIANO_ROLL_EDIT_ACTIONS = new Set<string>([ACTION_COPY, ACTION_CUT, ACTION_PASTE]);
+
+const PATTERN_SURFACE_EDIT_ACTIONS = new Set<string>([
+	ACTION_COPY,
+	ACTION_CUT,
+	ACTION_PASTE,
+	ACTION_PASTE_WITHOUT_ERASING,
+	ACTION_INCREMENT_VALUE,
+	ACTION_DECREMENT_VALUE,
+	ACTION_TRANSPOSE_OCTAVE_UP,
+	ACTION_TRANSPOSE_OCTAVE_DOWN,
+	ACTION_SWAP_CHANNEL_LEFT,
+	ACTION_SWAP_CHANNEL_RIGHT,
+	ACTION_INSERT_PATTERN_ROW,
+	ACTION_REMOVE_PATTERN_ROW,
+	ACTION_APPLY_SCRIPT
+]);
+
+export function visiblePatternEditTarget(
+	experimentalFeatures: boolean,
+	editView: string
+): PatternEditTarget {
+	return experimentalFeatures && editView === 'piano-roll' ? 'piano-roll' : 'tracker';
+}
+
+export function isPatternSurfaceEditAction(action: string): boolean {
+	return action !== ACTION_APPLY_SCRIPT && PATTERN_SURFACE_EDIT_ACTIONS.has(action);
+}
+
+export function canRunPatternEditCommand(action: string, target: PatternEditTarget): boolean {
+	if (!PATTERN_SURFACE_EDIT_ACTIONS.has(action)) return true;
+	if (target === 'piano-roll') return PIANO_ROLL_EDIT_ACTIONS.has(action);
+	return true;
+}
+
+export function currentPatternEditTarget(): PatternEditTarget {
+	return visiblePatternEditTarget(settingsStore.experimentalFeatures, editorStateStore.editView);
+}
+
 export function buildEditMenuItems(): MenuItem[] {
 	const items: MenuItem[] = [];
 	for (const id of EDIT_MENU_ACTION_IDS) {
@@ -213,7 +256,9 @@ export function buildEditMenuItems(): MenuItem[] {
 						: action.label,
 			type: 'normal',
 			action: action.id,
-			disabled: DISABLED_GETTERS[action.id]
+			disabled: () =>
+				!canRunPatternEditCommand(action.id, currentPatternEditTarget()) ||
+				(DISABLED_GETTERS[action.id]?.() ?? false)
 		});
 		if (dividerAfter.has(id)) {
 			items.push({ label: 'divider', type: 'divider' });

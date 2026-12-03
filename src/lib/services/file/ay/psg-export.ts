@@ -1,9 +1,10 @@
 import type { Project } from '../../../models/project';
-import { EffectType, NoteName } from '../../../models/song';
+import { EffectType, NoteName, type Pattern, type Song } from '../../../models/song';
 import { downloadFile, sanitizeFilename } from '../../../utils/file-download';
 import { getTotalVirtualChannelCount } from '../../../models/virtual-channels';
 import JSZip from 'jszip';
 import {
+	AY_FORMAT_CHIP_TYPE,
 	AY_REGISTER_COUNT,
 	convertRegisterStateToAYRegisters,
 	createDisabledTaymSampleStates,
@@ -21,7 +22,18 @@ import {
 	type SongCaptureFrame
 } from './ay-export-utils';
 import { filterInstrumentsForChip } from '../../instrument/instrument-filter';
+import { LEGACY_CHIP_TYPE } from '../../../chips/chip-registration';
+import { chipCount, type ChipConfiguration } from '../chip-configuration';
 import { isPitchedNoteName } from '../../../utils/note-utils';
+import { ayIsYmChip } from '../../../chips/ay/song-settings';
+import type {
+	AyAudioDriver,
+	AyPatternProcessor,
+	AyRegisterState,
+	AyTrackerModules,
+	AyTrackerState,
+	AyVirtualMixer
+} from '../../../chips/ay/tracker-runtime';
 
 const DEFAULT_SPEED = 6;
 const CAPTURE_OUTPUT_SAMPLE_RATE = 44100;
@@ -37,37 +49,19 @@ export type SongCaptureResult = {
 	isYm: boolean;
 };
 
-export type PsgExportModules = {
-	AyumiState: new (channelCount?: number, sharedTimeline?: unknown) => any;
-	TrackerPatternProcessor: new (
-		state: any,
-		driver: any,
-		port: { postMessage?: (...args: unknown[]) => void }
-	) => any;
-	AYAudioDriver: new (channelCount?: number) => any;
-	AYChipRegisterState: new (channelCount?: number) => any;
-	VirtualChannelMixer: new () => any;
-	instrumentHasSample?: (instrument: any) => boolean;
-	advanceSamplePosition?: (
-		state: any,
-		channelIndex: number,
-		instrument: any,
-		outputSampleRate: number,
-		effectiveTone?: number
-	) => { active: boolean; volume: number };
-};
+export type PsgExportModules = AyTrackerModules;
 
 export type CaptureRegisterOptions = {
 	captureDigiSamples?: boolean;
 };
 
 type AyCaptureTick = {
-	state: any;
-	patternProcessor: any;
-	audioDriver: any;
-	registerState: any;
-	mixer: any;
-	patterns: any[];
+	state: AyTrackerState;
+	patternProcessor: AyPatternProcessor;
+	audioDriver: AyAudioDriver;
+	registerState: AyRegisterState;
+	mixer: AyVirtualMixer;
+	patterns: Pattern[];
 	chipFrequency: number;
 	frames: SongCaptureFrame[];
 	orderIndices: number[];
@@ -75,9 +69,34 @@ type AyCaptureTick = {
 	taymSampleTracker: TaymSampleCaptureTracker;
 	captureDigiSamples: boolean;
 	samplesPerInterrupt: number;
+	songIndex: number;
 	instrumentHasSample?: PsgExportModules['instrumentHasSample'];
 	advanceSamplePosition?: PsgExportModules['advanceSamplePosition'];
 };
+
+export function canExportPsg(config: ChipConfiguration): boolean {
+	return chipCount(config, AY_FORMAT_CHIP_TYPE) === 1;
+}
+
+export function canExportPsgZip(config: ChipConfiguration): boolean {
+	return chipCount(config, AY_FORMAT_CHIP_TYPE) > 1;
+}
+
+export function listAySongIndices(project: Project): number[] {
+	const aySongIndices: number[] = [];
+	for (let index = 0; index < project.songs.length; index++) {
+		const song = project.songs[index];
+		if (song && (song.chipType || LEGACY_CHIP_TYPE) === AY_FORMAT_CHIP_TYPE) {
+			aySongIndices.push(index);
+		}
+	}
+	return aySongIndices;
+}
+
+export function resolveSingleAySongIndex(project: Project, songIndex: number = 0): number {
+	const aySongIndices = listAySongIndices(project);
+	return aySongIndices.length === 1 ? aySongIndices[0]! : songIndex;
+}
 
 export function encodePSG(registerFrames: number[][]): ArrayBuffer {
 	const headerSize = 16;
@@ -119,21 +138,10 @@ export function encodePSG(registerFrames: number[][]): ArrayBuffer {
 }
 
 class PsgExportService {
-	private getAYSongIndices(project: Project): number[] {
-		const aySongIndices: number[] = [];
-		for (let i = 0; i < project.songs.length; i++) {
-			const song = project.songs[i];
-			if (song && (!song.chipType || song.chipType === 'ay')) {
-				aySongIndices.push(i);
-			}
-		}
-		return aySongIndices;
-	}
-
-	private getPatterns(song: any, patternOrder: number[]): any[] {
-		const patterns: any[] = [];
+	private getPatterns(song: Song, patternOrder: number[]): Pattern[] {
+		const patterns: Pattern[] = [];
 		for (const patternId of patternOrder) {
-			const pattern = song.patterns.find((p: any) => p.id === patternId);
+			const pattern = song.patterns.find((p) => p.id === patternId);
 			if (pattern) {
 				patterns.push(pattern);
 			}
@@ -141,10 +149,10 @@ class PsgExportService {
 		return patterns;
 	}
 
-	private calculateTotalRows(song: any, patternOrder: number[]): number {
+	private calculateTotalRows(song: Song, patternOrder: number[]): number {
 		let totalRows = 0;
 		for (const patternId of patternOrder) {
-			const pattern = song.patterns.find((p: any) => p.id === patternId);
+			const pattern = song.patterns.find((p) => p.id === patternId);
 			if (pattern) {
 				totalRows += pattern.length;
 			}
@@ -152,13 +160,13 @@ class PsgExportService {
 		return totalRows;
 	}
 
-	private rowHasPortamentoCommand(row: any): boolean {
-		return (
-			row?.effects?.some((effect: any) => effect?.effect === EffectType.Portamento) ?? false
-		);
+	private rowHasPortamentoCommand(
+		row: { effects?: ReadonlyArray<{ effect?: number } | null> } | undefined
+	): boolean {
+		return row?.effects?.some((effect) => effect?.effect === EffectType.Portamento) ?? false;
 	}
 
-	private readSampleRestartFlags(state: any): boolean[] {
+	private readSampleRestartFlags(state: AyTrackerState): boolean[] {
 		const flags = new Array(TONE_CHANNELS).fill(false);
 		if (state.timeline.currentTick !== 0 || !state.currentPattern) {
 			return flags;
@@ -338,13 +346,15 @@ class PsgExportService {
 				await new Promise((resolve) => setTimeout(resolve, 0));
 			}
 
-			for (const tick of ticks) {
+			const playbackTicks =
+				ticks.length <= 1 ? ticks : [...ticks].sort((a, b) => b.songIndex - a.songIndex);
+			for (const tick of playbackTicks) {
 				this.pushCaptureFrame(tick);
 			}
 
 			const singleChip = ticks.length === 1;
 			const leaderLen = singleChip
-				? leader.state.currentPattern.length
+				? (leader.state.currentPattern?.length ?? 0)
 				: this.leaderPatternRowCount(ticks);
 			const isLastPattern =
 				timeline.currentPatternOrderIndex >= timeline.patternOrder.length - 1;
@@ -426,10 +436,7 @@ class PsgExportService {
 
 		const chipFrequency = song.chipFrequency ?? 1773400;
 		const interruptFrequency = song.interruptFrequency ?? 50;
-		const isYm =
-			Boolean((song as { stMixing?: boolean }).stMixing) ||
-			song.chipVariant === 'YM' ||
-			chipFrequency >= 2000000;
+		const isYm = ayIsYmChip(song, chipFrequency);
 
 		const {
 			AyumiState,
@@ -446,7 +453,7 @@ class PsgExportService {
 
 		const filteredInstruments = filterInstrumentsForChip(
 			project.instruments,
-			song.chipType ?? 'ay'
+			song.chipType || LEGACY_CHIP_TYPE
 		);
 		const state = sharedTimeline
 			? new AyumiState(totalChannelCount, sharedTimeline)
@@ -516,6 +523,7 @@ class PsgExportService {
 			rowStarts,
 			taymSampleTracker: createTaymSampleCaptureTracker(),
 			captureDigiSamples: captureOptions.captureDigiSamples === true,
+			songIndex,
 			samplesPerInterrupt: Math.max(
 				1,
 				Math.round(CAPTURE_OUTPUT_SAMPLE_RATE / interruptFrequency)
@@ -636,9 +644,17 @@ class PsgExportService {
 			throw new Error('Export cancelled');
 		}
 
-		const song = project.songs[songIndex];
-		if (!song || song.patterns.length === 0) {
-			throw new Error('Song is empty');
+		const aySongIndices = listAySongIndices(project);
+		if (aySongIndices.length === 0) {
+			throw new Error('Project has no AY songs to export');
+		}
+
+		const exportSongIndex = resolveSingleAySongIndex(project, songIndex);
+		if (aySongIndices.length === 1) {
+			const song = project.songs[exportSongIndex];
+			if (!song || song.patterns.length === 0) {
+				throw new Error('Song is empty');
+			}
 		}
 
 		onProgress?.(10, 'Loading processor modules...');
@@ -647,7 +663,6 @@ class PsgExportService {
 		try {
 			const filename = project.name || 'export';
 			const sanitizedFilename = sanitizeFilename(filename);
-			const aySongIndices = this.getAYSongIndices(project);
 
 			if (aySongIndices.length > 1) {
 				const zip = new JSZip();
@@ -686,7 +701,7 @@ class PsgExportService {
 			onProgress?.(50, 'Initializing capture...');
 			const psgBuffer = await this.runCaptureWithModules(
 				project,
-				songIndex,
+				exportSongIndex,
 				modules,
 				onProgress,
 				abortSignal

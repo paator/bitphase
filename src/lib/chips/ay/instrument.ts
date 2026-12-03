@@ -1,5 +1,6 @@
 import type { Instrument } from '../../models/song';
 import {
+	cloneInstrumentMacros,
 	INSTRUMENT_MACRO_MIN_LENGTH,
 	resolveTimerInstrumentMacros,
 	sampleInstrumentRowFromMacros,
@@ -1072,27 +1073,16 @@ export function parseAyTimerWaveform(text: string, asHex: boolean): number[] | n
 	return values;
 }
 
-export function copyAyInstrumentFields(
+export function copyAyInstrumentPayload(
 	source: Instrument & Partial<AyInstrumentFields>,
 	target: Instrument & Partial<AyInstrumentFields>
 ): void {
 	const normalized = normalizeAyInstrumentFields(source as Instrument);
-	if (source.macros) {
-		target.macros = Object.fromEntries(
-			Object.entries(source.macros).map(([id, macro]) => [
-				id,
-				{ values: [...macro.values], loop: macro.loop }
-			])
-		);
-	}
-	const sourceExtended = source as ExtendedInstrument;
-	if (sourceExtended.timerMacros) {
-		(target as ExtendedInstrument).timerMacros = Object.fromEntries(
-			Object.entries(sourceExtended.timerMacros).map(([id, macro]) => [
-				id,
-				{ values: [...macro.values], loop: macro.loop }
-			])
-		);
+	const timerMacros = cloneInstrumentMacros((source as ExtendedInstrument).timerMacros);
+	if (timerMacros) {
+		(target as ExtendedInstrument).timerMacros = timerMacros;
+	} else {
+		delete (target as ExtendedInstrument).timerMacros;
 	}
 	target.timerPwmDuty = normalized.timerPwmDuty;
 	target.timerPwmSweepMin = normalized.timerPwmSweepMin;

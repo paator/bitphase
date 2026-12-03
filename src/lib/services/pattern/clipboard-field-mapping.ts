@@ -2,7 +2,8 @@ import {
 	getChannelEffectFieldKey,
 	getChannelEffectSlotIndex,
 	isChannelEffectFieldKey,
-	isEffectFieldKey
+	isEffectFieldKey,
+	noteEquivalentFieldKey
 } from '../../chips/base/channel-effect-columns';
 import type { ChipSchema } from '../../chips/base/schema';
 
@@ -34,7 +35,7 @@ function indexedGlobalFamily(schema: ChipSchema, fieldKey: string): IndexedGloba
 	}
 	if (members.size < 2 || !members.has(parsed.index)) return null;
 
-	const channelCount = schema.channelLabels?.length ?? 0;
+	const channelCount = schema.channelLabels.length;
 	const groupSize =
 		channelCount > 0 && channelCount % members.size === 0 ? channelCount / members.size : null;
 	return { stem: parsed.stem, index: parsed.index, groupSize, members };
@@ -46,18 +47,23 @@ export function clipboardFieldsAreCompatible(
 	schema?: ChipSchema
 ): boolean {
 	if (sourceKey === targetKey) return true;
-	if (isEffectFieldKey(sourceKey) && isEffectFieldKey(targetKey)) return true;
+	if (isEffectFieldKey(sourceKey, schema) && isEffectFieldKey(targetKey, schema)) return true;
 	if (!schema) return false;
 	const source = indexedGlobalFamily(schema, sourceKey);
 	const target = indexedGlobalFamily(schema, targetKey);
 	return !!source && !!target && source.stem === target.stem;
 }
 
-export function clipboardAllowsNoteEnvelopeConversion(fieldKeys: string[]): boolean {
+export function clipboardAllowsNoteEnvelopeConversion(
+	fieldKeys: string[],
+	schema?: ChipSchema
+): boolean {
 	const keys = new Set(fieldKeys);
 	if (keys.size !== 1) return false;
 	const [key] = keys;
-	return key === 'envelopeValue' || key === 'note';
+	if (!key) return false;
+	const noteEquivalent = noteEquivalentFieldKey(schema);
+	return key === 'note' || (noteEquivalent !== null && key === noteEquivalent);
 }
 
 export function resolveClipboardDestChannelIndex(
@@ -140,8 +146,13 @@ export function resolveClipboardDestFieldKey(
 	return getChannelEffectFieldKey(originSlot + (sourceSlot - minSourceSlot));
 }
 
-export function clipboardNoteEnvelopeConversionTarget(sourceKey: string): string | null {
-	if (sourceKey === 'envelopeValue') return 'note';
-	if (sourceKey === 'note') return 'envelopeValue';
+export function clipboardNoteEnvelopeConversionTarget(
+	sourceKey: string,
+	schema?: ChipSchema
+): string | null {
+	const noteEquivalent = noteEquivalentFieldKey(schema);
+	if (!noteEquivalent) return null;
+	if (sourceKey === noteEquivalent) return 'note';
+	if (sourceKey === 'note') return noteEquivalent;
 	return null;
 }

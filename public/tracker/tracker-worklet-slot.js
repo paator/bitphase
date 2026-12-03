@@ -203,6 +203,17 @@ export class TrackerWorkletSlot extends WorkletSlotBase {
 	}
 
 	dispatchPortMessages(type, data) {
+		if (
+			(type === 'play' || type === 'play_from_row' || type === 'play_from_position') &&
+			!this._isReadyForPlayback()
+		) {
+			this._pendingTransport = { type, data };
+			return;
+		}
+		if (type === 'stop') {
+			this._pendingTransport = null;
+		}
+
 		if (this._dispatchChipPortMessage(type, data)) {
 			return;
 		}
@@ -266,6 +277,24 @@ export class TrackerWorkletSlot extends WorkletSlotBase {
 
 	_dispatchChipPortMessage(_type, _data) {
 		return false;
+	}
+
+	notePlaybackReady() {
+		if (this._isReadyForPlayback()) this.announceSlotReady();
+		const pending = this._pendingTransport;
+		this._pendingTransport = null;
+		if (!pending || !this._isReadyForPlayback()) return;
+		this.dispatchPortMessages(pending.type, pending.data);
+	}
+
+	announceSlotReady() {
+		this._post({ type: 'slot_ready' });
+	}
+
+	reportInitFailure(error) {
+		console.error('Worklet slot init failed:', error);
+		this._pendingTransport = null;
+		this._post({ type: 'slot_init_failed' });
 	}
 
 	handleInitTuningTable({ tuningTable }) {

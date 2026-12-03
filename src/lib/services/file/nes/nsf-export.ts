@@ -1,39 +1,30 @@
 import { DEFAULT_AYM_FREQUENCY } from '../../../chips/ay/ayumi-constants';
+import { AY_REGISTER_COUNT } from '../../../chips/ay/registers';
 import { NES_NTSC_CPU_FREQUENCY, NES_PAL_CPU_FREQUENCY } from '../../../chips/nes/schema';
 import type { Project } from '../../../models/project';
 import { downloadFile, sanitizeFilename } from '../../../utils/file-download';
-import { captureVgmProject } from '../vgm/vgm-shared-capture';
+import { captureVgmProject, capturesFor } from '../vgm/vgm-shared-capture';
+import { AY_VGM_CODEC } from '../vgm/chips/ay-vgm-codec';
+import { NES_VGM_CODEC } from '../vgm/chips/nes-vgm-codec';
 import { captureNesRegisterFrames } from './nes-register-export';
 import { encodeNsf, type NsfFrame } from './nsf-encoder';
 import { resolveLoopFrame } from '../loop-frame';
+import type { ChipConfiguration } from '../chip-configuration';
+import {
+	matchesNsfChipPolicy,
+	NSF_CHIP_POLICY_ERROR,
+	resolveNsfSongIndices
+} from './nsf-chip-policy';
 
-const NSF_CHIP_ERROR = 'NSF export supports one NES chip and one AY chip';
-const AY_REGISTER_COUNT = 14;
+export function canExportNsf(config: ChipConfiguration): boolean {
+	return matchesNsfChipPolicy(config);
+}
 
 export function resolveNsfSongs(project: Project): {
 	nesIndex: number | null;
 	ayIndex: number | null;
 } {
-	let nesIndex: number | null = null;
-	let ayIndex: number | null = null;
-	for (let index = 0; index < project.songs.length; index++) {
-		const song = project.songs[index];
-		if (!song) continue;
-		const chip = song.chipType || 'ay';
-		if (chip === 'nes') {
-			if (nesIndex != null) throw new Error(NSF_CHIP_ERROR);
-			nesIndex = index;
-		} else if (chip === 'ay') {
-			if (ayIndex != null) throw new Error(NSF_CHIP_ERROR);
-			ayIndex = index;
-		} else {
-			throw new Error(NSF_CHIP_ERROR);
-		}
-	}
-	if (nesIndex == null && ayIndex == null) {
-		throw new Error(NSF_CHIP_ERROR);
-	}
-	return { nesIndex, ayIndex };
+	return resolveNsfSongIndices(project.songs);
 }
 
 export function sunsoft5bClock(pal: boolean): number {
@@ -102,7 +93,7 @@ export async function exportToNSF(
 
 		if (ayIndex == null && nesIndex != null) {
 			const song = project.songs[nesIndex];
-			if (!song) throw new Error(NSF_CHIP_ERROR);
+			if (!song) throw new Error(NSF_CHIP_POLICY_ERROR);
 			const captured = await captureNesRegisterFrames(project, nesIndex, {
 				onProgress,
 				abortSignal
@@ -119,15 +110,19 @@ export async function exportToNSF(
 		} else {
 			const captured = await captureVgmProject(
 				project,
-				ayIndex != null ? [ayIndex] : [],
-				nesIndex != null ? [nesIndex] : [],
+				[
+					{ codec: AY_VGM_CODEC, songIndices: ayIndex != null ? [ayIndex] : [] },
+					{ codec: NES_VGM_CODEC, songIndices: nesIndex != null ? [nesIndex] : [] }
+				],
 				{ onProgress, abortSignal }
 			);
-			const ay = captured.ayCaptures[0];
-			const nes = captured.nesCaptures[0];
+			const ay = capturesFor(captured, AY_VGM_CODEC)[0];
+			const nes = capturesFor(captured, NES_VGM_CODEC)[0];
 			const aySong = ayIndex != null ? project.songs[ayIndex] : undefined;
 			const nesSong = nesIndex != null ? project.songs[nesIndex] : undefined;
-			pal = nesSong ? nesSong.chipVariant === 'PAL' : palFromRate(captured.interruptFrequency);
+			pal = nesSong
+				? nesSong.chipVariant === 'PAL'
+				: palFromRate(captured.interruptFrequency);
 			const sourceHz = aySong?.chipFrequency || DEFAULT_AYM_FREQUENCY;
 			const targetHz = sunsoft5bClock(pal);
 			const scaled = (ay?.frames ?? []).map((frame) =>

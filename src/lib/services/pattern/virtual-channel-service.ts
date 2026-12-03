@@ -1,3 +1,4 @@
+import { LEGACY_CHANNEL_LABELS } from '../../chips/chip-registration';
 import { Pattern, Channel, Row, type Song } from '../../models/song';
 import type { ChipSchema } from '../../chips/base/schema';
 import {
@@ -21,7 +22,7 @@ export class VirtualChannelService {
 		updatedRoles: VirtualChannelRoleMap;
 	} | null {
 		const schema = song.getSchema();
-		const hwLabels = schema?.channelLabels ?? ['A', 'B', 'C'];
+		const hwLabels = schema?.channelLabels ?? LEGACY_CHANNEL_LABELS;
 		const currentMap = { ...song.virtualChannelMap };
 		const currentCount = clampVirtualChannelCount(currentMap[hwChannelIndex]);
 		if (currentCount >= MAX_VIRTUAL_CHANNELS_PER_HARDWARE_CHANNEL) return null;
@@ -66,7 +67,7 @@ export class VirtualChannelService {
 		updatedRoles: VirtualChannelRoleMap;
 	} | null {
 		const schema = song.getSchema();
-		const hwLabels = schema?.channelLabels ?? ['A', 'B', 'C'];
+		const hwLabels = schema?.channelLabels ?? LEGACY_CHANNEL_LABELS;
 		const currentMap = { ...song.virtualChannelMap };
 		const currentCount = clampVirtualChannelCount(currentMap[hwChannelIndex]);
 

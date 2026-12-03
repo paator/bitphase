@@ -1180,7 +1180,7 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 
 		if (currentSegment && !isEmptyField) {
 			const isNoteField = field?.type === 'note';
-			const isEffectField = isEffectFieldKey(currentSegment.fieldKey);
+			const isEffectField = isEffectFieldKey(currentSegment.fieldKey, this.schema);
 
 			if (char === '.' && isEffectField) {
 				return this.getEmptyFieldColor(data);

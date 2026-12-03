@@ -1,6 +1,6 @@
 import { saaEnvelopeByteFromCode } from '../../../../public/saa/saa-levels.js';
 import { sampleInstrumentMacroIndex } from '../../../../public/tracker/tracker-instrument-macros.js';
-import type { ChannelHeaderRoute } from '../base/header-route';
+import type { ChannelHeaderRoute, ChannelHeaderRouteProvider } from '../base/header-route';
 import {
 	getHardwareChannelIndex,
 	logicalColumnForHardwareChannel
@@ -169,6 +169,14 @@ export function saaHeaderRoutes(input: {
 	};
 	return routes;
 }
+
+export const SAA_HEADER_ROUTES: ChannelHeaderRouteProvider = {
+	routes: saaHeaderRoutes,
+	instrumentDependencyKey: (instruments) =>
+		instruments
+			.map((instrument) => (instrument.macros?.noise?.values ?? []).map(String).join(','))
+			.join('|')
+};
 
 function buildHeaderRoutes(
 	heard: HeardRouting,

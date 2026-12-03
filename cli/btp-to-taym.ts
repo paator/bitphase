@@ -3,11 +3,9 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { loadBtpFromFile } from './btp-loader';
 import { FileSystemResourceLoader } from './resource-loader-node';
-import { ensureCoreRegistry } from '../src/lib/chips/registry-core';
-import type { PsgExportModules } from '../src/lib/services/file/ay/psg-export';
+import { listAySongIndices, type PsgExportModules } from '../src/lib/services/file/ay/psg-export';
 import { generateSharedTaymFiles } from '../src/lib/services/file/taym/taym-export';
 import type { TaymTimerMode } from '../src/lib/services/file/taym/taym-export-timers';
-import type { Project } from '../src/lib/models/project';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.join(__dirname, '..');
@@ -40,7 +38,9 @@ async function loadModulesFromPublic(
 		resourceLoader.loadModule<{ default: PsgExportModules['TrackerPatternProcessor'] }>(
 			'tracker/tracker-pattern-processor.js'
 		),
-		resourceLoader.loadModule<{ default: PsgExportModules['AYAudioDriver'] }>('ay/ay-audio-driver.js'),
+		resourceLoader.loadModule<{ default: PsgExportModules['AYAudioDriver'] }>(
+			'ay/ay-audio-driver.js'
+		),
 		resourceLoader.loadModule<{ default: PsgExportModules['AYChipRegisterState'] }>(
 			'ay/ay-chip-register-state.js'
 		),
@@ -61,17 +61,6 @@ async function loadModulesFromPublic(
 		instrumentHasSample: samplePlayback.instrumentHasSample,
 		advanceSamplePosition: samplePlayback.advanceSamplePosition
 	};
-}
-
-function getAYSongIndices(project: Project): number[] {
-	const aySongIndices: number[] = [];
-	for (let index = 0; index < project.songs.length; index++) {
-		const song = project.songs[index];
-		if (song && (!song.chipType || song.chipType === 'ay')) {
-			aySongIndices.push(index);
-		}
-	}
-	return aySongIndices;
 }
 
 async function main(): Promise<void> {
@@ -104,10 +93,9 @@ async function main(): Promise<void> {
 	const resourceLoader = new FileSystemResourceLoader(PUBLIC_DIR);
 
 	try {
-		await ensureCoreRegistry();
 		const project = loadBtpFromFile(inputPath);
 		const modules = await loadModulesFromPublic(resourceLoader);
-		const aySongIndices = getAYSongIndices(project);
+		const aySongIndices = listAySongIndices(project);
 
 		if (aySongIndices.length === 0) {
 			console.error('Error: Project has no AY songs to export.');

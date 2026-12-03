@@ -172,7 +172,8 @@ describe('PatternFieldInput', () => {
 		const result = PatternValueUpdates.incrementEffectParameterValue(
 			{ effect: 'E'.charCodeAt(0), delay: 0xa, parameter: 0x01 },
 			1,
-			createFieldInfo('envelopeEffect', 'hex', true, 3)
+			createFieldInfo('envelopeEffect', 'hex', true, 3),
+			AY_CHIP_SCHEMA
 		);
 
 		expect(result).toEqual({ effect: 'E'.charCodeAt(0), delay: 0xa, parameter: 0x02 });
@@ -182,7 +183,8 @@ describe('PatternFieldInput', () => {
 		const result = PatternValueUpdates.incrementEffectParameterValue(
 			{ effect: 'E'.charCodeAt(0), delay: 0xa, parameter: 0x01 },
 			-1,
-			createFieldInfo('envelopeEffect', 'hex', true, 3)
+			createFieldInfo('envelopeEffect', 'hex', true, 3),
+			AY_CHIP_SCHEMA
 		);
 
 		expect(result).toEqual({ effect: 'E'.charCodeAt(0), delay: 0xa, parameter: 0x00 });

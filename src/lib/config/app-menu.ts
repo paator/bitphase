@@ -1,7 +1,9 @@
 import type { MenuItem } from '../components/Menu/types';
+import { getAllChips } from '../chips/registry';
 import { buildEditMenuItems } from './keybindings';
 import { getDemoMenuItems } from './demo-songs';
-import { buildExportMenuItems, type ChipConfiguration } from './export-formats';
+import { buildExportMenuItems } from './export-formats';
+import type { ChipConfiguration } from '../services/file/chip-configuration';
 
 const demoMenuItems: MenuItem[] = getDemoMenuItems();
 
@@ -13,23 +15,22 @@ export type NewSongOption = {
 	examples: string;
 };
 
-export const newSongOptions: NewSongOption[] = [
-	{
-		label: 'AY/YM',
-		action: 'new-song-ay',
-		examples: 'ZX Spectrum, Amstrad CPC, Atari ST…'
-	},
-	{
-		label: '2A03 / 2A07',
-		action: 'new-song-nes',
-		examples: 'NES, Famicom'
-	},
-	{
-		label: 'SAA1099 (WIP)',
-		action: 'new-song-saa',
-		examples: 'SAM Coupé, Creative Music System'
-	}
-];
+const NEW_SONG_ACTION_PREFIX = 'new-song-';
+
+export function newSongAction(chipType: string): string {
+	return `${NEW_SONG_ACTION_PREFIX}${chipType}`;
+}
+
+export function chipTypeFromNewSongAction(action: string): string | null {
+	return action.startsWith(NEW_SONG_ACTION_PREFIX)
+		? action.slice(NEW_SONG_ACTION_PREFIX.length)
+		: null;
+}
+
+export const newSongOptions: NewSongOption[] = getAllChips().map((chip) => ({
+	...chip.newSong,
+	action: newSongAction(chip.type)
+}));
 
 export const newSongMenuItems: MenuItem[] = newSongOptions.map((option) => ({
 	label: option.label,

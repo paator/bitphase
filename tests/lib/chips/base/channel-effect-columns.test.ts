@@ -31,7 +31,9 @@ describe('channel-effect-columns', () => {
 		expect(isChannelEffectFieldKey('effect')).toBe(true);
 		expect(isChannelEffectFieldKey('effect1')).toBe(true);
 		expect(isChannelEffectFieldKey('envelopeEffect')).toBe(false);
-		expect(isEffectFieldKey('envelopeEffect')).toBe(true);
+		expect(isEffectFieldKey('envelopeEffect')).toBe(false);
+		expect(isEffectFieldKey('envelopeEffect', AY_CHIP_SCHEMA)).toBe(true);
+		expect(isEffectFieldKey('noiseValue', AY_CHIP_SCHEMA)).toBe(false);
 		expect(getChannelEffectColumnLabel('effect')).toBe('Effect');
 		expect(getChannelEffectColumnLabel('effect1')).toBe('Effect 2');
 		expect(getChannelEffectColumnLabel('effect2')).toBe('Effect 3');

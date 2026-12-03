@@ -6,6 +6,7 @@ import {
 	type ChipRendererBinding,
 	type RenderOptions,
 	type SharedTimelineExportBuildSession,
+	type SharedTimelineExportLaneHandle,
 	type SharedTimelineExportResult,
 	type SharedTimelineExportSlot
 } from '../base/renderer';
@@ -18,8 +19,8 @@ import { createSaaSharedTimelineExportLane } from './shared-timeline-export-lane
 import {
 	renderOfflineSharedTimeline,
 	type OfflineSharedTimeline
-} from '../../services/file/wav/offline-shared-timeline-render';
-import { exportRowTotal } from '../../services/file/wav/render-sample-limit';
+} from '../base/offline-shared-timeline-render';
+import { exportRowTotal } from '../base/render-sample-limit';
 
 const SAMPLE_RATE = 44100;
 const DEFAULT_SPEED = 3;
@@ -287,6 +288,15 @@ export class SAAChipRenderer implements ChipRenderer {
 		});
 		onProgress?.(100, 'Rendering complete');
 		return buffers;
+	}
+
+	createSharedTimelineExportLane(
+		project: Project,
+		songIndex: number,
+		session: SharedTimelineExportBuildSession,
+		onProgress?: (progress: number, message: string) => void
+	): Promise<SharedTimelineExportLaneHandle> {
+		return createSaaSharedTimelineExportLane(this, project, songIndex, session, onProgress);
 	}
 
 	async renderSharedTimelineSlots(

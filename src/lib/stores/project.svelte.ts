@@ -1,5 +1,9 @@
 import type { Song, Instrument, Pattern } from '../models/song';
-import { DEFAULT_PATTERN_LENGTH, Instrument as InstrumentModel, tempoForInterruptFrequency } from '../models/song';
+import {
+	DEFAULT_PATTERN_LENGTH,
+	Instrument as InstrumentModel,
+	tempoForInterruptFrequency
+} from '../models/song';
 import { Project, Table, normalizeInitialSpeed, normalizeTempo } from '../models/project';
 import {
 	filterInstrumentsForActiveChipTypes,
@@ -31,16 +35,31 @@ class ProjectStore {
 	});
 	initialized = $state(false);
 
-	recordHistory(metadata: ProjectHistoryMetadata, diffs: ProjectDiff[]): void {
-		if (undoRedoStore.isApplying) return;
+	recordHistory(metadata: ProjectHistoryMetadata, diffs: ProjectDiff[]): ProjectHistoryEntry | null {
+		if (undoRedoStore.isApplying) return null;
 		const entry = ProjectHistoryEntryFactory.create(metadata, diffs);
 		if (entry) undoRedoStore.pushProjectEntry(entry);
+		return entry ?? null;
+	}
+
+	recordCoalescedHistory(
+		key: string,
+		metadata: ProjectHistoryMetadata,
+		diffs: ProjectDiff[]
+	): void {
+		if (undoRedoStore.isApplying) return;
+		undoRedoStore.recordCoalescedProjectEntry(key, metadata, diffs);
 	}
 
 	applyHistoryEntry(entry: ProjectHistoryEntry, direction: 'undo' | 'redo'): void {
 		const diffs = direction === 'undo' ? entry.inverseDiffs : entry.diffs;
 		ProjectDiffService.applyAll(this, diffs);
 		this.refreshHistoryDomains(entry);
+		this.bindPatternsToSongs();
+	}
+
+	touchSongs(): void {
+		this.songs = [...this.songs];
 	}
 
 	createSetDiff(path: (string | number)[], before: unknown, after: unknown): ProjectDiff {
@@ -52,12 +71,44 @@ class ProjectStore {
 		};
 	}
 
+	diffPatterns(before: Pattern[][]): ProjectDiff[] {
+		const after = this.patterns;
+		const songCount = Math.max(before.length, after.length);
+		const diffs: ProjectDiff[] = [];
+		for (let songIndex = 0; songIndex < songCount; songIndex++) {
+			const left = before[songIndex] ?? [];
+			const right = after[songIndex] ?? [];
+			if (left.length !== right.length) {
+				diffs.push(this.createSetDiff(['patterns', songIndex], left, right));
+				continue;
+			}
+			for (let patternIndex = 0; patternIndex < left.length; patternIndex++) {
+				const previous = left[patternIndex];
+				const next = right[patternIndex];
+				if (previous === next) continue;
+				const candidate: ProjectDiff = {
+					kind: 'set',
+					path: ['patterns', songIndex, patternIndex],
+					before: previous,
+					after: next
+				};
+				if (ProjectDiffService.isNoOp(candidate)) continue;
+				diffs.push(this.createSetDiff(['patterns', songIndex, patternIndex], previous, next));
+			}
+		}
+		return diffs;
+	}
+
 	cloneForHistory<T>(value: T): T {
 		return HistoryClone.value(value);
 	}
 
 	private refreshHistoryDomains(entry: ProjectHistoryEntry): void {
-		if (entry.affectedDomains.includes('songs') || entry.affectedDomains.includes('chipSettings')) {
+		if (
+			entry.affectedDomains.includes('songs') ||
+			entry.affectedDomains.includes('chipSettings') ||
+			entry.affectedDomains.includes('virtualChannels')
+		) {
 			this.songs = [...this.songs];
 		}
 		if (
@@ -105,10 +156,8 @@ class ProjectStore {
 	}
 
 	getCurrentProject(): Project {
-		const songs = this.songs.map((song, i) => {
-			song.patterns = this.patterns[i] ?? [];
-			return song;
-		});
+		this.bindPatternsToSongs();
+		const songs = this.songs;
 		return new Project(
 			this.settings.title as string,
 			this.settings.author as string,
@@ -159,7 +208,9 @@ class ProjectStore {
 			(instrument) => resolveInstrumentChipType(instrument) === chipType
 		);
 		if (hasInstrumentForChip) return;
-		const newId = getNextAvailableInstrumentId(this.instruments.map((instrument) => instrument.id));
+		const newId = getNextAvailableInstrumentId(
+			this.instruments.map((instrument) => instrument.id)
+		);
 		if (!newId) return;
 		this.instruments = [
 			...this.instruments,
@@ -195,6 +246,7 @@ class ProjectStore {
 		if (songIndex < 0 || songIndex >= this.songs.length) return;
 		this.patterns[songIndex] = newPatterns;
 		this.patterns = [...this.patterns];
+		this.bindPatternsToSongs();
 	}
 
 	addPatternToAllSongs(pattern: Pattern): void {
@@ -205,8 +257,22 @@ class ProjectStore {
 			}
 			return [...songPatterns, pattern];
 		});
+		this.bindPatternsToSongs();
+	}
+
+	private bindPatternsToSongs(): void {
+		const count = Math.min(this.songs.length, this.patterns.length);
+		for (let index = 0; index < count; index++) {
+			const song = this.songs[index];
+			const next = this.patterns[index] ?? [];
+			if (song && song.patterns !== next) {
+				song.patterns = next;
+			}
+		}
 	}
 }
 
 export const projectStore = new ProjectStore();
-undoRedoStore.setProjectEntryApplier((entry, direction) => projectStore.applyHistoryEntry(entry, direction));
+undoRedoStore.setProjectEntryApplier((entry, direction) =>
+	projectStore.applyHistoryEntry(entry, direction)
+);

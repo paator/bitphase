@@ -1,4 +1,4 @@
-import type { Pattern } from '../../models/song';
+import type { ProjectHistoryEntry } from '../../models/history';
 import { pianoRollConflictStore } from '../../stores/piano-roll-conflicts.svelte';
 import { projectStore } from '../../stores/project.svelte';
 import { undoRedoStore } from '../../stores/undo-redo.svelte';
@@ -16,19 +16,12 @@ export interface PianoConflictChange {
 	after: PianoConflictNote[];
 }
 
-function applyPatterns(songIndex: number, patterns: readonly Pattern[]): void {
-	if (patterns.length === 0) return;
-	let next = projectStore.patterns[songIndex] ?? [];
-	for (const pattern of patterns) next = PatternService.updatePatternInArray(next, pattern);
-	projectStore.updatePatterns(songIndex, next);
-}
-
 export function commitPianoPatternEdits(
 	songIndex: number,
 	edits: PatternEdits,
 	cursor: PianoEditCursor
-): void {
-	if (edits.size === 0) return;
+): ProjectHistoryEntry | null {
+	if (edits.size === 0) return null;
 	let patterns = projectStore.patterns[songIndex] ?? [];
 	const diffs = [];
 	for (const { before, after } of edits.values()) {
@@ -40,7 +33,7 @@ export function commitPianoPatternEdits(
 		);
 		patterns = PatternService.updatePatternInArray(patterns, after);
 	}
-	if (diffs.length === 0) return;
+	if (diffs.length === 0) return null;
 	const only = edits.size === 1 ? edits.values().next().value : undefined;
 	const selection = {
 		songIndex,
@@ -48,7 +41,7 @@ export function commitPianoPatternEdits(
 		column: 0,
 		patternOrderIndex: cursor.orderIndex
 	};
-	projectStore.recordHistory(
+	const entry = projectStore.recordHistory(
 		{
 			type: 'pattern.edit',
 			label: only ? `Edit pattern ${only.before.id}` : 'Edit patterns',
@@ -59,6 +52,7 @@ export function commitPianoPatternEdits(
 		diffs
 	);
 	projectStore.updatePatterns(songIndex, patterns);
+	return entry;
 }
 
 export function commitPianoConflictEdits(
@@ -67,19 +61,20 @@ export function commitPianoConflictEdits(
 	conflicts: PianoConflictChange,
 	cursor: PianoEditCursor
 ): void {
-	const patternEdits = [...edits.values()];
-	const apply = (side: 'before' | 'after') => {
-		applyPatterns(
-			songIndex,
-			patternEdits.map((edit) => edit[side])
-		);
-		pianoRollConflictStore.replaceAll(conflicts[side]);
+	const entry = commitPianoPatternEdits(songIndex, edits, cursor);
+	pianoRollConflictStore.replaceAll(conflicts.after);
+	const sideEffect = {
+		undo: () => pianoRollConflictStore.replaceAll(conflicts.before),
+		redo: () => pianoRollConflictStore.replaceAll(conflicts.after)
 	};
-	apply('after');
-	const position = { row: cursor.row, column: 0, patternOrderIndex: cursor.orderIndex };
-	undoRedoStore.pushAction({
-		execute: () => apply('after'),
-		undo: () => apply('before'),
-		getCursorPosition: () => position
+	if (entry) {
+		undoRedoStore.setSideEffect(entry, sideEffect);
+		return;
+	}
+	undoRedoStore.pushEffect('Resolve piano conflicts', sideEffect, {
+		songIndex,
+		row: cursor.row,
+		column: 0,
+		patternOrderIndex: cursor.orderIndex
 	});
 }

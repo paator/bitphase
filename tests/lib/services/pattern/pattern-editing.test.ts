@@ -8,6 +8,7 @@ import { PatternNoteInput } from '../../../../src/lib/services/pattern/editing/p
 import { PatternEnvelopeNoteInput } from '../../../../src/lib/services/pattern/editing/pattern-envelope-note-input';
 import { PatternDeleteHandler } from '../../../../src/lib/services/pattern/editing/pattern-delete-handler';
 import { editorStateStore } from '../../../../src/lib/stores/editor-state.svelte';
+import { AY_CHIP_SCHEMA } from '../../../../src/lib/chips/ay/schema';
 
 vi.mock('../../../../src/lib/stores/editor-state.svelte', () => ({
 	editorStateStore: {
@@ -88,7 +89,7 @@ describe('PatternEditingService', () => {
 			};
 			vi.mocked(PatternFieldDetection.detectFieldAtCursor).mockReturnValue(fieldInfo);
 			const tuningTable = [1000, 900];
-			const context = createMockContext({ tuningTable });
+			const context = createMockContext({ tuningTable, schema: AY_CHIP_SCHEMA });
 			const expectedResult = {
 				updatedPattern: new PatternModel(0, 64) as Pattern,
 				shouldMoveNext: false

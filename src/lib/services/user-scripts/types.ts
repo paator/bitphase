@@ -28,6 +28,7 @@ export interface ScriptChipInfo {
 	volumeMax: number;
 	fields: string[];
 	globals: string[];
+	effectFields: string[];
 }
 
 export interface ScriptContext {

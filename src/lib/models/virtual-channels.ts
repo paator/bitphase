@@ -73,7 +73,7 @@ export function formatVirtualChannelLabel(hwLabel: string, virtualIndex1Based: n
 }
 
 export function computeEffectiveChannelLabels(
-	hwLabels: string[],
+	hwLabels: readonly string[],
 	virtualChannelMap: Record<number, number>
 ): string[] {
 	const labels: string[] = [];

@@ -1,8 +1,14 @@
 import type { Chip } from '../types';
+import type { ChipEditorHints } from './editor-hints';
 import type { Pattern } from '../../models/song';
 import { isEffectLike, type EffectLike } from '../../utils/type-guards';
 import { PatternEffectHandling } from '../../services/pattern/editing/pattern-effect-handling';
-import { getChannelEffectSlotIndex, isEffectFieldKey } from './channel-effect-columns';
+import type { ChipSchema } from './schema';
+import {
+	getChannelEffectSlotIndex,
+	isEffectFieldKey,
+	resolveSchemaField
+} from './channel-effect-columns';
 
 export type EffectStatusHint = {
 	format: string;
@@ -96,10 +102,10 @@ export function describeGeneralEffect(effect: EffectLike): string | null {
 
 export function describePatternEffect(
 	effect: EffectLike | null | undefined,
-	chip: Pick<Chip, 'describeEffect'>
+	hints: Pick<ChipEditorHints, 'describeEffect'> | undefined
 ): string | null {
 	if (!effect || PatternEffectHandling.isEmptyEffect(effect)) return null;
-	return chip.describeEffect?.(effect) ?? describeGeneralEffect(effect);
+	return hints?.describeEffect?.(effect) ?? describeGeneralEffect(effect);
 }
 
 export function listGeneralEffectStatusHints(): EffectStatusHint[] {
@@ -114,9 +120,9 @@ export function listGeneralEffectStatusHints(): EffectStatusHint[] {
 }
 
 export function listPatternEffectStatusHints(
-	chip?: Pick<Chip, 'listEffectStatusHints'>
+	hints?: Pick<ChipEditorHints, 'listEffectStatusHints'>
 ): EffectStatusHint[] {
-	return [...listGeneralEffectStatusHints(), ...(chip?.listEffectStatusHints?.() ?? [])];
+	return [...listGeneralEffectStatusHints(), ...(hints?.listEffectStatusHints?.() ?? [])];
 }
 
 export type EffectStatusSection = {
@@ -126,7 +132,7 @@ export type EffectStatusSection = {
 };
 
 export function listPatternEffectStatusSections(
-	chips: Array<Pick<Chip, 'name' | 'type' | 'listEffectStatusHints'>> = []
+	chips: Array<Pick<Chip, 'name' | 'type' | 'hints'>> = []
 ): EffectStatusSection[] {
 	const sections: EffectStatusSection[] = [
 		{ id: 'general', title: 'General', hints: listGeneralEffectStatusHints() }
@@ -135,28 +141,32 @@ export function listPatternEffectStatusSections(
 	for (const chip of chips) {
 		if (seen.has(chip.type)) continue;
 		seen.add(chip.type);
-		const hints = chip.listEffectStatusHints?.() ?? [];
+		const hints = chip.hints.listEffectStatusHints?.() ?? [];
 		if (hints.length === 0) continue;
 		sections.push({ id: chip.type, title: chip.name, hints });
 	}
 	return sections;
 }
 
-export function listPatternEffectStatusLines(chip?: Pick<Chip, 'listEffectStatusHints'>): string[] {
-	return listPatternEffectStatusHints(chip).map(formatEffectStatusHint);
+export function listPatternEffectStatusLines(
+	hints?: Pick<ChipEditorHints, 'listEffectStatusHints'>
+): string[] {
+	return listPatternEffectStatusHints(hints).map(formatEffectStatusHint);
 }
 
 export function getEffectFromPattern(
 	pattern: Pattern,
 	rowIndex: number,
 	fieldKey: string,
-	channelIndex: number
+	channelIndex: number,
+	schema?: ChipSchema
 ): EffectLike | null {
-	if (!isEffectFieldKey(fieldKey)) return null;
+	if (!isEffectFieldKey(fieldKey, schema)) return null;
 	if (rowIndex < 0 || rowIndex >= pattern.length) return null;
 
-	if (fieldKey === 'envelopeEffect') {
-		const value = pattern.patternRows[rowIndex]?.envelopeEffect;
+	const field = schema ? resolveSchemaField(schema, fieldKey) : undefined;
+	if (field?.storesEffect && schema?.globalFields?.[fieldKey]) {
+		const value = pattern.patternRows[rowIndex]?.[fieldKey];
 		return isEffectLike(value) ? value : null;
 	}
 

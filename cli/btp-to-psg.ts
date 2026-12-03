@@ -3,13 +3,12 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { loadBtpFromFile } from './btp-loader';
 import { FileSystemResourceLoader } from './resource-loader-node';
-import { ensureCoreRegistry } from '../src/lib/chips/registry-core';
 import type { PsgExportModules } from '../src/lib/services/file/ay/psg-export';
 import {
 	generatePSGBuffer,
-	generateSharedPSGBuffers
+	generateSharedPSGBuffers,
+	listAySongIndices
 } from '../src/lib/services/file/ay/psg-export';
-import type { Project } from '../src/lib/models/project';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.join(__dirname, '..');
@@ -58,17 +57,6 @@ async function loadModulesFromPublic(
 	};
 }
 
-function getAYSongIndices(project: Project): number[] {
-	const aySongIndices: number[] = [];
-	for (let index = 0; index < project.songs.length; index++) {
-		const song = project.songs[index];
-		if (song && (!song.chipType || song.chipType === 'ay')) {
-			aySongIndices.push(index);
-		}
-	}
-	return aySongIndices;
-}
-
 async function main(): Promise<void> {
 	const args = process.argv.slice(2);
 	if (args.length < 1) {
@@ -96,10 +84,9 @@ async function main(): Promise<void> {
 	const resourceLoader = new FileSystemResourceLoader(PUBLIC_DIR);
 
 	try {
-		await ensureCoreRegistry();
 		const project = loadBtpFromFile(inputPath);
 		const modules = await loadModulesFromPublic(resourceLoader);
-		const aySongIndices = getAYSongIndices(project);
+		const aySongIndices = listAySongIndices(project);
 
 		if (aySongIndices.length === 0) {
 			console.error('Error: Project has no AY songs to export.');

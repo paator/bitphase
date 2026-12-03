@@ -16,8 +16,28 @@ export function isChannelEffectFieldKey(fieldKey: string): boolean {
 	return fieldKey === 'effect' || /^effect[1-9]\d*$/.test(fieldKey);
 }
 
-export function isEffectFieldKey(fieldKey: string): boolean {
-	return isChannelEffectFieldKey(fieldKey) || fieldKey === 'envelopeEffect';
+export function fieldStoresEffect(
+	field: { storesEffect?: boolean } | undefined,
+	fieldKey: string
+): boolean {
+	return isChannelEffectFieldKey(fieldKey) || field?.storesEffect === true;
+}
+
+export function isEffectFieldKey(fieldKey: string, schema?: ChipSchema): boolean {
+	if (isChannelEffectFieldKey(fieldKey)) return true;
+	if (!schema?.fields) return false;
+	return resolveSchemaField(schema, fieldKey)?.storesEffect === true;
+}
+
+export function isNoteEquivalentFieldKey(schema: ChipSchema | undefined, fieldKey: string): boolean {
+	if (!schema?.fields) return false;
+	return resolveSchemaField(schema, fieldKey)?.noteEquivalent === true;
+}
+
+export function noteEquivalentFieldKey(schema: ChipSchema | undefined): string | null {
+	if (!schema?.fields) return null;
+	const fields = [...Object.values(schema.fields), ...Object.values(schema.globalFields ?? {})];
+	return fields.find((field) => field.noteEquivalent)?.key ?? null;
 }
 
 export function getChannelEffectSlotIndex(fieldKey: string): number | null {

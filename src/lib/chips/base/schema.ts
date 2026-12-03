@@ -15,7 +15,9 @@ export interface ChipField {
 	backtrackWhen?: BacktrackWhen;
 	previewOnEdit?: boolean;
 	noteEquivalent?: boolean;
+	storesEffect?: boolean;
 	amplitude?: boolean;
+	migrateLoadedValue?: (value: unknown) => unknown;
 }
 
 export type SettingType = 'text' | 'number' | 'select' | 'toggle';
@@ -88,7 +90,7 @@ export interface ChipSchema {
 	globalTemplate?: string;
 	globalFields?: Record<string, ChipField>;
 	globalAnchors?: GlobalAnchor[];
-	channelLabels?: string[];
+	channelLabels: string[];
 	globalColumnLabels?: Record<string, string>;
 	settings?: ChipSetting[];
 	defaultTuningTable?: number[];
@@ -109,22 +111,24 @@ export interface ChipSchema {
 	) => GlobalStickyRowRead;
 }
 
-export function applySchemaDefaults<T extends object>(target: T, schema: ChipSchema): void {
+export interface ChipSettingsTarget {
+	getSetting(key: string): unknown;
+	setSetting(key: string, value: unknown): void;
+	applySettings(values: Readonly<Record<string, unknown>>): void;
+	settingValues(): Record<string, unknown>;
+}
+
+export function applySchemaDefaults(target: ChipSettingsTarget, schema: ChipSchema): void {
 	if (!schema.settings) return;
 
 	for (const setting of schema.settings) {
-		if (setting.defaultValue !== undefined) {
-			const key = setting.key;
-			const currentValue = (target as any)[key];
-			if (currentValue === undefined) {
-				(target as any)[key] = setting.defaultValue;
-			}
+		if (setting.defaultValue !== undefined && target.getSetting(setting.key) === undefined) {
+			target.setSetting(setting.key, setting.defaultValue);
 		}
 	}
 
 	if (schema.normalizeSettings) {
-		const normalized = schema.normalizeSettings(target as Record<string, unknown>);
-		Object.assign(target, normalized);
+		target.applySettings(schema.normalizeSettings(target.settingValues()));
 	}
 }
 

@@ -40,13 +40,25 @@ export function volumeMaxForSchema(schema: ChipSchema): number {
 	return max > 0 ? max : 15;
 }
 
+export function effectFieldKeys(schema: ChipSchema): string[] {
+	const keys: string[] = [];
+	for (const [key, field] of Object.entries(schema.fields)) {
+		if (field.storesEffect) keys.push(key);
+	}
+	for (const [key, field] of Object.entries(schema.globalFields ?? {})) {
+		if (field.storesEffect) keys.push(key);
+	}
+	return keys;
+}
+
 export function buildChipInfo(schema: ChipSchema, channelLabels: string[]): ScriptChipInfo {
 	return {
 		type: schema.chipType,
 		channels: channelLabels,
 		volumeMax: volumeMaxForSchema(schema),
 		fields: Object.keys(schema.fields).filter((key) => !isChannelEffectFieldKey(key)),
-		globals: Object.keys(schema.globalFields ?? {})
+		globals: Object.keys(schema.globalFields ?? {}),
+		effectFields: effectFieldKeys(schema)
 	};
 }
 
@@ -80,13 +92,20 @@ function effectSignature(effect: ScriptEffect | null): string {
 }
 
 export function coerceFieldValue(value: unknown, field: ChipField, key: string): unknown {
-	if (isEffectFieldKey(key)) return normalizeScriptEffect(value);
+	if (field.storesEffect || isChannelEffectFieldKey(key)) return normalizeScriptEffect(value);
 	if (field.type === 'note') return typeof value === 'string' ? value : '---';
 	if (field.type === 'text') return typeof value === 'string' ? value : '';
 	return toNumber(value);
 }
 
-export function normalizeScriptRow(row: Record<string, unknown>): ScriptRowData {
+function isScriptEffectKey(key: string, effectFields?: ReadonlySet<string>): boolean {
+	return isEffectFieldKey(key) || effectFields?.has(key) === true;
+}
+
+export function normalizeScriptRow(
+	row: Record<string, unknown>,
+	effectFields?: ReadonlySet<string>
+): ScriptRowData {
 	const effects = normalizeEffectList(row.effects);
 	const effect = normalizeScriptEffect(row.effect);
 	const normalized: ScriptRowData = {
@@ -102,20 +121,27 @@ export function normalizeScriptRow(row: Record<string, unknown>): ScriptRowData 
 
 	for (const [key, value] of Object.entries(row)) {
 		if (RESERVED_ROW_KEYS.has(key)) continue;
-		normalized[key] = isEffectFieldKey(key) ? normalizeScriptEffect(value) : value;
+		normalized[key] = isScriptEffectKey(key, effectFields)
+			? normalizeScriptEffect(value)
+			: value;
 	}
 
 	return normalized;
 }
 
-export function normalizeScriptGlobals(value: unknown): ScriptGlobalRow[] {
+export function normalizeScriptGlobals(
+	value: unknown,
+	effectFields?: ReadonlySet<string>
+): ScriptGlobalRow[] {
 	if (!Array.isArray(value)) return [];
 	return value.map((entry) => {
 		const record = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>;
 		const globalRow: ScriptGlobalRow = { rowIndex: toNumber(record.rowIndex) };
 		for (const [key, fieldValue] of Object.entries(record)) {
 			if (key === 'rowIndex') continue;
-			globalRow[key] = isEffectFieldKey(key) ? normalizeScriptEffect(fieldValue) : fieldValue;
+			globalRow[key] = isScriptEffectKey(key, effectFields)
+				? normalizeScriptEffect(fieldValue)
+				: fieldValue;
 		}
 		return globalRow;
 	});
@@ -142,7 +168,7 @@ function describeField(key: string, field: ChipField, schema: ChipSchema): strin
 	if (key === 'note') return '"C-4", "---", "OFF", "==="';
 	if (key === 'volume') return describeVolume(field, volumeMaxForSchema(schema));
 	if (key === 'instrument' || key === 'table') return 'number';
-	if (isEffectFieldKey(key)) return 'nil or effect table';
+	if (field.storesEffect || isEffectFieldKey(key, schema)) return 'nil or effect table';
 	const max = maxForField(field);
 	if (max > 0) return `0-${max}`;
 	return field.type;

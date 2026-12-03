@@ -147,7 +147,7 @@ export class PatternEditorTextParser {
 			}
 
 			const isEnvelopeAsNote =
-				segment.fieldKey === 'envelopeValue' &&
+				field?.noteEquivalent === true &&
 				(this.formatter as { envelopeAsNote?: boolean }).envelopeAsNote;
 			const isAtomic = field?.selectable === 'atomic' || isEnvelopeAsNote;
 

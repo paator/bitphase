@@ -3,9 +3,9 @@ import { Song } from '../../models/song';
 import type { Chip } from '../../chips/types';
 import type { AudioService } from '../audio/audio-service';
 import { applySchemaDefaults, type ChipSchema } from '../../chips/base/schema';
-import { normalizeChipSettingsRecord } from '../../chips/base/chip-settings';
+import { copyChipSettings, normalizeChipSettingsRecord } from '../../chips/base/chip-settings';
 import { getChipByType } from '../../chips/registry';
-import { AY_CHIP } from '../../chips/ay';
+import { LEGACY_CHIP_TYPE } from '../../chips/chip-registration';
 
 export class ProjectService {
 	constructor(private audioService: AudioService) {}
@@ -38,8 +38,9 @@ export class ProjectService {
 	async restoreChipProcessorsForSongs(songs: { chipType?: string }[]): Promise<void> {
 		this.audioService.clearChipProcessors();
 		for (const song of songs) {
-			const chip = song.chipType ? getChipByType(song.chipType) : null;
-			await this.audioService.addChipProcessor(chip ?? AY_CHIP);
+			const chip =
+				getChipByType(song.chipType || LEGACY_CHIP_TYPE) ?? getChipByType(LEGACY_CHIP_TYPE)!;
+			await this.audioService.addChipProcessor(chip);
 		}
 	}
 
@@ -47,17 +48,7 @@ export class ProjectService {
 		const peer = existingSongs.find((s) => s.chipType === targetSong.chipType);
 		if (!peer) return;
 
-		const peerRecord = peer as unknown as Record<string, unknown>;
-		const targetRecord = targetSong as unknown as Record<string, unknown>;
-
-		if (schema.settings) {
-			for (const setting of schema.settings) {
-				const value = peerRecord[setting.key];
-				if (value !== undefined) {
-					targetRecord[setting.key] = value;
-				}
-			}
-		}
+		copyChipSettings(peer, targetSong, schema.settings ?? []);
 
 		targetSong.defaultPatternLength = peer.defaultPatternLength;
 		targetSong.tuningTable = [...peer.tuningTable];
@@ -109,10 +100,7 @@ export class ProjectService {
 				}
 
 				if (chip.schema.normalizeSettings) {
-					const normalized = normalizeChipSettingsRecord(
-						chip.schema,
-						targetRecord
-					);
+					const normalized = normalizeChipSettingsRecord(chip.schema, targetRecord);
 					Object.assign(targetRecord, normalized);
 				}
 
@@ -127,7 +115,7 @@ export class ProjectService {
 					const currentTable = song.tuningTable;
 					if (
 						currentTable.length !== resolvedTable.length ||
-						currentTable.some((v, i) => v !== resolvedTable[i])
+						currentTable.some((value, index) => value !== resolvedTable[index])
 					) {
 						song.tuningTable = resolvedTable;
 					}
@@ -138,8 +126,7 @@ export class ProjectService {
 
 	private applyChipDefaults(song: Song, schema: ChipSchema): void {
 		if (schema.resolveTuningTable) {
-			const record = song as unknown as Record<string, unknown>;
-			song.tuningTable = schema.resolveTuningTable(record);
+			song.tuningTable = schema.resolveTuningTable(song.settingValues());
 		} else if (schema.defaultTuningTable) {
 			song.tuningTable = schema.defaultTuningTable;
 		}

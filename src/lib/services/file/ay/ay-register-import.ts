@@ -203,12 +203,11 @@ class AyRegisterSongBuilder {
 		song.tuningTableIndex = TUNING_TABLE_CUSTOM_INDEX;
 		song.a4TuningHz = DEFAULT_A4_HZ;
 
-		const settings = song as unknown as Record<string, unknown>;
 		if (this.input.stMixing) {
-			settings.stMixing = true;
+			song.setSetting('stMixing', true);
 		}
 		if (this.input.stereoLayout) {
-			settings.stereoLayout = this.input.stereoLayout;
+			song.setSetting('stereoLayout', this.input.stereoLayout);
 		}
 		return song;
 	}

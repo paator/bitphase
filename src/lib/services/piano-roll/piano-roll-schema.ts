@@ -4,7 +4,7 @@ import type { PatternConverter } from '../../chips/base/adapter';
 import {
 	getChannelEffectColumnLabel,
 	getChannelLayout,
-	isEffectFieldKey,
+	isChannelEffectFieldKey,
 	MAX_CHANNEL_EFFECT_COLUMNS
 } from '../../chips/base/channel-effect-columns';
 import { Pattern } from '../../models/song';
@@ -198,7 +198,7 @@ function orderedFieldKeys(template: string, fields: Record<string, ChipField>): 
 }
 
 function laneFromField(field: ChipField, isGlobal: boolean, schema: ChipSchema): PianoRollLane {
-	const effect = isEffectFieldKey(field.key);
+	const effect = field.storesEffect === true || isChannelEffectFieldKey(field.key);
 	const globalLabel = isGlobal ? getGlobalColumnLabel(schema, field.key) : field.key;
 	const label =
 		getChannelEffectColumnLabel(field.key) ??

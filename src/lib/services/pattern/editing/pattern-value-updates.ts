@@ -17,7 +17,11 @@ import { MAX_TABLE_ID } from '../../../utils/table-id';
 import type { EditingContext, FieldInfo } from './editing-context';
 import { EffectField } from './effect-field';
 import { PatternEffectHandling } from './pattern-effect-handling';
-import { resolveSchemaField } from '../../../chips/base/channel-effect-columns';
+import {
+	isNoteEquivalentFieldKey,
+	resolveSchemaField
+} from '../../../chips/base/channel-effect-columns';
+import type { ChipSchema } from '../../../chips/base/schema';
 
 export interface GenericFieldUpdate {
 	row: number;
@@ -203,9 +207,10 @@ export class PatternValueUpdates {
 	static incrementEffectParameterValue(
 		currentValue: unknown,
 		delta: number,
-		fieldInfo: FieldInfo
+		fieldInfo: FieldInfo,
+		schema?: ChipSchema
 	): EffectValue | null {
-		if (!EffectField.isEffectField(fieldInfo.fieldKey)) return null;
+		if (!EffectField.isEffectField(fieldInfo.fieldKey, schema)) return null;
 		if (fieldInfo.charOffset < 2) return null;
 		if (typeof currentValue !== 'object' || currentValue === null) return null;
 
@@ -254,7 +259,8 @@ export class PatternValueUpdates {
 		isOctaveIncrement: boolean,
 		fieldDefinition: { length?: number; allowZeroValue?: boolean } | null,
 		tuningTable?: number[],
-		envelopeAsNote?: boolean
+		envelopeAsNote?: boolean,
+		schema?: ChipSchema
 	): string | number | null | Record<string, unknown> {
 		const adjustedDelta =
 			fieldInfo.fieldType === 'note' && isOctaveIncrement ? delta * 12 : delta;
@@ -269,19 +275,16 @@ export class PatternValueUpdates {
 			);
 		}
 
+		const noteEquivalent =
+			!!schema && isNoteEquivalentFieldKey(schema, fieldInfo.fieldKey) && !!envelopeAsNote;
 		if (
-			fieldInfo.fieldKey === 'envelopeValue' &&
-			envelopeAsNote &&
+			noteEquivalent &&
 			tuningTable &&
 			(currentValue === null || currentValue === undefined || currentValue === '')
 		) {
 			return null;
 		}
-		if (
-			fieldInfo.fieldKey === 'envelopeValue' &&
-			envelopeAsNote &&
-			tuningTable
-		) {
+		if (noteEquivalent && tuningTable) {
 			const currentPeriod = currentValue as number;
 			const noteIndex = envelopePeriodToNote(currentPeriod, tuningTable);
 			if (noteIndex === null) return null;
@@ -293,11 +296,12 @@ export class PatternValueUpdates {
 			return noteToEnvelopePeriod(newNoteIndex, tuningTable);
 		}
 
-		if (EffectField.isEffectField(fieldInfo.fieldKey)) {
+		if (EffectField.isEffectField(fieldInfo.fieldKey, schema)) {
 			return PatternValueUpdates.incrementEffectParameterValue(
 				currentValue,
 				delta,
-				fieldInfo
+				fieldInfo,
+				schema
 			);
 		}
 
@@ -305,7 +309,7 @@ export class PatternValueUpdates {
 			(fieldInfo.fieldType === 'hex' ||
 				fieldInfo.fieldType === 'dec' ||
 				fieldInfo.fieldType === 'symbol') &&
-			!EffectField.isEffectField(fieldInfo.fieldKey)
+			!EffectField.isEffectField(fieldInfo.fieldKey, schema)
 		) {
 			if (typeof currentValue === 'object' && currentValue !== null) {
 				return null;

@@ -1,60 +1,87 @@
 import type { MenuItem } from '../components/Menu/types';
+import type { Project } from '../models/project';
+import type { ChipConfiguration } from '../services/file/chip-configuration';
+import { canExportPsg, canExportPsgZip, exportToPSG } from '../services/file/ay/psg-export';
+import { canExportSndh, exportToSNDH } from '../services/file/ay/sndh-export';
+import { canExportTaym, canExportTaymZip, exportToTaym } from '../services/file/taym/taym-export';
+import { canExportVgm } from '../services/file/vgm/vgm-chip-codecs';
+import { exportToVGM } from '../services/file/vgm/vgm-export';
+import { canExportNsf, exportToNSF } from '../services/file/nes/nsf-export';
+import { exportToWAV } from '../services/file/wav/wav-export';
+import type { WavExportSettings } from '../services/file/wav/wav-export-settings';
 
-export type ChipConfiguration = Record<string, number>;
+export interface ExportRequest {
+	project: Project;
+	onProgress: (progress: number, message: string) => void;
+	abortSignal: AbortSignal;
+	wavSettings?: WavExportSettings;
+}
 
 export interface ExportFormat {
+	id: string;
 	label: string;
 	action: string;
 	isAvailable: (config: ChipConfiguration) => boolean;
+	run: (request: ExportRequest) => Promise<void>;
 }
 
-function chipTotal(config: ChipConfiguration): number {
-	let total = 0;
-	for (const count of Object.values(config)) {
-		total += count;
-	}
-	return total;
+function runPsg(request: ExportRequest): Promise<void> {
+	return exportToPSG(request.project, 0, request.onProgress, request.abortSignal);
 }
 
-const EXPORT_FORMATS: ExportFormat[] = [
-	{ label: 'WAV', action: 'export-wav', isAvailable: () => true },
-	{ label: 'PSG', action: 'export-psg', isAvailable: (c) => c['ay'] === 1 },
-	{ label: 'TAYM', action: 'export-taym', isAvailable: (c) => c['ay'] === 1 },
-	{ label: 'PSG (ZIP)', action: 'export-psg-zip', isAvailable: (c) => (c['ay'] ?? 0) > 1 },
-	{ label: 'TAYM (ZIP)', action: 'export-taym-zip', isAvailable: (c) => (c['ay'] ?? 0) > 1 },
-	{ label: 'SNDH', action: 'export-sndh', isAvailable: (c) => c['ay'] === 1 },
+function runTaym(request: ExportRequest): Promise<void> {
+	return exportToTaym(request.project, 0, request.onProgress, request.abortSignal);
+}
+
+function runSndh(request: ExportRequest): Promise<void> {
+	return exportToSNDH(request.project, 0, request.onProgress, request.abortSignal);
+}
+
+function runVgm(request: ExportRequest): Promise<void> {
+	return exportToVGM(request.project, 0, request.onProgress, request.abortSignal);
+}
+
+function runNsf(request: ExportRequest): Promise<void> {
+	return exportToNSF(request.project, request.onProgress, request.abortSignal);
+}
+
+function runWav(request: ExportRequest): Promise<void> {
+	return exportToWAV(request.project, request.wavSettings, request.onProgress, request.abortSignal);
+}
+
+const EXPORT_FORMATS: readonly ExportFormat[] = [
+	{ id: 'wav', label: 'WAV', action: 'export-wav', isAvailable: () => true, run: runWav },
+	{ id: 'psg', label: 'PSG', action: 'export-psg', isAvailable: canExportPsg, run: runPsg },
+	{ id: 'taym', label: 'TAYM', action: 'export-taym', isAvailable: canExportTaym, run: runTaym },
 	{
-		label: 'VGM',
-		action: 'export-vgm',
-		isAvailable: (c) => {
-			const ay = c['ay'] ?? 0;
-			const nes = c['nes'] ?? 0;
-			const saa = c['saa'] ?? 0;
-			const counts = [ay, nes, saa];
-			return counts.every((count) => count <= 2) && counts.some((count) => count > 0);
-		}
+		id: 'psg',
+		label: 'PSG (ZIP)',
+		action: 'export-psg-zip',
+		isAvailable: canExportPsgZip,
+		run: runPsg
 	},
 	{
-		label: 'NSF',
-		action: 'export-nsf',
-		isAvailable: (c) => {
-			const ay = c['ay'] ?? 0;
-			const nes = c['nes'] ?? 0;
-			return ay + nes >= 1 && ay <= 1 && nes <= 1 && chipTotal(c) === ay + nes;
-		}
-	}
+		id: 'taym',
+		label: 'TAYM (ZIP)',
+		action: 'export-taym-zip',
+		isAvailable: canExportTaymZip,
+		run: runTaym
+	},
+	{ id: 'sndh', label: 'SNDH', action: 'export-sndh', isAvailable: canExportSndh, run: runSndh },
+	{ id: 'vgm', label: 'VGM', action: 'export-vgm', isAvailable: canExportVgm, run: runVgm },
+	{ id: 'nsf', label: 'NSF', action: 'export-nsf', isAvailable: canExportNsf, run: runNsf }
 ];
-
-export function buildChipConfiguration(chipTypes: string[]): ChipConfiguration {
-	const config: ChipConfiguration = {};
-	for (const type of chipTypes) {
-		config[type] = (config[type] ?? 0) + 1;
-	}
-	return config;
-}
 
 export function getAvailableExportFormats(config: ChipConfiguration): ExportFormat[] {
 	return EXPORT_FORMATS.filter((format) => format.isAvailable(config));
+}
+
+export function getExportFormat(id: string): ExportFormat | null {
+	return EXPORT_FORMATS.find((format) => format.id === id) ?? null;
+}
+
+export function getExportFormatByAction(action: string): ExportFormat | null {
+	return EXPORT_FORMATS.find((format) => format.action === action) ?? null;
 }
 
 export function buildExportMenuItems(config: ChipConfiguration): MenuItem[] {

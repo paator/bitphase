@@ -16,7 +16,7 @@ export function anchorsBeforeChannel(
 	virtualChannelMap?: Record<number, number>
 ): AnchoredGlobalField[] {
 	if (!schema.globalAnchors || !schema.globalFields) return [];
-	const hardwareCount = schema.channelLabels?.length ?? 0;
+	const hardwareCount = schema.channelLabels.length;
 	const anchors: AnchoredGlobalField[] = [];
 	for (const anchor of schema.globalAnchors) {
 		const column = virtualChannelMap

@@ -6,8 +6,7 @@
 	} from '../../chips/base/effect-status';
 	import { getEffectStatusHintColorSegments } from '../../chips/base/effect-format-color';
 
-	let { chips = [] }: { chips?: Array<Pick<Chip, 'name' | 'type' | 'listEffectStatusHints'>> } =
-		$props();
+	let { chips = [] }: { chips?: Array<Pick<Chip, 'name' | 'type' | 'hints'>> } = $props();
 
 	const sections = $derived(listPatternEffectStatusSections(chips));
 </script>

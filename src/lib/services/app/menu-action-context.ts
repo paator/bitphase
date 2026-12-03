@@ -3,8 +3,19 @@ import type { Song } from '../../models/song';
 import type { AudioService } from '../audio/audio-service';
 import type { ProjectService } from '../project/project-service';
 
+export interface MenuModals {
+	confirm: unknown;
+	settings: unknown;
+	about: unknown;
+	effects: unknown;
+	userScripts: unknown;
+	transpose: unknown;
+	wavExportSettings: unknown;
+	progress: unknown;
+}
+
 export interface PatternEditorRef {
-	handleKeyDownFromMenu?(event: KeyboardEvent): void;
+	runEditorCommand?(action: string): void;
 	togglePlayback?(): void;
 	playFromCursor?(): void;
 	resetToBeginning?(): void;
@@ -25,6 +36,7 @@ export interface MenuActionContext {
 	container: { audioService: AudioService };
 	projectService: ProjectService;
 	playbackStore: { isPlaying: boolean };
+	modals: MenuModals;
 	open: (component: unknown, props?: Record<string, unknown>) => Promise<unknown>;
 	handleFileImport: (action: string) => Promise<Project | null>;
 	handleFileExport: (action: string, project: Project) => Promise<void>;
@@ -32,4 +44,5 @@ export interface MenuActionContext {
 	resetPatternEditor: () => void;
 	syncChipProcessors: () => void;
 	toggleExpandPanel: () => void;
+	runPatternEditCommand: (action: string) => void;
 }

@@ -1,3 +1,7 @@
+import type { AutoEnvRatio } from '../chips/base/auto-envelope';
+
+export type { AutoEnvRatio };
+
 export const AUTO_ENV_PRESETS = [
 	{ numerator: 1, denominator: 1, label: '1:1' },
 	{ numerator: 3, denominator: 4, label: '3:4' },
@@ -8,12 +12,6 @@ export const AUTO_ENV_PRESETS = [
 	{ numerator: 2, denominator: 1, label: '2:1' },
 	{ numerator: 3, denominator: 2, label: '3:2' }
 ] as const;
-
-export interface AutoEnvRatio {
-	numerator: number;
-	denominator: number;
-	label?: string;
-}
 
 class AutoEnvStore {
 	enabled = $state(false);

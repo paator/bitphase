@@ -59,7 +59,7 @@ export class SAAConverter implements PatternConverter {
 	}
 
 	fromGeneric(generic: GenericPattern): Pattern {
-		const defaultLabels = SAA_CHIP_SCHEMA.channelLabels ?? ['A', 'B', 'C', 'D', 'E', 'F'];
+		const defaultLabels = SAA_CHIP_SCHEMA.channelLabels;
 		const channelLabels = generic.channels.map(
 			(channel, index) => channel.label ?? defaultLabels[index] ?? `Ch${index + 1}`
 		);

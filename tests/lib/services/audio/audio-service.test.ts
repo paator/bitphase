@@ -1,0 +1,190 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Chip } from '@/lib/chips/types';
+import type { ChipProcessor } from '@/lib/chips/base/processor';
+import { AudioService } from '@/lib/services/audio/audio-service';
+
+class FakeAudioContext {
+	destination = {};
+	audioWorklet = { addModule: vi.fn(async () => undefined) };
+	createGain() {
+		return { connect() {}, gain: { value: 1 } };
+	}
+	async close() {}
+}
+
+class FakeAudioWorkletNode {
+	port: {
+		onmessage: ((event: MessageEvent) => void) | null;
+		postMessage: (data: unknown) => void;
+	};
+	connect() {}
+	disconnect() {}
+
+	constructor() {
+		const port = {
+			onmessage: null as ((event: MessageEvent) => void) | null,
+			postMessage(data: unknown) {
+				const message = data as { type?: string; chipIndex?: number };
+				if (message.type !== 'init') return;
+				const chipIndex = message.chipIndex;
+				queueMicrotask(() => {
+					initCount += 1;
+					const type = failedInits.has(initCount) ? 'slot_init_failed' : 'slot_ready';
+					port.onmessage?.({ data: { type, chipIndex } } as MessageEvent);
+				});
+			}
+		};
+		this.port = port;
+	}
+}
+
+let initCount = 0;
+let failedInits = new Set<number>();
+let fetchCount = 0;
+let failFetches = 0;
+let holdFetch = false;
+let resolveHeldFetch: ((response: Response) => void) | null = null;
+
+function wasmResponse(): Response {
+	const bytes = new Uint8Array([1, 2, 3, 4]);
+	return {
+		ok: true,
+		arrayBuffer: async () =>
+			bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+	} as Response;
+}
+
+function createChip(): { chip: Chip; indexes: number[] } {
+	const indexes: number[] = [];
+	const chip = {
+		type: 'ay',
+		wasmUrl: 'chips/ay.wasm',
+		audioSlotKind: 'ayumi',
+		schema: { channelLabels: ['A'] },
+		processorMap: () => {
+			let chipIndex = -1;
+			return {
+				chip,
+				bindChipIndex: (index: number) => {
+					chipIndex = index;
+					indexes.push(index);
+				},
+				subscribeToSettings: vi.fn(),
+				unsubscribeFromSettings: vi.fn(),
+				initialize: (_wasm: ArrayBuffer, node: AudioWorkletNode) => {
+					node.port.postMessage({ type: 'init', chipIndex, slotKind: 'ayumi' });
+				},
+				setWaveformCallback: vi.fn(),
+				setChannelLevelsCallback: vi.fn(),
+				setChannelDebugCallback: vi.fn(),
+				setChannelDebugUpdateCallback: vi.fn()
+			} as unknown as ChipProcessor;
+		}
+	} as unknown as Chip;
+	return { chip, indexes };
+}
+
+describe('AudioService chip setup', () => {
+	let service: AudioService;
+
+	beforeEach(() => {
+		initCount = 0;
+		failedInits = new Set();
+		fetchCount = 0;
+		failFetches = 0;
+		holdFetch = false;
+		resolveHeldFetch = null;
+		vi.stubGlobal('AudioContext', FakeAudioContext);
+		vi.stubGlobal('AudioWorkletNode', FakeAudioWorkletNode);
+		vi.stubGlobal('fetch', () => {
+			fetchCount += 1;
+			if (failFetches > 0) {
+				failFetches -= 1;
+				return Promise.reject(new Error('wasm unavailable'));
+			}
+			if (holdFetch) {
+				holdFetch = false;
+				return new Promise<Response>((resolve) => {
+					resolveHeldFetch = resolve;
+				});
+			}
+			return Promise.resolve(wasmResponse());
+		});
+		service = new AudioService();
+	});
+
+	afterEach(async () => {
+		await service.dispose();
+		vi.unstubAllGlobals();
+	});
+
+	it('keeps the song slot aligned when the first load fails and the retry succeeds', async () => {
+		failFetches = 1;
+		const { chip, indexes } = createChip();
+
+		await expect(service.addChipProcessor(chip)).rejects.toThrow('wasm unavailable');
+		expect(service.chipProcessors).toHaveLength(0);
+
+		await service.addChipProcessor(chip);
+
+		expect(service.chipProcessors).toHaveLength(1);
+		expect(indexes).toEqual([0]);
+		expect(fetchCount).toBe(2);
+	});
+
+	it('removes a processor whose worklet slot fails before another chip is added', async () => {
+		failedInits = new Set([2]);
+		const first = createChip();
+		const second = createChip();
+
+		await service.addChipProcessor(first.chip);
+		await expect(service.addChipProcessor(second.chip)).rejects.toThrow(
+			'Audio slot failed to initialize'
+		);
+
+		expect(service.chipProcessors).toHaveLength(1);
+		expect(first.indexes.at(-1)).toBe(0);
+		expect(second.indexes).toEqual([1]);
+	});
+
+	it('does not keep a processor when setup is cancelled before it is committed', async () => {
+		holdFetch = true;
+		const { chip } = createChip();
+		const pending = service.addChipProcessor(chip);
+		await vi.waitUntil(() => resolveHeldFetch !== null);
+
+		service.clearChipProcessors();
+		resolveHeldFetch?.(wasmResponse());
+
+		await expect(pending).resolves.toBeUndefined();
+		expect(service.chipProcessors).toHaveLength(0);
+	});
+
+	it('waits for remaining slots after a chip is removed', async () => {
+		const first = createChip();
+		const second = createChip();
+		await service.addChipProcessor(first.chip);
+		await service.addChipProcessor(second.chip);
+		const initsBeforeRemove = initCount;
+
+		service.removeChipProcessor(0);
+		await vi.waitUntil(() => initCount > initsBeforeRemove);
+
+		expect(service.chipProcessors).toHaveLength(1);
+		expect(second.indexes.at(-1)).toBe(0);
+		expect(initCount).toBe(initsBeforeRemove + 1);
+	});
+
+	it('does not stop playback when a late slot failure has no waiter', async () => {
+		const { chip } = createChip();
+		await service.addChipProcessor(chip);
+		const stop = vi.spyOn(service, 'stop');
+		const mixer = (service as unknown as { _mixerNode: FakeAudioWorkletNode | null })
+			._mixerNode;
+		mixer?.port.onmessage?.({
+			data: { type: 'slot_init_failed', chipIndex: 0 }
+		} as MessageEvent);
+
+		expect(stop).not.toHaveBeenCalled();
+	});
+});

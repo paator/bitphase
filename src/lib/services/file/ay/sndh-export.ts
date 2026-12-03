@@ -1,6 +1,9 @@
 import type { Project } from '../../../models/project';
 import { downloadFile, sanitizeFilename } from '../../../utils/file-download';
-import { generatePSGBuffer } from './psg-export';
+import { generatePSGBuffer, resolveSingleAySongIndex } from './psg-export';
+import { AY_FORMAT_CHIP_TYPE } from './ay-export-utils';
+import { LEGACY_CHIP_TYPE } from '../../../chips/chip-registration';
+import { chipCount, type ChipConfiguration } from '../chip-configuration';
 
 const SNDH_HEADER = new Uint8Array([
 	0x60, 0x00, 0x00, 0x38, 0x60, 0x00, 0x00, 0x4a, 0x60, 0x00, 0x00, 0x5a, 0x53, 0x4e, 0x44, 0x48,
@@ -35,6 +38,10 @@ function wrapPsgWithSndhHeader(psgBuffer: ArrayBuffer): ArrayBuffer {
 	return sndhFile.buffer;
 }
 
+export function canExportSndh(config: ChipConfiguration): boolean {
+	return chipCount(config, AY_FORMAT_CHIP_TYPE) === 1;
+}
+
 export async function exportToSNDH(
 	project: Project,
 	songIndex: number = 0,
@@ -48,7 +55,15 @@ export async function exportToSNDH(
 	}
 
 	onProgress?.(5, 'Generating PSG data...');
-	const psgBuffer = await generatePSGBuffer(project, songIndex);
+	const exportSongIndex = resolveSingleAySongIndex(project, songIndex);
+	const song = project.songs[exportSongIndex];
+	if (!song || (song.chipType || LEGACY_CHIP_TYPE) !== AY_FORMAT_CHIP_TYPE) {
+		throw new Error('Project has no AY songs to export');
+	}
+	if (song.patterns.length === 0) {
+		throw new Error('Song is empty');
+	}
+	const psgBuffer = await generatePSGBuffer(project, exportSongIndex);
 
 	if (abortSignal?.aborted) {
 		throw new Error('Export cancelled');

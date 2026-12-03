@@ -52,13 +52,7 @@ export class NESConverter implements PatternConverter {
 	}
 
 	fromGeneric(generic: GenericPattern): Pattern {
-		const defaultLabels = NES_CHIP_SCHEMA.channelLabels ?? [
-			'Pulse 1',
-			'Pulse 2',
-			'Triangle',
-			'Noise',
-			'DPCM'
-		];
+		const defaultLabels = NES_CHIP_SCHEMA.channelLabels;
 		const channelLabels = generic.channels.map(
 			(channel, index) => channel.label ?? defaultLabels[index] ?? `Ch${index + 1}`
 		);

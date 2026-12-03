@@ -11,6 +11,7 @@ import {
 	getEffectColumnCountFromGenericRow,
 	patternHardwareChannelIndex,
 	resolveChannelTemplate,
+	fieldStoresEffect,
 	resolveSchemaField
 } from './channel-effect-columns';
 import { anchorsBeforeChannel, usesAnchoredGlobals } from './global-anchors';
@@ -168,7 +169,7 @@ export abstract class BaseFormatter implements PatternFormatter {
 					const field = fields[key];
 					if (field) {
 						const value = data[key];
-						if (EffectField.isEffectField(key)) {
+						if (fieldStoresEffect(field, key)) {
 							const effectFormatted = EffectField.formatValue(value);
 							result +=
 								effectFormatted !== null
@@ -233,7 +234,7 @@ export abstract class BaseFormatter implements PatternFormatter {
 			fieldKeys.forEach((key, i) => {
 				const field = fields[key];
 				if (field) {
-					if (EffectField.isEffectField(key)) {
+					if (fieldStoresEffect(field, key)) {
 						result[key] = EffectField.parseValue(match[i + 1]) as unknown as
 							| string
 							| number

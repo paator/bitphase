@@ -2,24 +2,19 @@
 	import IconCarbonDownload from '~icons/carbon/download';
 	import { onMount, onDestroy } from 'svelte';
 	import { ModalPanel } from '../ModalPanel';
-	import { exportToWAV } from '../../services/file/wav/wav-export';
-	import { exportToPSG } from '../../services/file/ay/psg-export';
-	import { exportToTaym } from '../../services/file/taym/taym-export';
-	import { exportToSNDH } from '../../services/file/ay/sndh-export';
-	import { exportToVGM } from '../../services/file/vgm/vgm-export';
-	import { exportToNSF } from '../../services/file/nes/nsf-export';
+	import { getExportFormatByAction } from '../../config/export-formats';
 	import type { Project } from '../../models/project';
 	import type { WavExportSettings } from '../../services/file/wav/wav-export-settings';
 
 	let {
 		project,
-		exportType = 'wav',
+		exportType = 'export-wav',
 		wavSettings,
 		resolve,
 		dismiss
 	} = $props<{
 		project: Project;
-		exportType?: 'wav' | 'psg' | 'sndh' | 'taym' | 'vgm' | 'nsf';
+		exportType?: string;
 		wavSettings?: WavExportSettings;
 		resolve?: (value?: any) => void;
 		dismiss?: (error?: any) => void;
@@ -30,7 +25,8 @@
 	const abortController = $state(new AbortController());
 
 	const progressPercent = $derived(Math.min(100, Math.max(0, progress)));
-	const exportLabel = $derived(exportType.toUpperCase());
+	const exportFormat = $derived(getExportFormatByAction(exportType));
+	const exportLabel = $derived(exportFormat?.label ?? exportType);
 
 	onDestroy(() => {
 		abortController.abort();
@@ -40,66 +36,19 @@
 		const startTime = Date.now();
 
 		try {
-			if (exportType === 'psg') {
-				await exportToPSG(
-					project,
-					0,
-					(progressValue, messageValue) => {
-						progress = progressValue;
-						message = messageValue;
-					},
-					abortController.signal
-				);
-			} else if (exportType === 'taym') {
-				await exportToTaym(
-					project,
-					0,
-					(progressValue, messageValue) => {
-						progress = progressValue;
-						message = messageValue;
-					},
-					abortController.signal
-				);
-			} else if (exportType === 'sndh') {
-				await exportToSNDH(
-					project,
-					0,
-					(progressValue, messageValue) => {
-						progress = progressValue;
-						message = messageValue;
-					},
-					abortController.signal
-				);
-			} else if (exportType === 'vgm') {
-				await exportToVGM(
-					project,
-					0,
-					(progressValue, messageValue) => {
-						progress = progressValue;
-						message = messageValue;
-					},
-					abortController.signal
-				);
-			} else if (exportType === 'nsf') {
-				await exportToNSF(
-					project,
-					(progressValue, messageValue) => {
-						progress = progressValue;
-						message = messageValue;
-					},
-					abortController.signal
-				);
-			} else {
-				await exportToWAV(
-					project,
-					wavSettings,
-					(progressValue, messageValue) => {
-						progress = progressValue;
-						message = messageValue;
-					},
-					abortController.signal
-				);
+			const format = getExportFormatByAction(exportType);
+			if (!format) {
+				throw new Error(`Unknown export format: ${exportType}`);
 			}
+			await format.run({
+				project,
+				wavSettings,
+				abortSignal: abortController.signal,
+				onProgress: (progressValue, messageValue) => {
+					progress = progressValue;
+					message = messageValue;
+				}
+			});
 
 			const elapsed = Date.now() - startTime;
 			const remaining = Math.max(0, 1000 - elapsed);

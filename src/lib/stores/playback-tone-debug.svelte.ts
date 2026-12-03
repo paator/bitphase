@@ -1,64 +1,43 @@
-export type ChipPlaybackHzState = {
-	toneHz: (number | null)[];
-	sidTimerHz: (number | null)[];
-	syncbuzzerTimerHz: (number | null)[];
-	timerPwmSweepPhase: (number | null)[];
-	channelInstrumentIndex: number[];
-	registers: number[];
-};
-
-const EMPTY_CHIP_PLAYBACK_HZ: ChipPlaybackHzState = {
-	toneHz: [],
-	sidTimerHz: [],
-	syncbuzzerTimerHz: [],
-	timerPwmSweepPhase: [],
-	channelInstrumentIndex: [],
-	registers: []
-};
+import {
+	EMPTY_CHIP_PLAYBACK_DEBUG,
+	type ChipPlaybackDebugState,
+	type ChipPlaybackDebugUpdate
+} from '../chips/base/playback-debug';
 
 class PlaybackToneDebugStore {
-	private debugByChip: ChipPlaybackHzState[] = $state([]);
+	private debugByChip: ChipPlaybackDebugState[] = $state([]);
 
-	get allChipPlaybackHz(): ChipPlaybackHzState[] {
+	get allChipPlaybackDebug(): ChipPlaybackDebugState[] {
 		return this.debugByChip;
 	}
 
-	setChipPlaybackHz(chipIndex: number, state: ChipPlaybackHzState): void {
-		while (this.debugByChip.length <= chipIndex) {
-			this.debugByChip = [...this.debugByChip, { ...EMPTY_CHIP_PLAYBACK_HZ }];
-		}
-		const next = this.debugByChip.slice();
+	setChipPlaybackDebug(chipIndex: number, state: ChipPlaybackDebugState): void {
+		const next = this.paddedTo(chipIndex);
 		next[chipIndex] = state;
 		this.debugByChip = next;
 	}
 
-	updateChipTimerPwmSweepPhase(
-		chipIndex: number,
-		timerPwmSweepPhase: (number | null)[],
-		channelInstrumentIndex: number[]
-	): void {
-		while (this.debugByChip.length <= chipIndex) {
-			this.debugByChip = [...this.debugByChip, { ...EMPTY_CHIP_PLAYBACK_HZ }];
-		}
-		const chip = this.debugByChip[chipIndex]!;
-		if (chip.timerPwmSweepPhase.length !== timerPwmSweepPhase.length) {
-			chip.timerPwmSweepPhase = timerPwmSweepPhase.slice();
-		} else {
-			for (let index = 0; index < timerPwmSweepPhase.length; index++) {
-				chip.timerPwmSweepPhase[index] = timerPwmSweepPhase[index] ?? null;
-			}
-		}
-		if (chip.channelInstrumentIndex.length !== channelInstrumentIndex.length) {
-			chip.channelInstrumentIndex = channelInstrumentIndex.slice();
-		} else {
-			for (let index = 0; index < channelInstrumentIndex.length; index++) {
-				chip.channelInstrumentIndex[index] = channelInstrumentIndex[index] ?? -1;
-			}
-		}
+	updateChipPlaybackDebug(chipIndex: number, update: ChipPlaybackDebugUpdate): void {
+		const next = this.paddedTo(chipIndex);
+		const current = next[chipIndex]!;
+		next[chipIndex] = {
+			series: update.series ? { ...current.series, ...update.series } : current.series,
+			channelInstrumentIndex: update.channelInstrumentIndex ?? current.channelInstrumentIndex,
+			registers: update.registers ?? current.registers
+		};
+		this.debugByChip = next;
 	}
 
 	clear(): void {
 		this.debugByChip = [];
+	}
+
+	private paddedTo(chipIndex: number): ChipPlaybackDebugState[] {
+		const next = this.debugByChip.slice();
+		while (next.length <= chipIndex) {
+			next.push(EMPTY_CHIP_PLAYBACK_DEBUG);
+		}
+		return next;
 	}
 }
 

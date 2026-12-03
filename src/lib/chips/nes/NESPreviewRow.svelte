@@ -20,7 +20,7 @@
 	} = $props();
 
 	const showsVolume = $derived.by(() => {
-		const hardwareLabels = chip.schema.channelLabels ?? [];
+		const hardwareLabels = chip.schema.channelLabels;
 		const label = channelLabels?.[channelIndex];
 		let hardware = channelIndex;
 		if (label) {

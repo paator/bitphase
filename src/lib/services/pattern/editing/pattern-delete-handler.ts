@@ -7,6 +7,7 @@ import { PatternValueUpdates } from './pattern-value-updates';
 import { StringManipulation } from './string-manipulation';
 import { FieldStrategyFactory } from './field-strategies';
 import { EffectField } from './effect-field';
+import { isNoteEquivalentFieldKey } from '../../../chips/base/channel-effect-columns';
 import { settingsStore } from '../../../stores/settings.svelte';
 
 export class PatternDeleteHandler {
@@ -21,7 +22,7 @@ export class PatternDeleteHandler {
 		const field = PatternValueUpdates.getFieldDefinition(context, fieldInfo.fieldKey);
 		if (!field) return null;
 
-		const isEffectField = EffectField.isEffectField(fieldInfo.fieldKey);
+		const isEffectField = EffectField.isEffectField(fieldInfo.fieldKey, context.schema);
 
 		if (field.type === 'note') {
 			if (fieldInfo.isGlobal) {
@@ -52,7 +53,7 @@ export class PatternDeleteHandler {
 			return this.handleEffectFieldDelete(context, fieldInfo);
 		}
 
-		if (fieldInfo.fieldKey === 'envelopeValue' && context.tuningTable) {
+		if (isNoteEquivalentFieldKey(context.schema, fieldInfo.fieldKey) && context.tuningTable) {
 			// Special handling for envelope value when displayed as note
 			const updatedPattern = PatternValueUpdates.updateFieldValue(context, fieldInfo, 0);
 			return { updatedPattern, shouldMoveNext: false };
@@ -196,12 +197,12 @@ export class PatternDeleteHandler {
 			return;
 		}
 
-		if (EffectField.isEffectField(fieldInfo.fieldKey)) {
+		if (EffectField.isEffectField(fieldInfo.fieldKey, schema)) {
 			this.deleteEffectFieldInGeneric(generic, row, fieldInfo);
 			return;
 		}
 
-		if (fieldInfo.fieldKey === 'envelopeValue' && tuningTable) {
+		if (isNoteEquivalentFieldKey(schema, fieldInfo.fieldKey) && tuningTable) {
 			this.setGenericValue(generic, row, fieldInfo, 0);
 			return;
 		}

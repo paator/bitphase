@@ -1,11 +1,7 @@
 <script lang="ts">
+	import { LEGACY_CHANNEL_LABELS } from '../../chips/chip-registration';
 	import type { Pattern } from '../../models/song';
-	import type {
-		ChipProcessor,
-		TuningTableSupport,
-		InstrumentSupport,
-		VirtualChannelSupport
-	} from '../../chips/base/processor';
+	import type { ChipProcessor } from '../../chips/base/processor';
 	import type { AudioService } from '../../services/audio/audio-service';
 	import Card from '../Card/Card.svelte';
 	import PatternEditor from './PatternEditor.svelte';
@@ -57,6 +53,12 @@
 	import EmptySongPatternBackdrop from './EmptySongPatternBackdrop.svelte';
 	import { getVirtualIndicesForHardwareChannel } from '../../models/virtual-channels';
 	import { findLastSpeedCommand } from '../../services/audio/playback-speed';
+	import {
+		buildSongCarryOptions,
+		transportPlayFromPosition,
+		transportTogglePlayback,
+		type SongTransportTarget
+	} from '../../services/audio/song-transport';
 
 	let {
 		chipProcessors,
@@ -75,6 +77,7 @@
 	let sharedSelectedRow = $state(0);
 	let songViewContainer: HTMLDivElement;
 	let patternEditors: PatternEditor[] = $state([]);
+	let pianoRollView: PianoRollView | null = $state(null);
 	let tuningTableVersion = $state(0);
 	let rightPanelActiveTabId = $state('instruments');
 	let isRightPanelExpanded = $state(false);
@@ -158,21 +161,23 @@
 		}
 	}
 
-	$effect(() => {
-		if (pianoRollActive) return;
-		const activeEditor = patternEditors[activeEditorIndex];
-		if (activeEditor) {
-			selectedColumn = activeEditor.getSelectedColumn();
-			selectedFieldKey = activeEditor.getSelectedFieldKey();
-			selectedChannelIndex = activeEditor.getSelectedChannelIndex();
-			const interval = setInterval(() => {
-				selectedColumn = activeEditor.getSelectedColumn();
-				selectedFieldKey = activeEditor.getSelectedFieldKey();
-				selectedChannelIndex = activeEditor.getSelectedChannelIndex();
-			}, 100);
-			return () => clearInterval(interval);
+	export function runVisibleEditCommand(action: string): void {
+		if (pianoRollActive) {
+			pianoRollView?.runEditCommand(action);
+			return;
 		}
-	});
+		patternEditor?.runEditorCommand(action);
+	}
+
+	function handleEditorCursor(cursor: {
+		column: number;
+		fieldKey: string | null;
+		channelIndex: number;
+	}): void {
+		selectedColumn = cursor.column;
+		selectedFieldKey = cursor.fieldKey;
+		selectedChannelIndex = cursor.channelIndex;
+	}
 
 	$effect(() => {
 		if (pianoRollActive) return;
@@ -181,14 +186,102 @@
 		});
 	});
 
+	function findOrCreateMasterPattern(patternId: number) {
+		const song = projectStore.songs[0];
+		const songPatterns = projectStore.patterns[0] ?? [];
+		const schema = chipProcessors[0]?.chip.schema;
+		if (!song || !schema) return songPatterns.find((pattern) => pattern.id === patternId);
+		const found = PatternService.findOrCreatePattern(
+			songPatterns,
+			patternId,
+			song.getSchema() ?? schema,
+			song.getEffectiveChannelLabels(),
+			song.defaultPatternLength ?? projectStore.getDefaultPatternLength()
+		);
+		if (found.newPatterns !== songPatterns) {
+			projectStore.updatePatterns(0, found.newPatterns);
+		}
+		return found.pattern;
+	}
+
+	function masterTransportTarget(): SongTransportTarget | null {
+		const editor = patternEditors[0];
+		const processor = chipProcessors[0];
+		if (!editor || !processor) return null;
+		const chipProcessorsNow = chipProcessors;
+		return {
+			get audioReady() {
+				return processor.isAudioNodeAvailable();
+			},
+			get hasPattern() {
+				const patternId = projectStore.patternOrder[sharedPatternOrderIndex];
+				if (patternId === undefined) return false;
+				return (projectStore.patterns[0] ?? []).some((pattern) => pattern.id === patternId);
+			},
+			get playing() {
+				return services.audioService.playing;
+			},
+			get orderIndex() {
+				return sharedPatternOrderIndex;
+			},
+			get row() {
+				return sharedSelectedRow;
+			},
+			stop: () => services.audioService.stop(),
+			playFromRow: (row, orderIndex, getSpeed, options) =>
+				services.audioService.playFromRow(row, orderIndex, getSpeed, options),
+			initPlayback: () => initAllChipsForPlayback(),
+			initPlayPattern: () => initAllChipsForPlayPattern(),
+			getSpeedForChip,
+			getSpeedForPlayPattern,
+			fallbackSpeed: () => projectStore.getInitialSpeed(),
+			buildCarry: (orderIndex, startRow) => {
+				const singleChip = chipProcessorsNow.length <= 1;
+				return buildSongCarryOptions({
+					patternsBySong: projectStore.patterns,
+					patternOrder: projectStore.patternOrder,
+					tables: projectStore.tables,
+					orderIndex,
+					startRow,
+					focusChipIndex: 0,
+					chips: singleChip
+						? [
+								{
+									schema: processor.chip.schema,
+									virtualChannelMap:
+										projectStore.songs[0]?.virtualChannelMap ?? {},
+									patternById: findOrCreateMasterPattern
+								}
+							]
+						: chipProcessorsNow.map((chipProcessor, index) => ({
+								schema: chipProcessor.chip.schema,
+								virtualChannelMap:
+									projectStore.songs[index]?.virtualChannelMap ?? {},
+								patternById: (patternId: number) =>
+									(projectStore.patterns[index] ?? []).find(
+										(pattern) => pattern.id === patternId
+									)
+							}))
+				});
+			},
+			follow: {
+				armAt: (orderIndex, row) => editor.armPlaybackFollow(orderIndex, row),
+				discardPending: () => editor.discardPlaybackPending(),
+				cancelSeek: () => editor.cancelPlaybackSeek(),
+				clearGate: () => editor.clearPlaybackGate()
+			},
+			playPatternBacktrackOrderIndex: () => 0,
+			markPlaying: () => {}
+		};
+	}
+
 	function togglePlaybackFromPiano(): void {
-		if (playbackStore.isPlaying || services.audioService.playing) {
-			playbackStore.isPlaying = false;
+		if (services.audioService.playing) {
 			services.audioService.stop();
 			return;
 		}
-		playbackStore.isPlaying = true;
-		patternEditors[0]?.togglePlayback?.();
+		const target = masterTransportTarget();
+		if (target) transportTogglePlayback(target);
 	}
 
 	let patternLengthValue = $state('');
@@ -268,7 +361,7 @@
 	}
 
 	function getHardwareChannelLabels(chipIndex: number): string[] {
-		return chipProcessors[chipIndex]?.chip.schema.channelLabels ?? ['A', 'B', 'C'];
+		return chipProcessors[chipIndex]?.chip.schema.channelLabels ?? LEGACY_CHANNEL_LABELS;
 	}
 
 	function oscilloscopeChannelLabel(label: string): string {
@@ -316,7 +409,7 @@
 				channelMuteStore.setChannelsMuted(chipIndex, virtualIndices, muted);
 				const processor = chipProcessors[chipIndex];
 				for (const virtualIndex of virtualIndices) {
-					processor?.updateParameter(`channelMute_${virtualIndex}`, muted);
+					processor?.setChannelMute(virtualIndex, muted);
 				}
 				patternEditors.forEach((editor) => editor?.requestRedraw?.());
 				return;
@@ -331,6 +424,12 @@
 			activeChipProcessor?.chip
 		)
 	);
+	const previewRowRequest = $derived.by(() => {
+		const chip = previewChip;
+		const loader = chip?.loadPreviewRow;
+		if (!chip || !loader) return null;
+		return { type: chip.type, chip, promise: loader() };
+	});
 	const previewChannelLabels = $derived.by(() => {
 		const chip = previewChip;
 		const activeChip = activeChipProcessor?.chip;
@@ -478,7 +577,7 @@
 				affectedDomains: ['patterns', 'patternOrder']
 			},
 			[
-				projectStore.createSetDiff(['patterns'], beforePatterns, projectStore.patterns),
+				...projectStore.diffPatterns(beforePatterns),
 				projectStore.createSetDiff(
 					['patternOrder'],
 					beforePatternOrder,
@@ -526,28 +625,19 @@
 			const songPatterns = projectStore.patterns[index];
 			if (!song || !songPatterns) return;
 
-			const withVirtual = chipProcessor as ChipProcessor & Partial<VirtualChannelSupport>;
-			if (withVirtual.sendVirtualChannelConfig) {
-				const hwLabels = chipProcessor.chip?.schema?.channelLabels ?? ['A', 'B', 'C'];
-				withVirtual.sendVirtualChannelConfig(
-					song.virtualChannelMap ?? {},
-					hwLabels.length,
-					song.virtualChannelRoles ?? {}
-				);
-			}
+			const hwLabels = chipProcessor.chip.schema.channelLabels;
+			chipProcessor.sendVirtualChannelConfig(
+				song.virtualChannelMap ?? {},
+				hwLabels.length,
+				song.virtualChannelRoles ?? {}
+			);
 
 			chipProcessor.sendInitTables(projectStore.tables);
 
-			const withTuningTables = chipProcessor as ChipProcessor & Partial<TuningTableSupport>;
-			const withInstruments = chipProcessor as ChipProcessor & Partial<InstrumentSupport>;
-			if ('sendInitTuningTable' in chipProcessor && withTuningTables.sendInitTuningTable) {
-				withTuningTables.sendInitTuningTable(song.tuningTable);
-			}
-			if ('sendInitInstruments' in chipProcessor && withInstruments.sendInitInstruments) {
-				withInstruments.sendInitInstruments(
-					filterInstrumentsForChip(projectStore.instruments, chipProcessor.chip.type)
-				);
-			}
+			chipProcessor.sendInitTuningTable(song.tuningTable);
+			chipProcessor.sendInitInstruments(
+				filterInstrumentsForChip(projectStore.instruments, chipProcessor.chip.type)
+			);
 
 			const currentPattern = songPatterns.find((p) => p.id === patternId);
 			if (!currentPattern) return;
@@ -630,7 +720,7 @@
 					label: `Resize pattern ${patternId}`,
 					affectedDomains: ['patterns']
 				},
-				[projectStore.createSetDiff(['patterns'], beforePatterns, projectStore.patterns)]
+				projectStore.diffPatterns(beforePatterns)
 			);
 		}
 		if (sharedSelectedRow >= length) {
@@ -670,323 +760,335 @@
 <div bind:this={songViewContainer} class="relative flex h-full flex-col overflow-hidden">
 	<div class="flex flex-1 overflow-hidden">
 		<div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-		<div
-			class="relative flex min-h-0 min-w-0 flex-1 flex-nowrap overflow-x-auto overflow-y-hidden overscroll-x-none"
-			data-song-pattern-scroll>
 			<div
-				class="sticky left-0 z-20 h-full shrink-0 bg-[var(--color-app-surface-secondary)] transition-all duration-300 {blurredContentClass}">
-				<Card
-					title="Order"
-					fullHeight={true}
-					icon={IconCarbonListBoxes}
-					class="overflow-hidden p-0">
-					<PatternOrder
-						bind:currentPatternOrderIndex={sharedPatternOrderIndex}
-						bind:selectedRow={sharedSelectedRow}
-						onMakeUnique={handleMakeUnique}
-						onPatternOrderEdited={async () => {
-							await tick();
-							patternEditors.forEach((e) => e?.requestRedraw?.());
-						}}
-						onPatternSelect={(index, immediate) => {
-							orderListPick += 1;
-							patternEditors[0]?.markPatternChangeFromUser?.(index, immediate);
-						}} />
-				</Card>
-			</div>
-			<div
-				class="relative flex min-h-0 flex-1 flex-col overflow-hidden transition-all duration-300 {pianoRollActive
-					? 'min-w-0'
-					: 'min-w-max'} {blurredContentClass}"
-				style:--view-switch-width="{settingsStore.experimentalFeatures ? viewSwitchWidth + 8 : 0}px">
-				{#if projectStore.songs.length > 0 && settingsStore.experimentalFeatures}
-					<div
-						bind:clientWidth={viewSwitchWidth}
-						class="absolute top-0.5 left-1 z-30 flex items-center gap-1.5">
+				class="relative flex min-h-0 min-w-0 flex-1 flex-nowrap overflow-x-auto overflow-y-hidden overscroll-x-none"
+				data-song-pattern-scroll>
+				<div
+					class="sticky left-0 z-20 h-full shrink-0 bg-[var(--color-app-surface-secondary)] transition-all duration-300 {blurredContentClass}">
+					<Card
+						title="Order"
+						fullHeight={true}
+						icon={IconCarbonListBoxes}
+						class="overflow-hidden p-0">
+						<PatternOrder
+							bind:currentPatternOrderIndex={sharedPatternOrderIndex}
+							bind:selectedRow={sharedSelectedRow}
+							onMakeUnique={handleMakeUnique}
+							onPatternOrderEdited={async () => {
+								await tick();
+								patternEditors.forEach((e) => e?.requestRedraw?.());
+							}}
+							onPatternSelect={(index, immediate) => {
+								orderListPick += 1;
+								patternEditors[0]?.markPatternChangeFromUser?.(index, immediate);
+							}} />
+					</Card>
+				</div>
+				<div
+					class="relative flex min-h-0 flex-1 flex-col overflow-hidden transition-all duration-300 {pianoRollActive
+						? 'min-w-0'
+						: 'min-w-max'} {blurredContentClass}"
+					style:--view-switch-width="{settingsStore.experimentalFeatures
+						? viewSwitchWidth + 8
+						: 0}px">
+					{#if projectStore.songs.length > 0 && settingsStore.experimentalFeatures}
 						<div
-							class="flex shrink-0 items-center rounded-sm border border-[var(--color-app-border)] bg-[var(--color-app-surface)]">
-							<button
-								type="button"
-								class="flex cursor-pointer items-center gap-1 px-2 py-1 text-[11px] whitespace-nowrap {editorStateStore.editView ===
-								'tracker'
-									? 'bg-[var(--color-app-surface-active)] text-[var(--color-app-text-primary)]'
-									: 'text-[var(--color-app-text-secondary)] hover:bg-[var(--color-app-surface-hover)]'}"
-								onclick={() => editorStateStore.setEditView('tracker')}>
-								<IconCarbonGrid class="h-3.5 w-3.5" />
-								Tracker
-							</button>
-							<button
-								type="button"
-								class="flex cursor-pointer items-center gap-1 border-l border-[var(--color-app-border)] px-2 py-1 text-[11px] whitespace-nowrap {editorStateStore.editView ===
-								'piano-roll'
-									? 'bg-[var(--color-app-surface-active)] text-[var(--color-app-text-primary)]'
-									: 'text-[var(--color-app-text-secondary)] hover:bg-[var(--color-app-surface-hover)]'}"
-								onclick={() => editorStateStore.setEditView('piano-roll')}>
-								<IconCarbonMusic class="h-3.5 w-3.5" />
-								Piano roll
-							</button>
-						</div>
-						{#if editorStateStore.editView === 'piano-roll'}
+							bind:clientWidth={viewSwitchWidth}
+							class="absolute top-0.5 left-1 z-30 flex items-center gap-1.5">
 							<div
-								class="flex items-center rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] {playbackStore.isPlaying
-									? 'opacity-50'
-									: ''}">
-								<Input
-									value={patternLengthValue}
-									id="pattern-length-input-piano"
-									type="number"
-									min="1"
-									max="256"
-									step="1"
-									disabled={playbackStore.isPlaying}
-									class="h-5 w-12 border-0 bg-transparent px-1 py-0 text-center font-mono text-xs leading-none focus:ring-0 disabled:cursor-not-allowed"
-									oninput={(e) => {
-										if (!playbackStore.isPlaying) {
-											patternLengthValue = (e.target as HTMLInputElement).value;
-										}
-									}}
-									onblur={() => {
-										if (!playbackStore.isPlaying) commitPatternLength();
-									}}
-									onkeydown={(e: KeyboardEvent) => {
-										if (playbackStore.isPlaying) {
-											e.preventDefault();
-											return;
-										}
-										if (e.key === 'Enter') {
-											e.preventDefault();
-											commitPatternLength();
-											(e.target as HTMLInputElement)?.blur();
-										}
-									}} />
-								<span class="pr-1 text-[10px] text-[var(--color-app-text-muted)]">rows</span>
+								class="flex shrink-0 items-center rounded-sm border border-[var(--color-app-border)] bg-[var(--color-app-surface)]">
+								<button
+									type="button"
+									class="flex cursor-pointer items-center gap-1 px-2 py-1 text-[11px] whitespace-nowrap {editorStateStore.editView ===
+									'tracker'
+										? 'bg-[var(--color-app-surface-active)] text-[var(--color-app-text-primary)]'
+										: 'text-[var(--color-app-text-secondary)] hover:bg-[var(--color-app-surface-hover)]'}"
+									onclick={() => editorStateStore.setEditView('tracker')}>
+									<IconCarbonGrid class="h-3.5 w-3.5" />
+									Tracker
+								</button>
+								<button
+									type="button"
+									class="flex cursor-pointer items-center gap-1 border-l border-[var(--color-app-border)] px-2 py-1 text-[11px] whitespace-nowrap {editorStateStore.editView ===
+									'piano-roll'
+										? 'bg-[var(--color-app-surface-active)] text-[var(--color-app-text-primary)]'
+										: 'text-[var(--color-app-text-secondary)] hover:bg-[var(--color-app-surface-hover)]'}"
+									onclick={() => editorStateStore.setEditView('piano-roll')}>
+									<IconCarbonMusic class="h-3.5 w-3.5" />
+									Piano roll
+								</button>
 							</div>
+							{#if editorStateStore.editView === 'piano-roll'}
+								<div
+									class="flex items-center rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] {playbackStore.isPlaying
+										? 'opacity-50'
+										: ''}">
+									<Input
+										value={patternLengthValue}
+										id="pattern-length-input-piano"
+										type="number"
+										min="1"
+										max="256"
+										step="1"
+										disabled={playbackStore.isPlaying}
+										class="h-5 w-12 border-0 bg-transparent px-1 py-0 text-center font-mono text-xs leading-none focus:ring-0 disabled:cursor-not-allowed"
+										oninput={(e) => {
+											if (!playbackStore.isPlaying) {
+												patternLengthValue = (e.target as HTMLInputElement)
+													.value;
+											}
+										}}
+										onblur={() => {
+											if (!playbackStore.isPlaying) commitPatternLength();
+										}}
+										onkeydown={(e: KeyboardEvent) => {
+											if (playbackStore.isPlaying) {
+												e.preventDefault();
+												return;
+											}
+											if (e.key === 'Enter') {
+												e.preventDefault();
+												commitPatternLength();
+												(e.target as HTMLInputElement)?.blur();
+											}
+										}} />
+									<span
+										class="pr-1 text-[10px] text-[var(--color-app-text-muted)]"
+										>rows</span>
+								</div>
+							{/if}
+						</div>
+					{/if}
+					{#if pianoRollActive}
+						<div class="flex min-h-0 min-w-0 flex-1 flex-col">
+							<PianoRollView
+								bind:this={pianoRollView}
+								{chipProcessors}
+								{orderListPick}
+								bind:currentPatternOrderIndex={sharedPatternOrderIndex}
+								bind:selectedRow={sharedSelectedRow}
+								onchannelchange={(songIndex, channelIndex, fieldKey) => {
+									activateEditor(songIndex);
+									selectedChannelIndex = channelIndex;
+									selectedFieldKey = fieldKey;
+								}}
+								ontoggleplayback={togglePlaybackFromPiano}
+								onseekplayback={(orderIndex, row) => {
+									const target = masterTransportTarget();
+									if (target) transportPlayFromPosition(target, orderIndex, row);
+								}} />
+						</div>
+					{/if}
+					<div
+						class={pianoRollActive
+							? 'hidden'
+							: 'flex min-h-0 min-w-0 flex-1 flex-nowrap justify-center px-8'}>
+						{#if projectStore.songs.length === 0}
+							<div
+								class="relative flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden">
+								<EmptySongPatternBackdrop />
+								<div
+									class="pointer-events-none absolute inset-0 bg-[var(--color-app-surface-secondary)]/50">
+								</div>
+								<div
+									class="pointer-events-auto relative z-10 flex items-center justify-center p-8">
+									<EmptyState
+										icon={IconCarbonChip}
+										title="No songs yet"
+										message="Add a song to start tracking."
+										class="w-full max-w-sm gap-3 border-[var(--color-app-border)] bg-[var(--color-app-surface)]/90 px-8 py-10 shadow-lg backdrop-blur-sm">
+										<div class="flex flex-col gap-2">
+											{#each newSongOptions as option (option.action)}
+												<button
+													type="button"
+													class="group flex w-full cursor-pointer items-center gap-3 rounded-sm border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-3 py-2.5 text-left text-[var(--color-app-text-secondary)] transition-colors hover:border-[var(--color-app-border-hover)] hover:bg-[var(--color-app-surface-hover)]"
+													onclick={() =>
+														onaction?.({ action: option.action })}>
+													<span
+														class="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-[var(--color-app-surface-secondary)]">
+														<IconCarbonChip
+															class="h-3.5 w-3.5 text-[var(--color-app-text-muted)]" />
+													</span>
+													<span class="min-w-0 flex-1">
+														<span
+															class="block text-xs font-medium text-[var(--color-app-text-primary)]">
+															{option.label}
+														</span>
+														<span
+															class="mt-0.5 block text-[10px] text-[var(--color-app-text-tertiary)]">
+															{option.examples}
+														</span>
+													</span>
+													<IconCarbonChevronRight
+														class="h-3.5 w-3.5 shrink-0 text-[var(--color-app-text-muted)] opacity-60 transition-transform group-hover:translate-x-0.5" />
+												</button>
+											{/each}
+										</div>
+									</EmptyState>
+								</div>
+							</div>
+						{:else}
+							{#each projectStore.songs as song, i (song)}
+								{@const chipProcessor = chipProcessors[i]}
+								{#if chipProcessor}
+									<Card
+										title={`${chipProcessor.chip.name} - (${i + 1})`}
+										fullHeight={true}
+										icon={IconCarbonChip}
+										class="flex shrink-0 flex-col p-0">
+										{#snippet headerContent()}
+											<div class="flex items-center gap-1">
+												<div
+													class="flex items-center rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] {playbackStore.isPlaying
+														? 'opacity-50'
+														: ''}">
+													<Input
+														value={patternLengthValue}
+														id="pattern-length-input-{i}"
+														type="number"
+														min="1"
+														max="256"
+														step="1"
+														disabled={playbackStore.isPlaying}
+														class="h-5 w-10 border-0 bg-transparent px-1 py-0 text-center font-mono text-xs leading-none focus:ring-0 disabled:cursor-not-allowed"
+														onfocus={() => {
+															if (!playbackStore.isPlaying) {
+																activateEditor(i);
+															}
+														}}
+														oninput={(e) => {
+															if (!playbackStore.isPlaying) {
+																patternLengthValue = (
+																	e.target as HTMLInputElement
+																).value;
+															}
+														}}
+														onblur={() => {
+															if (!playbackStore.isPlaying) {
+																commitPatternLength();
+															}
+														}}
+														onkeydown={(e: KeyboardEvent) => {
+															if (playbackStore.isPlaying) {
+																e.preventDefault();
+																return;
+															}
+															if (e.key === 'Enter') {
+																e.preventDefault();
+																commitPatternLength();
+																(
+																	e.target as HTMLInputElement
+																)?.blur();
+															}
+														}} />
+													<div
+														class="flex flex-col border-l border-[var(--color-app-border)]">
+														<button
+															type="button"
+															disabled={playbackStore.isPlaying}
+															class="flex h-2.5 w-3.5 cursor-pointer items-center justify-center border-b border-[var(--color-app-border)] transition-colors hover:bg-[var(--color-app-surface-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+															onclick={() => {
+																if (!playbackStore.isPlaying) {
+																	activateEditor(i);
+																	incrementPatternLength();
+																}
+															}}
+															title="Increment pattern length">
+															<IconCarbonChevronUp
+																class="h-2 w-2 text-[var(--color-app-text-muted)]" />
+														</button>
+														<button
+															type="button"
+															disabled={playbackStore.isPlaying}
+															class="flex h-2.5 w-3.5 cursor-pointer items-center justify-center transition-colors hover:bg-[var(--color-app-surface-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+															onclick={() => {
+																if (!playbackStore.isPlaying) {
+																	activateEditor(i);
+																	decrementPatternLength();
+																}
+															}}
+															title="Decrement pattern length">
+															<IconCarbonChevronDown
+																class="h-2 w-2 text-[var(--color-app-text-muted)]" />
+														</button>
+													</div>
+												</div>
+												<button
+													type="button"
+													disabled={playbackStore.isPlaying}
+													class="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-[var(--color-pattern-note-off)] transition-colors hover:bg-[var(--color-app-surface-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+													title="Remove song"
+													onclick={() =>
+														onaction?.({
+															action: 'remove-song',
+															songIndex: i
+														})}>
+													<IconCarbonClose class="h-3.5 w-3.5" />
+												</button>
+											</div>
+										{/snippet}
+										<div class="flex flex-1 flex-col overflow-hidden">
+											{#key `${i}-${chipProcessor.chip.type}`}
+												<PatternEditor
+													bind:this={patternEditors[i]}
+													songIndex={i}
+													bind:currentPatternOrderIndex={
+														sharedPatternOrderIndex
+													}
+													bind:selectedRow={sharedSelectedRow}
+													isActive={activeEditorIndex === i}
+													isPlaybackMaster={i === 0}
+													onCursorChange={activeEditorIndex === i
+														? handleEditorCursor
+														: undefined}
+													onfocus={() => {
+														activateEditor(i);
+													}}
+													onLeaveEditor={(direction, landing, wrap) =>
+														focusAdjacentEditor(
+															i,
+															direction,
+															landing,
+															wrap
+														)}
+													canFocusOnHover={() =>
+														!patternEditors.some(
+															(e) =>
+																e?.getCanvas?.() ===
+																document.activeElement
+														)}
+													{onaction}
+													initAllChips={initAllChipsForPlayback}
+													{initAllChipsForPlayPattern}
+													{getSpeedForChip}
+													{getSpeedForPlayPattern}
+													{tuningTableVersion}
+													chip={chipProcessor.chip}
+													{chipProcessor}
+													onChannelMutesChanged={() => {
+														patternEditors.forEach((editor) =>
+															editor?.requestRedraw?.()
+														);
+													}} />
+											{/key}
+										</div>
+									</Card>
+								{/if}
+							{/each}
 						{/if}
 					</div>
-				{/if}
-				{#if pianoRollActive}
-					<div class="flex min-h-0 min-w-0 flex-1 flex-col">
-					<PianoRollView
-						{chipProcessors}
-						{orderListPick}
-						bind:currentPatternOrderIndex={sharedPatternOrderIndex}
-						bind:selectedRow={sharedSelectedRow}
-						onchannelchange={(songIndex, channelIndex, fieldKey) => {
-							activateEditor(songIndex);
-							selectedChannelIndex = channelIndex;
-							selectedFieldKey = fieldKey;
-						}}
-						ontoggleplayback={togglePlaybackFromPiano}
-						onseekplayback={(orderIndex, row) => {
-							patternEditors[0]?.playFromPosition?.(orderIndex, row);
-						}} />
-					</div>
-				{/if}
-				<div
-					class={pianoRollActive
-						? 'hidden'
-						: 'flex min-h-0 min-w-0 flex-1 flex-nowrap justify-center px-8'}>
-					{#if projectStore.songs.length === 0}
-						<div
-							class="relative flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden">
-							<EmptySongPatternBackdrop />
-							<div
-								class="pointer-events-none absolute inset-0 bg-[var(--color-app-surface-secondary)]/50">
-							</div>
-							<div
-								class="pointer-events-auto relative z-10 flex items-center justify-center p-8">
-								<EmptyState
-									icon={IconCarbonChip}
-									title="No songs yet"
-									message="Add a song to start tracking."
-									class="w-full max-w-sm gap-3 border-[var(--color-app-border)] bg-[var(--color-app-surface)]/90 px-8 py-10 shadow-lg backdrop-blur-sm">
-									<div class="flex flex-col gap-2">
-										{#each newSongOptions as option (option.action)}
-											<button
-												type="button"
-												class="group flex w-full cursor-pointer items-center gap-3 rounded-sm border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-3 py-2.5 text-left text-[var(--color-app-text-secondary)] transition-colors hover:border-[var(--color-app-border-hover)] hover:bg-[var(--color-app-surface-hover)]"
-												onclick={() =>
-													onaction?.({ action: option.action })}>
-												<span
-													class="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-[var(--color-app-surface-secondary)]">
-													<IconCarbonChip
-														class="h-3.5 w-3.5 text-[var(--color-app-text-muted)]" />
-												</span>
-												<span class="min-w-0 flex-1">
-													<span
-														class="block text-xs font-medium text-[var(--color-app-text-primary)]">
-														{option.label}
-													</span>
-													<span
-														class="mt-0.5 block text-[10px] text-[var(--color-app-text-tertiary)]">
-														{option.examples}
-													</span>
-												</span>
-												<IconCarbonChevronRight
-													class="h-3.5 w-3.5 shrink-0 text-[var(--color-app-text-muted)] opacity-60 transition-transform group-hover:translate-x-0.5" />
-											</button>
-										{/each}
-									</div>
-								</EmptyState>
-							</div>
-						</div>
-					{:else}
-						{#each projectStore.songs as song, i (song)}
-							{@const chipProcessor = chipProcessors[i]}
-							{#if chipProcessor}
-								<Card
-									title={`${chipProcessor.chip.name} - (${i + 1})`}
-									fullHeight={true}
-									icon={IconCarbonChip}
-									class="flex shrink-0 flex-col p-0">
-									{#snippet headerContent()}
-										<div class="flex items-center gap-1">
-											<div
-												class="flex items-center rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] {playbackStore.isPlaying
-													? 'opacity-50'
-													: ''}">
-												<Input
-													value={patternLengthValue}
-													id="pattern-length-input-{i}"
-													type="number"
-													min="1"
-													max="256"
-													step="1"
-													disabled={playbackStore.isPlaying}
-													class="h-5 w-10 border-0 bg-transparent px-1 py-0 text-center font-mono text-xs leading-none focus:ring-0 disabled:cursor-not-allowed"
-													onfocus={() => {
-														if (!playbackStore.isPlaying) {
-															activateEditor(i);
-														}
-													}}
-													oninput={(e) => {
-														if (!playbackStore.isPlaying) {
-															patternLengthValue = (
-																e.target as HTMLInputElement
-															).value;
-														}
-													}}
-													onblur={() => {
-														if (!playbackStore.isPlaying) {
-															commitPatternLength();
-														}
-													}}
-													onkeydown={(e: KeyboardEvent) => {
-														if (playbackStore.isPlaying) {
-															e.preventDefault();
-															return;
-														}
-														if (e.key === 'Enter') {
-															e.preventDefault();
-															commitPatternLength();
-															(e.target as HTMLInputElement)?.blur();
-														}
-													}} />
-												<div
-													class="flex flex-col border-l border-[var(--color-app-border)]">
-													<button
-														type="button"
-														disabled={playbackStore.isPlaying}
-														class="flex h-2.5 w-3.5 cursor-pointer items-center justify-center border-b border-[var(--color-app-border)] transition-colors hover:bg-[var(--color-app-surface-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
-														onclick={() => {
-															if (!playbackStore.isPlaying) {
-																activateEditor(i);
-																incrementPatternLength();
-															}
-														}}
-														title="Increment pattern length">
-														<IconCarbonChevronUp
-															class="h-2 w-2 text-[var(--color-app-text-muted)]" />
-													</button>
-													<button
-														type="button"
-														disabled={playbackStore.isPlaying}
-														class="flex h-2.5 w-3.5 cursor-pointer items-center justify-center transition-colors hover:bg-[var(--color-app-surface-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
-														onclick={() => {
-															if (!playbackStore.isPlaying) {
-																activateEditor(i);
-																decrementPatternLength();
-															}
-														}}
-														title="Decrement pattern length">
-														<IconCarbonChevronDown
-															class="h-2 w-2 text-[var(--color-app-text-muted)]" />
-													</button>
-												</div>
-											</div>
-											<button
-												type="button"
-												disabled={playbackStore.isPlaying}
-												class="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-[var(--color-pattern-note-off)] transition-colors hover:bg-[var(--color-app-surface-hover)] disabled:cursor-not-allowed disabled:opacity-50"
-												title="Remove song"
-												onclick={() =>
-													onaction?.({
-														action: 'remove-song',
-														songIndex: i
-													})}>
-												<IconCarbonClose class="h-3.5 w-3.5" />
-											</button>
-										</div>
-									{/snippet}
-									<div class="flex flex-1 flex-col overflow-hidden">
-										{#key `${i}-${chipProcessor.chip.type}`}
-											<PatternEditor
-												bind:this={patternEditors[i]}
-												songIndex={i}
-												bind:currentPatternOrderIndex={
-													sharedPatternOrderIndex
-												}
-												bind:selectedRow={sharedSelectedRow}
-												isActive={activeEditorIndex === i}
-												isPlaybackMaster={i === 0}
-												onfocus={() => {
-													activateEditor(i);
-												}}
-												onLeaveEditor={(direction, landing, wrap) =>
-													focusAdjacentEditor(
-														i,
-														direction,
-														landing,
-														wrap
-													)}
-												canFocusOnHover={() =>
-													!patternEditors.some(
-														(e) =>
-															e?.getCanvas?.() ===
-															document.activeElement
-													)}
-												{onaction}
-												initAllChips={initAllChipsForPlayback}
-												{initAllChipsForPlayPattern}
-												{getSpeedForChip}
-												{getSpeedForPlayPattern}
-												{tuningTableVersion}
-												chip={chipProcessor.chip}
-												{chipProcessor}
-												onChannelMutesChanged={() => {
-													patternEditors.forEach((editor) =>
-														editor?.requestRedraw?.()
-													);
-												}} />
-										{/key}
-									</div>
-								</Card>
-							{/if}
-						{/each}
+					{#if settingsStore.debugMode}
+						<PlaybackToneDebug {chipProcessors} />
 					{/if}
 				</div>
-				{#if settingsStore.debugMode}
-					<PlaybackToneDebug {chipProcessors} />
+				{#if isRightPanelExpanded}
+					<button
+						type="button"
+						class="absolute inset-0 z-10 cursor-pointer border-0 bg-transparent p-0"
+						onclick={() => (isRightPanelExpanded = false)}
+						aria-label="Collapse panel"></button>
 				{/if}
 			</div>
-			{#if isRightPanelExpanded}
-				<button
-					type="button"
-					class="absolute inset-0 z-10 cursor-pointer border-0 bg-transparent p-0"
-					onclick={() => (isRightPanelExpanded = false)}
-					aria-label="Collapse panel"></button>
-			{/if}
-		</div>
 		</div>
 		<SelectionPalette chip={previewChip} chips={paletteChips} chipType={instrumentsChipType} />
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -1031,18 +1133,20 @@
 			</div>
 			{#if projectStore.songs.length > 0 && activeEditorIndex < projectStore.songs.length}
 				<div class="flex shrink-0 flex-col border-t border-[var(--color-app-border)]/50">
-					{#if settingsStore.showInstrumentPreview && previewChip?.previewRow}
-						{#key previewChip.type}
-							{@const PreviewRow = previewChip.previewRow}
-							<div
-								class="flex flex-col gap-2 bg-[var(--color-app-surface)] px-2 py-3">
-								<PreviewRow
-									chip={previewChip}
-									instrumentId={previewInstrumentId}
-									tuningTable={previewTuningTable}
-									channelIndex={previewChannelIndex}
-									channelLabels={previewChannelLabels} />
-							</div>
+					{#if settingsStore.showInstrumentPreview && previewRowRequest}
+						{#key previewRowRequest.type}
+							{#await previewRowRequest.promise then module}
+								{@const PreviewRow = module.default}
+								<div
+									class="flex flex-col gap-2 bg-[var(--color-app-surface)] px-2 py-3">
+									<PreviewRow
+										chip={previewRowRequest.chip}
+										instrumentId={previewInstrumentId}
+										tuningTable={previewTuningTable}
+										channelIndex={previewChannelIndex}
+										channelLabels={previewChannelLabels} />
+								</div>
+							{/await}
 						{/key}
 					{/if}
 					{#if settingsStore.showOscilloscopes}

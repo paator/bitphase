@@ -41,7 +41,6 @@ export const NES_PLAYBACK_DEBUG: ChipPlaybackDebugSpec = {
 			label: 'Freq',
 			icon: 'tone',
 			accentClass: 'text-[var(--color-pattern-note)]',
-			readHz: (state, channelIndex) => state?.toneHz[channelIndex] ?? null,
 			formatHz: formatPlaybackFrequencyHz
 		}
 	],

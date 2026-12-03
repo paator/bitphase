@@ -3,7 +3,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { loadBtpFromFile } from './btp-loader';
 import { FileSystemResourceLoader } from './resource-loader-node';
-import { ensureCoreRegistry, getChipByType } from '../src/lib/chips/registry-core';
+import { getCoreChipByType } from '../src/lib/chips/registry-core';
 import { exportToWAV } from '../src/lib/services/file/wav/wav-export';
 import { defaultWavExportSettings } from '../src/lib/services/file/wav/wav-export-settings';
 import { sanitizeFilename } from '../src/lib/utils/file-download';
@@ -50,7 +50,6 @@ async function main(): Promise<void> {
 	const resourceLoader = new FileSystemResourceLoader(PUBLIC_DIR);
 
 	try {
-		await ensureCoreRegistry();
 		const project = loadBtpFromFile(inputPath);
 		const settings = {
 			...defaultWavExportSettings,
@@ -61,7 +60,7 @@ async function main(): Promise<void> {
 			process.stderr.write(`\r[${Math.round(progress)}%] ${message}    `);
 		}, undefined, {
 			resourceLoader,
-			getChip: getChipByType,
+			getChip: getCoreChipByType,
 			disableDcFilter,
 			onOutput: (buffer, filename) => {
 				const outPath = filename.endsWith('.zip')

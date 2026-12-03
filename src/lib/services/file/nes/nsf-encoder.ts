@@ -1,4 +1,5 @@
 import type { NesDpcmCapture } from './nes-register-export';
+import { AY_REGISTER_COUNT } from '../../../chips/ay/registers';
 
 const NSF_HEADER_SIZE = 0x80;
 const NSF_BANK_SIZE = 0x1000;
@@ -14,7 +15,6 @@ const NSF_HALT_COMMAND = 0xff;
 const NSF_5B_ADDRESS = 0xc000;
 const NSF_5B_DATA = 0xe000;
 const NSF_EXPANSION_5B = 0x20;
-const AY_REGISTER_COUNT = 14;
 const NES_LENGTH_REG = [0x03, 0x07, 0x0b, 0x0f] as const;
 
 export type NsfFrame = {

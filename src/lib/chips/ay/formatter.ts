@@ -2,6 +2,7 @@ import { BaseFormatter } from '../base/formatter';
 import { envelopePeriodToNoteString } from '../../utils/envelope-note-conversion';
 import type { ChipSchema, ChipField } from '../base/schema';
 import type { GenericRow, GenericPatternRow } from '../../models/song/generic';
+import { fieldStoresEffect } from '../base/channel-effect-columns';
 import { EffectField } from '../../services/pattern/editing/effect-field';
 import { isPrimitive } from '../../utils/type-guards';
 
@@ -26,7 +27,7 @@ export class AYFormatter extends BaseFormatter {
 					const field = fields[key];
 					if (field) {
 						const value = data[key];
-						if (EffectField.isEffectField(key)) {
+						if (fieldStoresEffect(field, key)) {
 							if (this._debugFormat) {
 								result +=
 									value === undefined
@@ -42,7 +43,7 @@ export class AYFormatter extends BaseFormatter {
 										: this.formatField(isPrimitive(value) ? value : null, field);
 							}
 						} else if (
-							key === 'envelopeValue' &&
+							field.noteEquivalent &&
 							this.envelopeAsNote &&
 							this.tuningTable &&
 							typeof value === 'number'

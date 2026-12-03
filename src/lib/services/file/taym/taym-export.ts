@@ -3,6 +3,8 @@ import { downloadFile, sanitizeFilename } from '../../../utils/file-download';
 import JSZip from 'jszip';
 import {
 	captureSharedAyRegisterFrames,
+	listAySongIndices,
+	resolveSingleAySongIndex,
 	type GenerateCaptureOptions,
 	type PsgExportModules,
 	type SongCaptureResult
@@ -11,6 +13,8 @@ import { buildTaymFromCapture } from './taym-builder';
 import { buildTaymMetadata } from './taym-metadata';
 import { writeTaym } from './codec';
 import { resolveLoopFrame } from '../loop-frame';
+import { AY_FORMAT_CHIP_TYPE } from '../ay/ay-export-utils';
+import { chipCount, type ChipConfiguration } from '../chip-configuration';
 import type { TaymTimerMode } from './taym-export-timers';
 
 export interface TaymExportOptions extends GenerateCaptureOptions {
@@ -32,9 +36,7 @@ async function loadPsgExportModules(): Promise<PsgExportModules> {
 	const { default: VirtualChannelMixer } = await import(
 		/* @vite-ignore */ `${baseUrl}ay/virtual-channel-mixer.js`
 	);
-	const samplePlayback = await import(
-		/* @vite-ignore */ `${baseUrl}ay/ay-sample-playback.js`
-	);
+	const samplePlayback = await import(/* @vite-ignore */ `${baseUrl}ay/ay-sample-playback.js`);
 	return {
 		AyumiState,
 		TrackerPatternProcessor,
@@ -46,20 +48,16 @@ async function loadPsgExportModules(): Promise<PsgExportModules> {
 	};
 }
 
-function getAYSongIndices(project: Project): number[] {
-	const aySongIndices: number[] = [];
-	for (let index = 0; index < project.songs.length; index++) {
-		const song = project.songs[index];
-		if (song && (!song.chipType || song.chipType === 'ay')) {
-			aySongIndices.push(index);
-		}
-	}
-	return aySongIndices;
+export function canExportTaym(config: ChipConfiguration): boolean {
+	return chipCount(config, AY_FORMAT_CHIP_TYPE) === 1;
+}
+
+export function canExportTaymZip(config: ChipConfiguration): boolean {
+	return chipCount(config, AY_FORMAT_CHIP_TYPE) > 1;
 }
 
 export function resolveSingleAyTaymSongIndex(project: Project, songIndex: number = 0): number {
-	const aySongIndices = getAYSongIndices(project);
-	return aySongIndices.length === 1 ? aySongIndices[0]! : songIndex;
+	return resolveSingleAySongIndex(project, songIndex);
 }
 
 function buildTaymBuffer(
@@ -121,7 +119,7 @@ export async function exportToTaym(
 			throw new Error('Export cancelled');
 		}
 
-		const aySongIndices = getAYSongIndices(project);
+		const aySongIndices = listAySongIndices(project);
 		if (aySongIndices.length === 0) {
 			throw new Error('Project has no AY songs to export');
 		}
@@ -167,7 +165,10 @@ export async function exportToTaym(
 		}
 
 		onProgress?.(99, 'Downloading...');
-		downloadFile(new Blob([taym], { type: 'application/octet-stream' }), `${sanitizedFilename}.taym`);
+		downloadFile(
+			new Blob([taym], { type: 'application/octet-stream' }),
+			`${sanitizedFilename}.taym`
+		);
 		onProgress?.(100, 'Complete!');
 	} catch (error) {
 		if (error instanceof Error && error.message === 'Export cancelled') {

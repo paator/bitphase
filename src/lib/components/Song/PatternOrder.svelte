@@ -308,7 +308,7 @@
 	): void {
 		const diffs: ProjectDiff[] = [];
 		if (before.patterns) {
-			diffs.push(projectStore.createSetDiff(['patterns'], before.patterns, projectStore.patterns));
+			diffs.push(...projectStore.diffPatterns(before.patterns));
 		}
 		if (before.patternOrder) {
 			diffs.push(

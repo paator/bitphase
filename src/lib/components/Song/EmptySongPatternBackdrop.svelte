@@ -175,12 +175,12 @@
 		const labelRowIndex = Math.min(Math.max(firstRow, 0), pattern.length - 1);
 		const labelRowString = getRowString(pattern, labelRowIndex);
 		const vcGroups = getVirtualChannelGroups(
-			chip.schema.channelLabels ?? ['A', 'B', 'C'],
+			chip.schema.channelLabels,
 			song.virtualChannelMap ?? {}
 		);
 		const channelRoleMarks = virtualChannelRoleMarks(
 			pattern.channels.length,
-			chip.schema.channelLabels ?? ['A', 'B', 'C'],
+			chip.schema.channelLabels,
 			song.virtualChannelMap,
 			song.virtualChannelRoles,
 			chip.schema.virtualChannelRoles

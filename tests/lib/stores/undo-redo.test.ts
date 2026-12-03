@@ -56,11 +56,11 @@ describe('UndoRedoStore', () => {
 
 	it('should undo action and move it to redo stack', () => {
 		const undoCallback = vi.fn();
-		const action = new MockAction(
-			() => {},
-			undoCallback,
-			{ row: 0, column: 0, patternOrderIndex: 0 }
-		);
+		const action = new MockAction(() => {}, undoCallback, {
+			row: 0,
+			column: 0,
+			patternOrderIndex: 0
+		});
 
 		undoRedoStore.pushAction(action);
 		undoRedoStore.undo();
@@ -73,11 +73,11 @@ describe('UndoRedoStore', () => {
 
 	it('should redo action and move it back to undo stack', () => {
 		const executeCallback = vi.fn();
-		const action = new MockAction(
-			executeCallback,
-			() => {},
-			{ row: 0, column: 0, patternOrderIndex: 0 }
-		);
+		const action = new MockAction(executeCallback, () => {}, {
+			row: 0,
+			column: 0,
+			patternOrderIndex: 0
+		});
 
 		undoRedoStore.pushAction(action);
 		undoRedoStore.undo();
@@ -112,8 +112,7 @@ describe('UndoRedoStore', () => {
 	it('should handle multiple undo operations', () => {
 		const undoCallbacks = [vi.fn(), vi.fn(), vi.fn()];
 		const actions = undoCallbacks.map(
-			(cb, i) =>
-				new MockAction(() => {}, cb, { row: i, column: 0, patternOrderIndex: 0 })
+			(cb, i) => new MockAction(() => {}, cb, { row: i, column: 0, patternOrderIndex: 0 })
 		);
 
 		actions.forEach((action) => undoRedoStore.pushAction(action));
@@ -136,8 +135,7 @@ describe('UndoRedoStore', () => {
 	it('should handle multiple redo operations', () => {
 		const executeCallbacks = [vi.fn(), vi.fn(), vi.fn()];
 		const actions = executeCallbacks.map(
-			(cb, i) =>
-				new MockAction(cb, () => {}, { row: i, column: 0, patternOrderIndex: 0 })
+			(cb, i) => new MockAction(cb, () => {}, { row: i, column: 0, patternOrderIndex: 0 })
 		);
 
 		actions.forEach((action) => undoRedoStore.pushAction(action));
@@ -252,5 +250,31 @@ describe('UndoRedoStore', () => {
 			label: 'Add instrument 02'
 		});
 	});
-});
 
+	it('attaches side effects after the history entry is stored', () => {
+		const applier = vi.fn();
+		const undoSideEffect = vi.fn();
+		const redoSideEffect = vi.fn();
+		const entry: ProjectHistoryEntry = {
+			type: 'pattern.edit',
+			label: 'Edit pattern 0',
+			undoLabel: 'Undo Edit Pattern',
+			redoLabel: 'Redo Edit Pattern',
+			diffs: [],
+			inverseDiffs: [],
+			affectedDomains: ['patterns']
+		};
+
+		undoRedoStore.setProjectEntryApplier(applier);
+		undoRedoStore.pushProjectEntry(entry);
+		undoRedoStore.setSideEffect(entry, {
+			undo: undoSideEffect,
+			redo: redoSideEffect
+		});
+		undoRedoStore.undo();
+		undoRedoStore.redo();
+
+		expect(undoSideEffect).toHaveBeenCalledOnce();
+		expect(redoSideEffect).toHaveBeenCalledOnce();
+	});
+});

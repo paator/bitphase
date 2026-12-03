@@ -1,11 +1,14 @@
-import { mapUint8SampleToVolumeLevel, type AyChipVariant } from '../../../chips/ay/ay-sample-lut';
+import {
+	mapUint8SampleToVolumeLevel,
+	type AyChipVariant
+} from '../../../../chips/ay/ay-sample-lut';
 import {
 	computeSamplePitchScale,
 	instrumentHasSample,
 	normalizeSamplePlaybackBounds,
 	resolveSamplePitchReferencePeriod,
 	type SamplePlaybackBounds
-} from '../../../chips/ay/sample-region';
+} from '../../../../chips/ay/sample-region';
 import {
 	TONE_CHANNELS,
 	sidVolumeLevel,
@@ -13,9 +16,9 @@ import {
 	type CapturedAySampleInstrument,
 	type HardwareSampleState,
 	type SongCaptureFrame
-} from '../ay/ay-export-utils';
-import type { AyTimedWrite } from './vgm-ay-timers';
-import { VGM_SAMPLE_RATE } from './vgm-encoder';
+} from '../../ay/ay-export-utils';
+import type { AyTimedWrite } from './ay-vgm-timers';
+import { VGM_SAMPLE_RATE } from '../vgm-encoder';
 
 export type AySampleInstrument = CapturedAySampleInstrument;
 

@@ -28,11 +28,12 @@ export class LuaExecutor {
 
 			const resultRows = lua.global.get('rows');
 			const resultGlobals = lua.global.get('globals');
+			const effectFields = new Set(context.chip.effectFields ?? []);
 			const rows = Array.isArray(resultRows)
-				? resultRows.map((row) => normalizeScriptRow(row))
+				? resultRows.map((row) => normalizeScriptRow(row, effectFields))
 				: [];
 
-			return { rows, globals: normalizeScriptGlobals(resultGlobals) };
+			return { rows, globals: normalizeScriptGlobals(resultGlobals, effectFields) };
 		} finally {
 			lua.global.close();
 		}

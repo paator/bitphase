@@ -19,6 +19,7 @@ import { PatternTemplateParser } from './editing/pattern-template-parsing';
 import { EffectField } from './editing/effect-field';
 import {
 	getPatternEffectColumnCounts,
+	noteEquivalentFieldKey,
 	resolveSchemaField
 } from '../../chips/base/channel-effect-columns';
 import {
@@ -391,8 +392,10 @@ export class ClipboardService {
 			return clipCell.value as string | number | null | Record<string, unknown>;
 		}
 		if (!allowNoteEnvelopeConversion) return null;
+		const noteEquivalentKey = noteEquivalentFieldKey(schema);
 		if (
-			clipCell.fieldKey === 'envelopeValue' &&
+			noteEquivalentKey &&
+			clipCell.fieldKey === noteEquivalentKey &&
 			targetFieldKey === 'note' &&
 			tuningTable?.length
 		) {
@@ -401,8 +404,9 @@ export class ClipboardService {
 			return noteStr ?? '---';
 		}
 		if (
+			noteEquivalentKey &&
 			clipCell.fieldKey === 'note' &&
-			targetFieldKey === 'envelopeValue' &&
+			targetFieldKey === noteEquivalentKey &&
 			tuningTable?.length &&
 			getOctave
 		) {
@@ -479,7 +483,10 @@ export class ClipboardService {
 		);
 		if (matchedCol !== null) return matchedCol;
 		if (!allowNoteEnvelopeConversion) return null;
-		const conversionTarget = clipboardNoteEnvelopeConversionTarget(clipCell.fieldKey);
+		const conversionTarget = clipboardNoteEnvelopeConversionTarget(
+			clipCell.fieldKey,
+			context.schema
+		);
 		if (!conversionTarget) return null;
 		const conversionChannel =
 			conversionTarget === 'note' ? (originChannelIndex >= 0 ? originChannelIndex : 0) : -1;
@@ -494,7 +501,12 @@ export class ClipboardService {
 		);
 	}
 
-	private static isEmptyValue(value: unknown, fieldType: string, fieldKey: string): boolean {
+	private static isEmptyValue(
+		value: unknown,
+		fieldType: string,
+		fieldKey: string,
+		schema: ClipboardContext['schema']
+	): boolean {
 		if (value === null || value === undefined) return true;
 
 		if (fieldType === 'note') {
@@ -502,7 +514,7 @@ export class ClipboardService {
 			return false;
 		}
 
-		if (EffectField.isEffectField(fieldKey)) {
+		if (EffectField.isEffectField(fieldKey, schema)) {
 			if (typeof value === 'object' && value !== null) {
 				const effect = value as { effect?: number; delay?: number; parameter?: number };
 				return (
@@ -548,7 +560,8 @@ export class ClipboardService {
 			getPatternRowData
 		} = context;
 		const allowNoteEnvelopeConversion = clipboardAllowsNoteEnvelopeConversion(
-			clipboardData.cells.map((cell) => cell.fieldKey)
+			clipboardData.cells.map((cell) => cell.fieldKey),
+			context.schema
 		);
 		const sourceFieldKeys = clipboardData.cells.map((cell) => cell.fieldKey);
 		const minSourceChannelIndex = minClipboardChannelIndex(
@@ -569,7 +582,7 @@ export class ClipboardService {
 		for (const clipCell of clipboardData.cells) {
 			if (
 				skipEmptyValues &&
-				this.isEmptyValue(clipCell.value, clipCell.fieldType, clipCell.fieldKey)
+				this.isEmptyValue(clipCell.value, clipCell.fieldType, clipCell.fieldKey, context.schema)
 			) {
 				continue;
 			}

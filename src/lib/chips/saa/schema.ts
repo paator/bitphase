@@ -1,5 +1,10 @@
 import type { ChipSchema } from '../base/schema';
 import { saaStickyChannelEffectGroup, saaStickyChannelEffectIsShared } from './effects';
+import { saaMigrateLegacyEnvelope } from '../../../../public/saa/saa-levels.js';
+
+function migrateLoadedEnvelope(value: unknown): unknown {
+	return typeof value === 'number' ? saaMigrateLegacyEnvelope(value) : value;
+}
 
 export const SAA_SAM_CLOCK = 8_000_000;
 export const SAA_CMS_CLOCK = 7_159_090;
@@ -138,7 +143,8 @@ export const SAA_CHIP_SCHEMA: ChipSchema = {
 			allowZeroValue: true,
 			usedForBacktracking: true,
 			backtrackWhen: 'nonZero',
-			previewOnEdit: true
+			previewOnEdit: true,
+			migrateLoadedValue: migrateLoadedEnvelope
 		},
 		env1: {
 			key: 'env1',
@@ -149,7 +155,8 @@ export const SAA_CHIP_SCHEMA: ChipSchema = {
 			allowZeroValue: true,
 			usedForBacktracking: true,
 			backtrackWhen: 'nonZero',
-			previewOnEdit: true
+			previewOnEdit: true,
+			migrateLoadedValue: migrateLoadedEnvelope
 		}
 	},
 	globalAnchors: [

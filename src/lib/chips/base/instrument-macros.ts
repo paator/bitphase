@@ -341,6 +341,27 @@ export function cloneInstrumentMacros(
 	return cloned;
 }
 
+export function parseInstrumentMacros(value: unknown): InstrumentMacros | undefined {
+	if (value == null || typeof value !== 'object') return undefined;
+	const macros: InstrumentMacros = {};
+	for (const [id, macro] of Object.entries(value as Record<string, unknown>)) {
+		if (!macro || typeof macro !== 'object') continue;
+		const record = macro as { values?: unknown; loop?: unknown; release?: unknown };
+		if (!Array.isArray(record.values)) continue;
+		const release = typeof record.release === 'number' ? record.release : undefined;
+		macros[id] = {
+			values: record.values.map((entry) =>
+				typeof entry === 'boolean' || typeof entry === 'number' || typeof entry === 'string'
+					? entry
+					: 0
+			),
+			loop: typeof record.loop === 'number' ? record.loop : 0,
+			...(release !== undefined && release >= 0 ? { release } : {})
+		};
+	}
+	return Object.keys(macros).length > 0 ? macros : undefined;
+}
+
 export function resizeInstrumentMacro(
 	macro: InstrumentMacro,
 	field: InstrumentMacroField,

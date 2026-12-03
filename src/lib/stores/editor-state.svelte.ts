@@ -1,4 +1,5 @@
 import { settingsStore } from './settings.svelte';
+import { LEGACY_CHIP_TYPE } from '../chips/chip-registration';
 
 const EDITOR_STATE_STORAGE_KEY = 'editorState';
 
@@ -26,11 +27,7 @@ class EditorStateStore {
 	pianoRollChannelIndex = $state(0);
 	pianoRollLaneKey = $state<string | null>(null);
 	envelopeAsNote = $state(false);
-	currentInstrumentByChip = $state<Record<string, string>>({ ay: '01' });
-
-	get currentInstrument(): string {
-		return this.getCurrentInstrument('ay') ?? '01';
-	}
+	currentInstrumentByChip = $state<Record<string, string>>({ [LEGACY_CHIP_TYPE]: '01' });
 
 	init(): void {
 		this.envelopeAsNote = settingsStore.envelopeAsNote;
@@ -50,10 +47,7 @@ class EditorStateStore {
 			} else if (parsed.editView === 'piano-roll' && settingsStore.experimentalFeatures) {
 				this.editView = 'piano-roll';
 			}
-			if (
-				typeof parsed.pianoRollSongIndex === 'number' &&
-				parsed.pianoRollSongIndex >= 0
-			) {
+			if (typeof parsed.pianoRollSongIndex === 'number' && parsed.pianoRollSongIndex >= 0) {
 				this.pianoRollSongIndex = parsed.pianoRollSongIndex;
 			}
 			if (
@@ -76,10 +70,7 @@ class EditorStateStore {
 	}
 
 	setPianoRollChannel(songIndex: number, channelIndex: number): void {
-		if (
-			this.pianoRollSongIndex === songIndex &&
-			this.pianoRollChannelIndex === channelIndex
-		) {
+		if (this.pianoRollSongIndex === songIndex && this.pianoRollChannelIndex === channelIndex) {
 			return;
 		}
 		this.pianoRollSongIndex = songIndex;
@@ -128,10 +119,6 @@ class EditorStateStore {
 		}
 	}
 
-	setCurrentInstrument(instrument: string): void {
-		this.setCurrentInstrumentForChip('ay', instrument);
-	}
-
 	getCurrentInstrument(chipType: string): string | null {
 		return this.currentInstrumentByChip[chipType] ?? null;
 	}
@@ -143,11 +130,7 @@ class EditorStateStore {
 	selectInstrumentRequest = $state<SelectInstrumentRequest | null>(null);
 
 	requestSelectInstrument(instrumentId: string, chipType?: string): void {
-		if (chipType) {
-			this.setCurrentInstrumentForChip(chipType, instrumentId);
-		} else {
-			this.setCurrentInstrument(instrumentId);
-		}
+		this.setCurrentInstrumentForChip(chipType ?? LEGACY_CHIP_TYPE, instrumentId);
 		this.selectInstrumentRequest = { instrumentId, chipType };
 	}
 

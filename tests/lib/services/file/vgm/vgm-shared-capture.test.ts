@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import {
-	captureSharedAyProject,
-	captureVgmProject
-} from '@/lib/services/file/vgm/vgm-shared-capture';
+import { captureVgmProject } from '@/lib/services/file/vgm/vgm-shared-capture';
+import { AY_VGM_CODEC } from '@/lib/services/file/vgm/chips/ay-vgm-codec';
+import { NES_VGM_CODEC } from '@/lib/services/file/vgm/chips/nes-vgm-codec';
+import { SAA_VGM_CODEC } from '@/lib/services/file/vgm/chips/saa-vgm-codec';
 import type { Project } from '@/lib/models/project';
 
 function songStub(overrides: Record<string, unknown> = {}) {
@@ -31,12 +31,15 @@ describe('vgm-shared-capture validation', () => {
 			tables: []
 		} as unknown as Project;
 
-		await expect(captureVgmProject(project, [0], [1])).rejects.toThrow(
-			/same interrupt frequency/
-		);
+		await expect(
+			captureVgmProject(project, [
+				{ codec: AY_VGM_CODEC, songIndices: [0] },
+				{ codec: NES_VGM_CODEC, songIndices: [1] }
+			])
+		).rejects.toThrow(/same interrupt frequency/);
 	});
 
-	it('applies the interrupt-frequency check to shared AY captures', async () => {
+	it('applies the interrupt-frequency check to dual AY captures', async () => {
 		const project = {
 			name: 'test',
 			patternOrder: [0],
@@ -46,9 +49,9 @@ describe('vgm-shared-capture validation', () => {
 			tables: []
 		} as unknown as Project;
 
-		await expect(captureSharedAyProject(project, [0, 1])).rejects.toThrow(
-			/same interrupt frequency/
-		);
+		await expect(
+			captureVgmProject(project, [{ codec: AY_VGM_CODEC, songIndices: [0, 1] }])
+		).rejects.toThrow(/same interrupt frequency/);
 	});
 
 	it('rejects dual AY with mismatched clocks', async () => {
@@ -61,9 +64,9 @@ describe('vgm-shared-capture validation', () => {
 			tables: []
 		} as unknown as Project;
 
-		await expect(captureVgmProject(project, [0, 1], [])).rejects.toThrow(
-			/matching chip frequencies/
-		);
+		await expect(
+			captureVgmProject(project, [{ codec: AY_VGM_CODEC, songIndices: [0, 1] }])
+		).rejects.toThrow(/matching chip frequencies/);
 	});
 
 	it('rejects dual SAA with mismatched clocks', async () => {
@@ -79,8 +82,23 @@ describe('vgm-shared-capture validation', () => {
 			tables: []
 		} as unknown as Project;
 
-		await expect(captureVgmProject(project, [], [], undefined, [0, 1])).rejects.toThrow(
-			/dual SAA/
-		);
+		await expect(
+			captureVgmProject(project, [{ codec: SAA_VGM_CODEC, songIndices: [0, 1] }])
+		).rejects.toThrow(/dual SAA/);
+	});
+
+	it('rejects a selection without songs', async () => {
+		const project = {
+			name: 'test',
+			patternOrder: [0],
+			loopPointId: 0,
+			songs: [],
+			instruments: [],
+			tables: []
+		} as unknown as Project;
+
+		await expect(
+			captureVgmProject(project, [{ codec: AY_VGM_CODEC, songIndices: [] }])
+		).rejects.toThrow(/No songs with a VGM-compatible chip/);
 	});
 });

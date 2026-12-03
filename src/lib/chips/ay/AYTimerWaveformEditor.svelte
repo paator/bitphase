@@ -66,11 +66,15 @@
 	let hoverStepIndex = $state<number | null>(null);
 	let shapePointer = $state<{ x: number; y: number } | null>(null);
 
-	const chipVariant = $derived(
-		resolveAyChipVariant(
-			containerContext.audioService.chipSettings.forChip('ay').get('chipVariant')
-		)
-	);
+	let chipVariant = $state(resolveAyChipVariant(undefined));
+
+	$effect(() => {
+		const chipSettings = containerContext.audioService.chipSettings.forChip('ay');
+		chipVariant = resolveAyChipVariant(chipSettings.get('chipVariant'));
+		return chipSettings.subscribe('chipVariant', (value) => {
+			chipVariant = resolveAyChipVariant(value);
+		});
+	});
 
 	const waveform = $derived(controller.rowTimerWaveform(rowIndex));
 

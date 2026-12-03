@@ -5,6 +5,7 @@
 	import { StatusPill } from '../../components/StatusPill';
 	import { getAyTimerEffectsContext } from './ay-timer-effects-context';
 	import { playbackToneDebugStore } from '../../stores/playback-tone-debug.svelte';
+	import { AY_TIMER_PWM_SWEEP_PHASE_SERIES } from './playback-debug';
 	import { projectStore } from '../../stores/project.svelte';
 	import { editorStateStore } from '../../stores/editor-state.svelte';
 	import { resolveInstrumentChipType } from '../../services/instrument/instrument-filter';
@@ -62,8 +63,8 @@
 		if (!enabled || sweepSpeed <= 0 || instrumentIndex < 0) {
 			return null;
 		}
-		for (const playback of playbackToneDebugStore.allChipPlaybackHz) {
-			const phases = playback.timerPwmSweepPhase;
+		for (const playback of playbackToneDebugStore.allChipPlaybackDebug) {
+			const phases = playback.series[AY_TIMER_PWM_SWEEP_PHASE_SERIES];
 			const instruments = playback.channelInstrumentIndex;
 			if (!phases?.length) {
 				continue;

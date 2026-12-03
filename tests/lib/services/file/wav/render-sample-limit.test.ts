@@ -4,7 +4,7 @@ import {
 	exportProgressRow,
 	exportRowTotal,
 	renderSampleLimit
-} from '@/lib/services/file/wav/render-sample-limit';
+} from '@/lib/chips/base/render-sample-limit';
 
 describe('render sample limit', () => {
 	it('allows a song longer than five minutes', () => {

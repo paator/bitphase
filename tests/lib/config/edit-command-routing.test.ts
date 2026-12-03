@@ -1,0 +1,55 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+	buildEditMenuItems,
+	canRunPatternEditCommand,
+	visiblePatternEditTarget
+} from '@/lib/config/keybindings';
+import { createMenuActionHandler } from '@/lib/services/app/menu-action-handler';
+import type { MenuActionContext } from '@/lib/services/app/menu-action-context';
+import { editorStateStore } from '@/lib/stores/editor-state.svelte';
+import { settingsStore } from '@/lib/stores/settings.svelte';
+
+function disabled(action: string): boolean {
+	const item = buildEditMenuItems().find((entry) => entry.action === action);
+	if (!item || typeof item.disabled !== 'function') return false;
+	return item.disabled();
+}
+
+describe('pattern edit command routing', () => {
+	afterEach(() => {
+		settingsStore.set('experimentalFeatures', false);
+		editorStateStore.setEditView('tracker');
+	});
+
+	it('keeps tracker commands available in the tracker', () => {
+		expect(visiblePatternEditTarget(false, 'piano-roll')).toBe('tracker');
+		expect(canRunPatternEditCommand('increment-value', 'tracker')).toBe(true);
+		expect(disabled('increment-value')).toBe(false);
+	});
+
+	it('disables tracker-only commands while the piano roll is visible', () => {
+		settingsStore.set('experimentalFeatures', true);
+		editorStateStore.setEditView('piano-roll');
+
+		expect(visiblePatternEditTarget(true, 'piano-roll')).toBe('piano-roll');
+		expect(canRunPatternEditCommand('increment-value', 'piano-roll')).toBe(false);
+		expect(canRunPatternEditCommand('copy', 'piano-roll')).toBe(true);
+		expect(canRunPatternEditCommand('apply-script', 'piano-roll')).toBe(false);
+		expect(disabled('increment-value')).toBe(true);
+		expect(disabled('copy')).toBe(false);
+	});
+
+	it('sends edit commands to the visible editor instead of the pattern editor directly', async () => {
+		const patternEditor = { runEditorCommand: vi.fn() };
+		const runPatternEditCommand = vi.fn();
+		const handle = createMenuActionHandler({
+			getPatternEditor: () => patternEditor,
+			runPatternEditCommand
+		} as unknown as MenuActionContext);
+
+		await handle({ action: 'increment-value' });
+
+		expect(runPatternEditCommand).toHaveBeenCalledWith('increment-value');
+		expect(patternEditor.runEditorCommand).not.toHaveBeenCalled();
+	});
+});

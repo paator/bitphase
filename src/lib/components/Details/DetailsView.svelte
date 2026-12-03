@@ -4,7 +4,6 @@
 	import {
 		buildChipSettingsContext,
 		collectSettingSideEffects,
-		normalizeChipSettingsRecord,
 		resolveChipSettingDisplayValue
 	} from '../../chips/base/chip-settings';
 	import type { Song } from '../../models/song';
@@ -126,6 +125,7 @@
 			for (const song of songs) {
 				(song as unknown as Record<string, unknown>)[key] = normalized;
 			}
+			projectStore.touchSongs();
 		}
 		projectStore.settings[key] = normalized;
 		settingsHistorySnapshot = { ...projectStore.settings };
@@ -232,8 +232,7 @@
 	function applyChipSettingValues(
 		chipType: string,
 		updates: Record<string, unknown>,
-		chipSettings: ChipSetting[],
-		processors: ChipProcessor[]
+		chipSettings: ChipSetting[]
 	) {
 		const songsOfType = songs.filter((s) => s.chipType === chipType);
 		for (const [updateKey, updateValue] of Object.entries(updates)) {
@@ -258,34 +257,9 @@
 				};
 			}
 			if (needsAudioUpdate) {
-				for (const processor of processors) {
-					processor.updateParameter(updateKey, updateValue);
-				}
 				services.audioService.chipSettings.forChip(chipType).set(updateKey, updateValue);
 			}
 		}
-	}
-
-	function syncChipSettingsToAudio(chipType: string, chipSettings: ChipSetting[]) {
-		const chip = getChipByType(chipType);
-		if (!chip) return;
-
-		const songsOfType = songs.filter((s) => s.chipType === chipType);
-		if (songsOfType.length === 0) return;
-
-		const sourceRecord = songsOfType[0] as unknown as Record<string, unknown>;
-		const normalized = normalizeChipSettingsRecord(chip.schema, sourceRecord);
-		const processors = chipsByType.find((g) => g.type === chipType)?.processors || [];
-		const updates: Record<string, unknown> = {};
-
-		for (const setting of chipSettings.filter((s) => s.notifyAudioService)) {
-			updates[setting.key] = sanitizeChipSettingValue(
-				setting,
-				normalized[setting.key] ?? sourceRecord[setting.key]
-			);
-		}
-
-		applyChipSettingValues(chipType, updates, chipSettings, processors);
 	}
 
 	function handleChipSettingChange(
@@ -305,10 +279,12 @@
 		if (sharesInterruptFrequency) {
 			ProjectService.shareInterruptFrequency(songs, normalized);
 			projectStore.settings.interruptFrequency = normalized;
+			projectStore.touchSongs();
 		} else {
 			for (const song of songsOfType) {
 				(song as unknown as Record<string, unknown>)[key] = normalized;
 			}
+			projectStore.touchSongs();
 		}
 		if (sharesInterruptFrequency) {
 			const nextOverrides = { ...chipSettingOverrides };
@@ -341,12 +317,8 @@
 				? chipsByType
 				: chipsByType.filter((group) => group.type === chipType);
 			for (const group of processorGroups) {
-				for (const processor of group.processors) {
-					processor.updateParameter(key, normalized);
-				}
 				services.audioService.chipSettings.forChip(group.type).set(key, normalized);
 			}
-			const processors = chipsByType.find((group) => group.type === chipType)?.processors || [];
 
 			if (chip) {
 				const context = buildChipContext(chipType, chipSettings);
@@ -355,8 +327,7 @@
 					applyChipSettingValues(
 						chipType,
 						Object.fromEntries(sideEffects.map((effect) => [effect.key, effect.value])),
-						chipSettings,
-						processors
+						chipSettings
 					);
 					if (
 						sideEffects.some((effect) =>
@@ -389,12 +360,8 @@
 
 	$effect(() => {
 		songsByChipType.forEach((group) => {
-			if (!group.chip) return;
-			const chipSettings = group.chip.schema.settings?.filter((s) => s.group === 'chip') || [];
-			syncChipSettingsToAudio(group.chipType, chipSettings);
-			if (group.chip?.schema.resolveTuningTable) {
-				resolveAndPushTuningTable(group.chipType);
-			}
+			if (!group.chip?.schema.resolveTuningTable) return;
+			resolveAndPushTuningTable(group.chipType);
 		});
 	});
 </script>
@@ -429,7 +396,7 @@
 		</div>
 	</Card>
 
-	{#each songsByChipType as group}
+	{#each songsByChipType as group (group.chipType)}
 		{#if group.chip}
 			{@const chipSettings =
 				group.chip.schema.settings?.filter((s) => s.group === 'chip') || []}
@@ -442,7 +409,7 @@
 					class="flex w-full flex-col gap-2 p-3">
 					{#key songs}
 						<div class="flex flex-wrap gap-2">
-							{#each chipSettings as setting}
+							{#each chipSettings as setting (setting.key)}
 								{#if setting.startNewRow}
 									<div class="h-0 min-h-0 w-full basis-full" aria-hidden="true">
 									</div>

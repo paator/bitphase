@@ -11,8 +11,6 @@
 		resolveSchemaField
 	} from '../../chips/base/channel-effect-columns';
 	import { describePatternEffect, getEffectFromPattern } from '../../chips/base/effect-status';
-	import { describeSaaEnvelope } from '../../chips/saa/envelope';
-	import { describeSaaNoise } from '../../chips/saa/noise';
 	import { createTempoRowClock } from '../../services/playback/tempo-row-frames';
 
 	let {
@@ -85,6 +83,9 @@
 			return '';
 		}
 
+		const columnHelp = chip.hints.patternColumnHelp?.(selectedFieldKey);
+		if (columnHelp) return columnHelp;
+
 		const fieldType = field.type;
 
 		if (fieldType === 'note') {
@@ -95,16 +96,8 @@
 			return 'Instrument: Select an instrument number. Base 36: (01-ZZ). Empty (..) means no instrument.';
 		}
 
-		if (selectedFieldKey === 'volume') {
-			return 'Volume: Set channel volume (1-F), 0 = mute, . = keep previous.';
-		}
-
-		if (selectedFieldKey === 'left') {
-			return 'Left volume: Set the left output level (1-F), 0 = silence, . = keep previous.';
-		}
-
-		if (selectedFieldKey === 'right') {
-			return 'Right volume: Set the right output level (1-F), 0 = silence, . = keep previous.';
+		if (selectedFieldKey === 'table') {
+			return 'Table: Select a table number. Base 36: (0-9, A-Z).';
 		}
 
 		if (isChannelEffectFieldKey(selectedFieldKey)) {
@@ -112,35 +105,16 @@
 			return `${label}: Enter effect command (e.g., A137, S.03, P30F). Check effects list for available commands.`;
 		}
 
-		if (selectedFieldKey === 'envelopeEffect') {
-			return 'Envelope Effect: Set envelope effect command (e.g., A158, 2112). Check effects list for available commands.';
+		if (field.storesEffect) {
+			return 'Effect: Enter effect command (e.g., A137, S.03, P30F). Check effects list for available commands.';
 		}
 
-		if (selectedFieldKey === 'envelopeValue') {
-			return 'Envelope Value: Set envelope generator period value. Hex: (0000-FFFF).';
+		if (field.noteEquivalent) {
+			return `Period: Set the period value. Hex: (0-${'F'.repeat(field.length)}).`;
 		}
 
-		if (selectedFieldKey === 'table') {
-			return 'Table: Select a table number. Base 36: (0-9, A-Z).';
-		}
-
-		if (selectedFieldKey === 'envelopeShape') {
-			return 'Envelope Shape: Set envelope generator shape. Hex: (1-F).';
-		}
-
-		if (selectedFieldKey === 'env0' || selectedFieldKey === 'env1') {
-			const channel = selectedFieldKey === 'env0' ? 'C' : 'F';
-			return `Envelope ${channel}. 00 is off. Blank keeps the current mode.`;
-		}
-
-		if (selectedFieldKey === 'noiseValue') {
-			return 'Noise: Set noise generator value. Hex: (00-1F).';
-		}
-
-		if (selectedFieldKey === 'noise0' || selectedFieldKey === 'noise1') {
-			const group = selectedFieldKey === 'noise0' ? 'A-C' : 'D-F';
-			const driver = selectedFieldKey === 'noise0' ? 'A' : 'D';
-			return `Noise ${group}. 0 high, 1 mid, 2 low, 3 locked to ${driver}. Blank keeps the current clock.`;
+		if (field.amplitude) {
+			return 'Volume: Set channel volume (1-F), 0 = mute, . = keep previous.';
 		}
 
 		if (fieldType === 'hex') {
@@ -163,7 +137,7 @@
 			selectedRow < 0 ||
 			selectedRow >= pattern.length ||
 			!selectedFieldKey ||
-			!isEffectFieldKey(selectedFieldKey)
+			!isEffectFieldKey(selectedFieldKey, schema)
 		) {
 			return '';
 		}
@@ -172,26 +146,19 @@
 			pattern,
 			selectedRow,
 			selectedFieldKey,
-			selectedChannelIndex
+			selectedChannelIndex,
+			schema
 		);
-		return describePatternEffect(effect, chip) ?? '';
+		return describePatternEffect(effect, chip.hints) ?? '';
 	});
 
-	const envelopeHint = $derived.by(() => {
+	const patternRowFieldHint = $derived.by(() => {
 		if (playbackStore.isPlaying) return '';
 		if (!pattern || selectedRow < 0 || selectedRow >= pattern.length) return '';
-		if (selectedFieldKey !== 'env0' && selectedFieldKey !== 'env1') return '';
+		const describe = chip.hints.describePatternRowField;
+		if (!selectedFieldKey || !describe) return '';
 		const value = pattern.patternRows[selectedRow]?.[selectedFieldKey];
-		return typeof value === 'number' ? describeSaaEnvelope(value) : 'blank, keeps current';
-	});
-
-	const noiseHint = $derived.by(() => {
-		if (playbackStore.isPlaying) return '';
-		if (!pattern || selectedRow < 0 || selectedRow >= pattern.length) return '';
-		if (selectedFieldKey !== 'noise0' && selectedFieldKey !== 'noise1') return '';
-		const value = pattern.patternRows[selectedRow]?.[selectedFieldKey];
-		const driver = selectedFieldKey === 'noise0' ? 'A' : 'D';
-		return typeof value === 'number' ? describeSaaNoise(value, driver) : 'blank, keeps current';
+		return describe(selectedFieldKey, value) ?? '';
 	});
 
 	function patternsAtOrderIndex(
@@ -482,9 +449,9 @@
 		<div class="min-w-0 flex-1 truncate">
 			{helpMessage || '=== Ready ==='}
 		</div>
-		{#if effectHint || envelopeHint || noiseHint}
+		{#if effectHint || patternRowFieldHint}
 			<div class="shrink-0 text-[var(--color-app-text-secondary)]">
-				{effectHint || envelopeHint || noiseHint}
+				{effectHint || patternRowFieldHint}
 			</div>
 		{/if}
 	</div>

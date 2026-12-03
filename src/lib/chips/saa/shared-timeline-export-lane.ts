@@ -7,7 +7,7 @@ import type {
 import { SAA_AUDIO_SLOT_KIND } from './audio-slot-kind';
 import { getTotalVirtualChannelCount } from '../../models/virtual-channels';
 import { SAA_SAM_CLOCK, SAA_CHIP_SCHEMA } from './schema';
-import { appendStemSample, stemBufferCount } from '../../services/file/wav/stem-samples';
+import { appendStemSample, stemBufferCount } from '../base/stem-samples';
 import type {
 	SaaExportEngine,
 	SaaExportState,
@@ -20,7 +20,7 @@ function saaExportClockRate(song: { chipFrequency?: number }): number {
 }
 
 const SAMPLE_RATE = 44100;
-const EXPORT_CHANNEL_COUNT = SAA_CHIP_SCHEMA.channelLabels?.length ?? 6;
+const EXPORT_CHANNEL_COUNT = SAA_CHIP_SCHEMA.channelLabels.length;
 
 type SaaWasmExports = Record<string, WebAssembly.ExportValue>;
 

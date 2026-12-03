@@ -3,38 +3,55 @@ import { Project } from '@/lib/models/project';
 import type { SongCaptureFrame } from '@/lib/services/file/ay/ay-export-utils';
 import { encodeCapturedVgm } from '@/lib/services/file/vgm/vgm-export';
 import type { VgmProjectCapture } from '@/lib/services/file/vgm/vgm-shared-capture';
+import { AY_VGM_CODEC } from '@/lib/services/file/vgm/chips/ay-vgm-codec';
+import { NES_VGM_CODEC } from '@/lib/services/file/vgm/chips/nes-vgm-codec';
+import { SAA_VGM_CODEC } from '@/lib/services/file/vgm/chips/saa-vgm-codec';
 import {
-	appendAyWrite,
-	appendNesDpcmTrigger,
-	appendNesRegisterDiffs,
-	appendNesWrite,
-	appendSaaWrite,
+	appendDataBlock,
 	appendWait,
 	buildGd3Tag,
 	encodeVgm,
-	resolveVgmAyType,
 	samplesPerInterrupt,
-	VGM_AY_TYPE_AY8910,
-	VGM_AY_TYPE_YM2149,
-	VGM_CMD_AY8910,
 	VGM_CMD_END,
-	VGM_CMD_NES_APU,
-	VGM_CMD_SAA1099,
 	VGM_CMD_WAIT_882,
 	VGM_DUAL_CHIP_CLOCK_BIT,
 	VGM_HEADER_SIZE,
 	VGM_VERSION_1_71
 } from '@/lib/services/file/vgm/vgm-encoder';
+import {
+	appendAyWrite,
+	resolveVgmAyType,
+	VGM_AY_TYPE_AY8910,
+	VGM_AY_TYPE_YM2149,
+	VGM_CMD_AY8910,
+	VGM_HEADER_AY8910_CLOCK,
+	VGM_HEADER_AY8910_TYPE
+} from '@/lib/services/file/vgm/chips/ay-vgm-commands';
+import {
+	appendNesWrite,
+	VGM_CMD_NES_APU,
+	VGM_HEADER_NES_APU_CLOCK
+} from '@/lib/services/file/vgm/chips/nes-vgm-commands';
+import {
+	appendSaaWrite,
+	VGM_CMD_SAA1099,
+	VGM_HEADER_SAA1099_CLOCK
+} from '@/lib/services/file/vgm/chips/saa-vgm-commands';
 import { convertNesRegisterStateToApuRegs } from '@/lib/services/file/nes/nes-register-export';
 
 describe('vgm-encoder', () => {
 	it('encodes header clocks, dual bit, AY type, and GD3', () => {
 		const commands = [VGM_CMD_WAIT_882];
 		const buffer = encodeVgm({
-			ayClock: 1773400,
-			ayDual: true,
-			ayType: VGM_AY_TYPE_YM2149,
-			nesClock: 1789773,
+			chips: [
+				{
+					clockOffset: VGM_HEADER_AY8910_CLOCK,
+					clock: 1773400,
+					dual: true,
+					bytes: [[VGM_HEADER_AY8910_TYPE, VGM_AY_TYPE_YM2149]]
+				},
+				{ clockOffset: VGM_HEADER_NES_APU_CLOCK, clock: 1789773, dual: false }
+			],
 			totalSamples: 882,
 			rateHz: 50,
 			commands: Uint8Array.from(commands),
@@ -67,8 +84,7 @@ describe('vgm-encoder', () => {
 		expect(commands).toEqual([VGM_CMD_SAA1099, 0x1c, 0x01, VGM_CMD_SAA1099, 0x9c, 0x01]);
 
 		const buffer = encodeVgm({
-			saaClock: 8_000_000,
-			saaDual: true,
+			chips: [{ clockOffset: VGM_HEADER_SAA1099_CLOCK, clock: 8_000_000, dual: true }],
 			totalSamples: 882,
 			rateHz: 50,
 			commands: Uint8Array.from(commands)
@@ -101,6 +117,12 @@ describe('vgm-encoder', () => {
 		]);
 	});
 
+	it('writes a data block with its type and little-endian size', () => {
+		const commands: number[] = [];
+		appendDataBlock(commands, 0xc2, [0x00, 0xc0, 0x1ff]);
+		expect(commands).toEqual([0x67, 0x66, 0xc2, 3, 0, 0, 0, 0x00, 0xc0, 0xff]);
+	});
+
 	it('emits 882-sample wait for 50 Hz', () => {
 		expect(samplesPerInterrupt(50)).toBe(882);
 		const commands: number[] = [];
@@ -118,7 +140,7 @@ describe('vgm-encoder', () => {
 		const commands = Uint8Array.from([VGM_CMD_WAIT_882]);
 		const loopDataOffset = VGM_HEADER_SIZE;
 		const buffer = encodeVgm({
-			nesClock: 1789773,
+			chips: [{ clockOffset: VGM_HEADER_NES_APU_CLOCK, clock: 1789773, dual: false }],
 			totalSamples: 1764,
 			loopDataOffset,
 			loopSamples: 882,
@@ -243,111 +265,7 @@ describe('nes register conversion', () => {
 	});
 });
 
-describe('appendNesRegisterDiffs', () => {
-	it('writes $4015 before channel regs and reloads length on enable', () => {
-		const previous = new Array(0x16).fill(0);
-		const next = new Array(0x16).fill(0);
-		next[0x0c] = 0x1c;
-		next[0x0e] = 0x05;
-		next[0x0f] = 0x78;
-		next[0x15] = 0x08;
-
-		const commands: number[] = [];
-		appendNesRegisterDiffs(commands, previous, next, 0);
-
-		expect(commands.slice(0, 3)).toEqual([VGM_CMD_NES_APU, 0x15, 0x08]);
-		expect(commands).toContain(0x0c);
-		expect(commands).toContain(0x0e);
-		expect(commands).toContain(0x0f);
-
-		const lengthWrites = [];
-		for (let i = 0; i < commands.length; i += 3) {
-			if (commands[i + 1] === 0x0f) {
-				lengthWrites.push(i);
-			}
-		}
-		expect(lengthWrites.length).toBe(2);
-		expect(lengthWrites[0]!).toBeGreaterThan(0);
-		expect(commands[lengthWrites[1]!]!).toBe(VGM_CMD_NES_APU);
-		expect(commands[lengthWrites[1]! + 1]).toBe(0x0f);
-		expect(commands[lengthWrites[1]! + 2]).toBe(0x78);
-	});
-
-	it('writes a length register again when the capture marks it for reload', () => {
-		const previous = new Array(0x16).fill(0);
-		previous[0x08] = 0;
-		previous[0x0a] = 0x42;
-		previous[0x0b] = 0x78;
-		previous[0x15] = 0x0f;
-		const next = previous.slice();
-		next[0x08] = 0xff;
-
-		const commands: number[] = [];
-		appendNesRegisterDiffs(commands, previous, next, 0, [0x0b]);
-
-		const writes: Array<[number, number]> = [];
-		for (let i = 0; i < commands.length; i += 3) {
-			writes.push([commands[i + 1]!, commands[i + 2]!]);
-		}
-		const linearAt = writes.findIndex(([addr]) => addr === 0x08);
-		const lengthAt = writes.findIndex(([addr]) => addr === 0x0b);
-		expect(writes[linearAt]).toEqual([0x08, 0xff]);
-		expect(lengthAt).toBeGreaterThan(linearAt);
-		expect(writes[lengthAt]).toEqual([0x0b, 0x78]);
-	});
-
-	it('does not rewrite a length register that the capture left unmarked', () => {
-		const previous = new Array(0x16).fill(0);
-		previous[0x08] = 0xff;
-		previous[0x0a] = 0x42;
-		previous[0x0b] = 0x78;
-		previous[0x15] = 0x0f;
-
-		const commands: number[] = [];
-		appendNesRegisterDiffs(commands, previous, previous.slice(), 0, []);
-
-		expect(commands).toEqual([]);
-	});
-});
-
-describe('appendNesDpcmTrigger', () => {
-	it('writes the sample into NES RAM at $C000 and restarts the DMC', () => {
-		const previous = new Array(0x16).fill(0);
-		previous[0x15] = 0x1f;
-		const next = new Array(0x16).fill(0);
-		next[0x10] = 0x0f;
-		next[0x11] = -1;
-		next[0x12] = 0;
-		next[0x13] = 0;
-		next[0x15] = 0x1f;
-
-		const commands: number[] = [];
-		appendNesDpcmTrigger(commands, previous, next, 0, new Uint8Array([0xaa]));
-
-		expect(commands.slice(0, 12)).toEqual([
-			0x67,
-			0x66,
-			0xc2,
-			3,
-			0,
-			0,
-			0,
-			0x00,
-			0xc0,
-			0xaa,
-			VGM_CMD_NES_APU,
-			0x10
-		]);
-		expect(commands).toContain(0x0f);
-		const statusWrites = [];
-		for (let i = 0; i < commands.length; i++) {
-			if (commands[i] === VGM_CMD_NES_APU && commands[i + 1] === 0x15) {
-				statusWrites.push(commands[i + 2]);
-			}
-		}
-		expect(statusWrites).toEqual([0x0f, 0x1f]);
-	});
-
+describe('multi-chip VGM export', () => {
 	it('writes two AY, two NES, and two SAA into one file', () => {
 		const idle = { enabled: false };
 		const ayFrame = (value: number) =>
@@ -363,37 +281,42 @@ describe('appendNesDpcmTrigger', () => {
 			registers: Array.from({ length: 32 }, (_, index) => (index === 0 ? value : 0)),
 			envelopeRetrigger: [false, false] as [boolean, boolean]
 		});
+		const ayCaptures = [0, 1].map((index) => ({
+			frames: [ayFrame(index + 1)],
+			orderIndices: [0],
+			instruments: [],
+			chipFrequency: 1_773_400,
+			interruptFrequency: 50,
+			isYm: false
+		}));
+		const nesCaptures = [0, 1].map((index) => ({
+			frames: [
+				Array.from({ length: 0x16 }, (_, register) => (register === 0 ? index + 1 : 0))
+			],
+			dpcmFrames: [null],
+			lengthReloads: [[]],
+			orderIndices: [0],
+			chipFrequency: 1_789_773,
+			interruptFrequency: 50,
+			songEnded: false
+		}));
+		const saaCaptures = [0, 1].map((index) => ({
+			frames: [saaFrame(0x10 + index)],
+			orderIndices: [0],
+			chipFrequency: 8_000_000,
+			interruptFrequency: 50
+		}));
 		const captured: VgmProjectCapture = {
-			ayCaptures: [0, 1].map((index) => ({
-				frames: [ayFrame(index + 1)],
-				orderIndices: [0],
-				instruments: [],
-				chipFrequency: 1_773_400,
-				interruptFrequency: 50,
-				isYm: false
-			})),
-			nesCaptures: [0, 1].map((index) => ({
-				frames: [
-					Array.from({ length: 0x16 }, (_, register) => (register === 0 ? index + 1 : 0))
-				],
-				dpcmFrames: [null],
-				lengthReloads: [[]],
-				orderIndices: [0],
-				chipFrequency: 1_789_773,
-				interruptFrequency: 50,
-				songEnded: false
-			})),
-			saaCaptures: [0, 1].map((index) => ({
-				frames: [saaFrame(0x10 + index)],
-				orderIndices: [0],
-				chipFrequency: 8_000_000,
-				interruptFrequency: 50
-			})),
+			chips: [
+				{ codec: AY_VGM_CODEC, songIndices: [0, 1], captures: ayCaptures },
+				{ codec: NES_VGM_CODEC, songIndices: [2, 3], captures: nesCaptures },
+				{ codec: SAA_VGM_CODEC, songIndices: [4, 5], captures: saaCaptures }
+			],
 			interruptFrequency: 50,
 			orderIndices: [0],
 			songEnded: true
 		};
-		const bytes = new Uint8Array(encodeCapturedVgm(new Project('Mix'), captured, [0, 1]));
+		const bytes = new Uint8Array(encodeCapturedVgm(new Project('Mix'), captured));
 		const view = new DataView(bytes.buffer);
 		expect(view.getUint32(0x08, true)).toBe(VGM_VERSION_1_71);
 		expect(view.getUint32(0x74, true) & ~VGM_DUAL_CHIP_CLOCK_BIT).toBe(1_773_400);

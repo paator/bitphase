@@ -3,7 +3,7 @@ import type { Song } from '../../../models/song';
 import { ST_MONO_LAYOUT, type TaymMetadata } from './taym-builder';
 
 function resolveTuningTableLabel(song: Song): string | undefined {
-	const index = (song as { tuningTableIndex?: number }).tuningTableIndex;
+	const index = song.tuningTableIndex;
 	if (index === undefined) {
 		return undefined;
 	}
@@ -13,9 +13,7 @@ function resolveTuningTableLabel(song: Song): string | undefined {
 		return option.label;
 	}
 	if (setting?.dynamicOption && setting.dynamicOption.value === index) {
-		return setting.dynamicOption.label({
-			chipFrequency: (song as { chipFrequency?: number }).chipFrequency
-		});
+		return setting.dynamicOption.label({ chipFrequency: song.chipFrequency });
 	}
 	return undefined;
 }
@@ -23,19 +21,18 @@ function resolveTuningTableLabel(song: Song): string | undefined {
 function resolveA4Hz(song: Song): number | undefined {
 	const setting = song.getSchema()?.settings?.find((entry) => entry.key === 'a4TuningHz');
 	const condition = setting?.showWhen;
-	const values = song as unknown as Record<string, unknown>;
-	if (!setting || (condition && values[condition.key] !== condition.value)) {
+	if (!setting || (condition && song.getSetting(condition.key) !== condition.value)) {
 		return undefined;
 	}
-	const a4 = values.a4TuningHz;
-	return typeof a4 === 'number' ? a4 : undefined;
+	return song.a4TuningHz;
 }
 
 function resolveStereoLayout(song: Song): string {
-	if ((song as { stMixing?: boolean }).stMixing) {
+	if (song.getSetting('stMixing') === true) {
 		return ST_MONO_LAYOUT;
 	}
-	return (song as { stereoLayout?: string }).stereoLayout ?? 'ABC';
+	const stereoLayout = song.getSetting('stereoLayout');
+	return typeof stereoLayout === 'string' ? stereoLayout : 'ABC';
 }
 
 export function buildTaymMetadata(project: Project, song: Song): TaymMetadata {

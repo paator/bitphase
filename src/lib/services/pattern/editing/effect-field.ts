@@ -1,9 +1,10 @@
 import { isEffectFieldKey } from '../../../chips/base/channel-effect-columns';
+import type { ChipSchema } from '../../../chips/base/schema';
 import { PatternEffectHandling } from './pattern-effect-handling';
 
 export class EffectField {
-	static isEffectField(fieldKey: string): boolean {
-		return isEffectFieldKey(fieldKey);
+	static isEffectField(fieldKey: string, schema?: ChipSchema): boolean {
+		return isEffectFieldKey(fieldKey, schema);
 	}
 
 	static formatValue(value: unknown): string | null {

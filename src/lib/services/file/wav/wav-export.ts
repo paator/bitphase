@@ -15,6 +15,7 @@ import { downloadFile, sanitizeFilename } from '../../../utils/file-download';
 import type { WavExportSettings } from './wav-export-settings';
 import { defaultWavExportSettings } from './wav-export-settings';
 import JSZip from 'jszip';
+import { DEFAULT_CHIP_TYPE } from '../../../chips/chip-registration';
 
 export type WavExportOptions = {
 	onOutput?: (buffer: ArrayBuffer, filename: string) => void | Promise<void>;
@@ -270,7 +271,7 @@ class WavExportService {
 			}
 		}
 
-		const defaultChip = resolveChip('ay');
+		const defaultChip = resolveChip(DEFAULT_CHIP_TYPE);
 		if (!defaultChip) {
 			throw new Error('No chip available');
 		}

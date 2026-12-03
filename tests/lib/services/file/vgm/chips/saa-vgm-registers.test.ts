@@ -3,27 +3,28 @@ import { SAA_CHIP_SCHEMA, SAA_SAM_CLOCK, resolveSaaTuningTable } from '@/lib/chi
 import { Project } from '@/lib/models/project';
 import { Instrument, Note, NoteName, Pattern, Song } from '@/lib/models/song';
 import { encodeCapturedVgm } from '@/lib/services/file/vgm/vgm-export';
-import { captureVgmProject } from '@/lib/services/file/vgm/vgm-shared-capture';
-import { appendSaaRegisterDiffs, saaRegistersFromState } from '@/lib/services/file/vgm/vgm-saa';
+import { captureVgmProject, capturesFor } from '@/lib/services/file/vgm/vgm-shared-capture';
+import { SAA_VGM_CODEC } from '@/lib/services/file/vgm/chips/saa-vgm-codec';
+import {
+	appendSaaRegisterDiffs,
+	saaRegistersFromState
+} from '@/lib/services/file/vgm/chips/saa-vgm-registers';
 import {
 	SAA_REG_ENABLE,
 	SAA_REG_ENVELOPE_0,
 	SAA_REG_NOISE_CLOCK,
 	SAA_REG_TONE_MIXER
-} from '../../../../../public/saa/saa-constants.js';
+} from '../../../../../../public/saa/saa-constants.js';
 import SaaAudioDriver, {
 	resolveSaaHardwareState
-} from '../../../../../public/saa/saa-audio-driver.js';
-import SaaVirtualChannelMixer from '../../../../../public/saa/saa-virtual-channel-mixer.js';
-import SaaRegisterState from '../../../../../public/saa/saa-register-state.js';
-import SaaState from '../../../../../public/saa/saa-state.js';
-import { saaPeriodFromCode } from '../../../../../public/saa/saa-levels.js';
-import TrackerPatternProcessor from '../../../../../public/tracker/tracker-pattern-processor.js';
-import {
-	VGM_CMD_SAA1099,
-	VGM_HEADER_SIZE,
-	VGM_VERSION_1_71
-} from '@/lib/services/file/vgm/vgm-encoder';
+} from '../../../../../../public/saa/saa-audio-driver.js';
+import SaaVirtualChannelMixer from '../../../../../../public/saa/saa-virtual-channel-mixer.js';
+import SaaRegisterState from '../../../../../../public/saa/saa-register-state.js';
+import SaaState from '../../../../../../public/saa/saa-state.js';
+import { saaPeriodFromCode } from '../../../../../../public/saa/saa-levels.js';
+import TrackerPatternProcessor from '../../../../../../public/tracker/tracker-pattern-processor.js';
+import { VGM_HEADER_SIZE, VGM_VERSION_1_71 } from '@/lib/services/file/vgm/vgm-encoder';
+import { VGM_CMD_SAA1099 } from '@/lib/services/file/vgm/chips/saa-vgm-commands';
 
 const ROWS = 4;
 const SPEED = 1;
@@ -126,20 +127,23 @@ describe('saa vgm registers', () => {
 describe('saa vgm capture', () => {
 	it('logs an A4 square as SAA1099 register writes', async () => {
 		const project = createSaaProject();
-		const captured = await captureVgmProject(project, [], [], { saaModules: saaModules() }, [
-			0
-		]);
-		const frame = captured.saaCaptures[0]?.frames[0];
+		const captured = await captureVgmProject(
+			project,
+			[{ codec: SAA_VGM_CODEC, songIndices: [0] }],
+			{ modules: { saa: saaModules() } }
+		);
+		const capture = capturesFor(captured, SAA_VGM_CODEC)[0];
+		const frame = capture?.frames[0];
 		const packed = resolveSaaTuningTable(SAA_SAM_CLOCK, 440)[45]!;
 
-		expect(captured.saaCaptures[0]?.frames).toHaveLength(ROWS);
-		expect(captured.saaCaptures[0]?.chipFrequency).toBe(SAA_SAM_CLOCK);
+		expect(capture?.frames).toHaveLength(ROWS);
+		expect(capture?.chipFrequency).toBe(SAA_SAM_CLOCK);
 		expect(frame?.registers[0]).toBe(0xff);
 		expect(frame?.registers[8]).toBe(packed & 0xff);
 		expect(frame?.registers[16] & 0x0f).toBe((packed >> 8) & 7);
 		expect(frame?.registers[SAA_REG_TONE_MIXER] & 0x01).toBe(1);
 
-		const buffer = encodeCapturedVgm(project, captured, []);
+		const buffer = encodeCapturedVgm(project, captured);
 		const bytes = new Uint8Array(buffer);
 		const view = new DataView(buffer);
 		expect(view.getUint32(0x08, true)).toBe(VGM_VERSION_1_71);

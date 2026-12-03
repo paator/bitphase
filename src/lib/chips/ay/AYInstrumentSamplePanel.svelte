@@ -17,6 +17,7 @@
 	import type { AyInstrumentFields } from './instrument';
 	import {
 		buildWaveformPeaksFromUint8MonoWithLut,
+		sampleByteToDisplayFloat,
 		type AyChipVariant
 	} from './ay-sample-lut';
 	import { resolveAyChipVariant } from './sid-waveform-volume';
@@ -78,6 +79,11 @@
 		regionEnd = sampleBounds?.end ?? 0;
 		loopStart = sampleBounds?.loopStart ?? 0;
 		loopEnabled = resolveSampleLoopEnabled(instrument);
+	});
+
+	const sampleToDisplay = $derived.by(() => {
+		const variant = chipVariant;
+		return (sampleValue: number) => sampleByteToDisplayFloat(sampleValue, variant);
 	});
 
 	$effect(() => {
@@ -334,7 +340,7 @@
 			<AudioSampleRegionEditor
 				peaks={previewPeaks}
 				sampleData={decodedSample.data}
-				{chipVariant}
+				{sampleToDisplay}
 				height={previewHeight}
 				totalSamples={decodedSample.data.length}
 				bind:regionStart

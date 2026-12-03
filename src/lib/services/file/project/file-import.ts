@@ -1,9 +1,9 @@
 import type { Chip } from '../../../chips/types';
-import { loadVT2File, loadPT3File } from '../modules/vt-converter';
-import { isTaymBuffer, loadTaymFile } from '../taym/taym-import';
-import { isPsgBuffer, loadPsgFile } from '../ay/psg-import';
-import { isFtmBuffer, loadFtmFile } from '../nes/ftm-import';
-import { isEtrackerBuffer, loadEtrackerFile } from '../saa/etracker-import';
+import {
+	findModuleImporter,
+	moduleImportAccept,
+	unknownModuleMessage
+} from '../module-importers';
 import { Project, Table, normalizeInitialSpeed, normalizeTempo } from '../../../models/project';
 import {
 	Song,
@@ -13,16 +13,14 @@ import {
 	Note,
 	Effect,
 	NoteName,
-	EffectType,
 	Instrument,
 	InstrumentRow,
 	DEFAULT_PATTERN_LENGTH
 } from '../../../models/song';
-import { isValidInstrumentSampleByteLength } from '../../../utils/audio-sample-decode';
-import { normalizeSamplePlaybackBounds } from '../../../chips/ay/sample-region';
-import { normalizeNesInstrumentRow } from '../../../chips/nes/instrument';
-import { copyNesDpcmFields, normalizeDpcmSamples } from '../../../chips/nes/dpcm';
 import type { ChipSchema } from '../../../chips/base/schema';
+import { parseInstrumentMacros } from '../../../chips/base/instrument-macros';
+import { LEGACY_CHIP_TYPE, LEGACY_CHANNEL_LABELS } from '../../../chips/chip-registration';
+import { getInstrumentSpec } from '../../../chips/instrument-registry';
 import {
 	computeEffectiveChannelLabels,
 	normalizeVirtualChannelMap,
@@ -35,16 +33,59 @@ import {
 	resolveChannelEffectColumnCount,
 	syncSharedEffectColumnLayout
 } from '../../../chips/base/channel-effect-columns';
-import { saaMigrateLegacyEnvelope } from '../../../../../public/saa/saa-levels.js';
 import {
 	migrateLegacyInstrument,
 	type LegacyInstrument
 } from '../../../services/instrument/instrument-legacy-migration';
 import { parseHexColor } from '../../../utils/hex-color';
 
-function reconstructProject(data: any, getChip: (chipType: string) => Chip | null): Project {
-	const songs = data.songs?.map((songData: any) => reconstructSong(songData, getChip)) || [];
-	const tables = data.tables?.map((tableData: any) => reconstructTable(tableData)) || [];
+type FileRecord = Record<string, unknown>;
+
+function isFileRecord(value: unknown): value is FileRecord {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function fileRecord(value: unknown): FileRecord {
+	if (!isFileRecord(value)) {
+		throw new Error('Project file is not an object');
+	}
+	return value;
+}
+
+function recordList(value: unknown): FileRecord[] | undefined {
+	if (!Array.isArray(value)) return undefined;
+	return value.map((item) => {
+		if (!isFileRecord(item)) {
+			throw new TypeError('Expected an object in the project file');
+		}
+		return item;
+	});
+}
+
+function text(value: unknown, fallback = ''): string {
+	return typeof value === 'string' ? value : fallback;
+}
+
+function numberValue(value: unknown, fallback: number): number {
+	return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+function numberRecord(value: unknown): Record<number, number> {
+	if (!isFileRecord(value)) return {};
+	const result: Record<number, number> = {};
+	for (const [key, entry] of Object.entries(value)) {
+		const index = Number(key);
+		if (Number.isInteger(index) && typeof entry === 'number') {
+			result[index] = entry;
+		}
+	}
+	return result;
+}
+
+function reconstructProject(data: FileRecord, getChip: (chipType: string) => Chip | null): Project {
+	const songRecords = recordList(data.songs) ?? [];
+	const songs = songRecords.map((songData) => reconstructSong(songData, getChip));
+	const tables = recordList(data.tables)?.map((tableData) => reconstructTable(tableData)) ?? [];
 
 	const patternOrderColors =
 		typeof data.patternOrderColors === 'object' && data.patternOrderColors !== null
@@ -57,24 +98,27 @@ function reconstructProject(data: any, getChip: (chipType: string) => Chip | nul
 			: {};
 
 	let instruments: Instrument[] = [];
-	if (data.instruments && Array.isArray(data.instruments) && data.instruments.length > 0) {
-		instruments = data.instruments.map((instData: any) => reconstructInstrument(instData));
-	} else if (data.songs?.[0]?.instruments && Array.isArray(data.songs[0].instruments)) {
-		instruments = data.songs[0].instruments.map((instData: any) =>
-			reconstructInstrument(instData)
-		);
+	const instrumentRecords = recordList(data.instruments);
+	const legacyInstrumentRecords = recordList(songRecords[0]?.instruments);
+	if (instrumentRecords && instrumentRecords.length > 0) {
+		instruments = instrumentRecords.map((instData) => reconstructInstrument(instData));
+	} else if (legacyInstrumentRecords && legacyInstrumentRecords.length > 0) {
+		instruments = legacyInstrumentRecords.map((instData) => reconstructInstrument(instData));
 	}
 	if (instruments.length === 0) {
 		instruments = [new Instrument('01', 'Instrument 01')];
 	}
 
-	const legacySong = data.songs?.[0];
+	const legacySong = songRecords[0];
+	const patternOrder = Array.isArray(data.patternOrder)
+		? data.patternOrder.filter((id): id is number => typeof id === 'number')
+		: [0];
 	const project = new Project(
-		data.name || '',
-		data.author || '',
+		text(data.name),
+		text(data.author),
 		songs,
-		data.loopPointId || 0,
-		data.patternOrder || [0],
+		numberValue(data.loopPointId, 0),
+		patternOrder,
 		tables.length > 0 ? tables : [new Table(0, [], 0, 'Table 1')],
 		patternOrderColors,
 		instruments,
@@ -84,23 +128,27 @@ function reconstructProject(data: any, getChip: (chipType: string) => Chip | nul
 	return project;
 }
 
-function reconstructTable(data: any): Table {
+function reconstructTable(data: FileRecord): Table {
+	const id = numberValue(data.id, 0);
+	const rows = Array.isArray(data.rows)
+		? data.rows.filter((row): row is number => typeof row === 'number')
+		: [];
 	return new Table(
-		data.id ?? 0,
-		data.rows || [],
-		data.loop || 0,
-		data.name || `Table ${((data.id ?? 0) + 1).toString(36).toUpperCase()}`,
+		id,
+		rows,
+		numberValue(data.loop, 0),
+		text(data.name, `Table ${(id + 1).toString(36).toUpperCase()}`),
 		data.additive === true
 	);
 }
 
-function reconstructSong(data: any, getChip: (chipType: string) => Chip | null): Song {
-	const chip = data.chipType ? getChip(data.chipType) : null;
+function reconstructSong(data: FileRecord, getChip: (chipType: string) => Chip | null): Song {
+	const chip = typeof data.chipType === 'string' ? getChip(data.chipType) : null;
 	const schema = chip?.schema;
 	const song = new Song(schema);
 
-	const rawVirtualChannelMap: Record<number, number> = data.virtualChannelMap ?? {};
-	const hwLabels = schema?.channelLabels ?? ['A', 'B', 'C'];
+	const rawVirtualChannelMap = numberRecord(data.virtualChannelMap);
+	const hwLabels = schema?.channelLabels ?? LEGACY_CHANNEL_LABELS;
 	const virtualChannelMap = normalizeVirtualChannelMap(rawVirtualChannelMap, hwLabels.length);
 	song.virtualChannelMap = virtualChannelMap;
 	song.virtualChannelRoles = normalizeVirtualChannelRoles(
@@ -113,7 +161,8 @@ function reconstructSong(data: any, getChip: (chipType: string) => Chip | null):
 	const effectiveLabels = computeEffectiveChannelLabels(hwLabels, virtualChannelMap);
 	const storedChannelCount = storedVirtualChannelTotal(hwLabels.length, rawVirtualChannelMap);
 
-	song.patterns = data.patterns?.map((patternData: any) => {
+	const patternRecords = recordList(data.patterns);
+	song.patterns = patternRecords?.map((patternData) => {
 		const pattern = reconstructPattern(patternData, schema, effectiveLabels);
 		if (
 			patternData.channels &&
@@ -133,28 +182,28 @@ function reconstructSong(data: any, getChip: (chipType: string) => Chip | null):
 		return pattern;
 	}) || [new Pattern(0, DEFAULT_PATTERN_LENGTH, schema)];
 	syncSharedEffectColumnLayout(song.patterns);
-	song.tuningTable = data.tuningTable || song.tuningTable;
-	song.chipType = data.chipType;
-	const songRecord = song as unknown as Record<string, unknown>;
+	if (Array.isArray(data.tuningTable) && data.tuningTable.every((entry) => typeof entry === 'number')) {
+		song.tuningTable = data.tuningTable;
+	}
+	if (typeof data.chipType === 'string') {
+		song.chipType = data.chipType;
+	}
 	schema?.settings
 		?.filter((s) => s.group === 'chip' && s.key)
 		.forEach((s) => {
-			songRecord[s.key] = data[s.key] ?? s.defaultValue;
+			song.setSetting(s.key, data[s.key] ?? s.defaultValue);
 		});
-	if (songRecord.interruptFrequency === undefined) {
-		songRecord.interruptFrequency = 50;
+	if (song.interruptFrequency === undefined) {
+		song.interruptFrequency = 50;
 	}
-	if (schema?.defaultTuningTable && !data.tuningTable) {
+	if (schema?.defaultTuningTable && !Array.isArray(data.tuningTable)) {
 		song.tuningTable = schema.defaultTuningTable;
 	}
-	if (schema?.defaultChipVariant !== undefined && songRecord.chipVariant === undefined) {
-		songRecord.chipVariant = schema.defaultChipVariant;
-	}
-	if (songRecord.chipVariant === 'ST') {
-		songRecord.stMixing = true;
+	if (schema?.defaultChipVariant !== undefined && song.chipVariant === undefined) {
+		song.chipVariant = schema.defaultChipVariant;
 	}
 	if (schema?.normalizeSettings) {
-		Object.assign(songRecord, schema.normalizeSettings(songRecord));
+		song.applySettings(schema.normalizeSettings(song.settingValues()));
 	}
 	const loadedDefaultPatternLength = data.defaultPatternLength;
 	song.defaultPatternLength =
@@ -167,15 +216,16 @@ function reconstructSong(data: any, getChip: (chipType: string) => Chip | null):
 }
 
 function reconstructPattern(
-	data: any,
+	data: FileRecord,
 	schema?: ChipSchema,
 	effectiveChannelLabels?: string[]
 ): Pattern {
-	const length = data.length ?? DEFAULT_PATTERN_LENGTH;
-	const pattern = new Pattern(data.id ?? 0, length, schema, effectiveChannelLabels);
-	const channelLabels = effectiveChannelLabels ?? schema?.channelLabels ?? ['A', 'B', 'C'];
-	if (data.channels) {
-		pattern.channels = data.channels.map((channelData: any, index: number) =>
+	const length = numberValue(data.length, DEFAULT_PATTERN_LENGTH);
+	const pattern = new Pattern(numberValue(data.id, 0), length, schema, effectiveChannelLabels);
+	const channelLabels = effectiveChannelLabels ?? schema?.channelLabels ?? LEGACY_CHANNEL_LABELS;
+	const channelRecords = recordList(data.channels);
+	if (channelRecords) {
+		pattern.channels = channelRecords.map((channelData, index) =>
 			reconstructChannel(
 				channelData,
 				channelLabels[index] ?? String.fromCharCode(65 + index),
@@ -183,21 +233,24 @@ function reconstructPattern(
 			)
 		);
 	}
-	if (data.patternRows && data.patternRows.length > 0) {
-		pattern.patternRows = data.patternRows.map((rowData: any) =>
+	const patternRowRecords = recordList(data.patternRows);
+	if (patternRowRecords && patternRowRecords.length > 0) {
+		pattern.patternRows = patternRowRecords.map((rowData) =>
 			reconstructPatternRow(rowData, schema)
 		);
 	}
 	return pattern;
 }
 
-function reconstructChannel(data: any, label: string, schema?: ChipSchema): Channel {
-	const channel = new Channel(data.rows?.length || 64, label, schema?.fields);
-	if (data.rows) {
-		channel.rows = data.rows.map((rowData: any) => reconstructRow(rowData, schema));
+function reconstructChannel(data: FileRecord, label: string, schema?: ChipSchema): Channel {
+	const rowRecords = recordList(data.rows);
+	const channel = new Channel(rowRecords?.length || 64, label, schema?.fields);
+	if (rowRecords) {
+		channel.rows = rowRecords.map((rowData) => reconstructRow(rowData, schema));
 	}
 	channel.effectColumnCount = resolveChannelEffectColumnCount({
-		effectColumnCount: data.effectColumnCount,
+		effectColumnCount:
+			typeof data.effectColumnCount === 'number' ? data.effectColumnCount : undefined,
 		rows: channel.rows
 	});
 	for (const row of channel.rows) {
@@ -206,315 +259,93 @@ function reconstructChannel(data: any, label: string, schema?: ChipSchema): Chan
 	return channel;
 }
 
-function reconstructRow(data: any, schema?: ChipSchema): Row {
-	const row = new Row(schema?.fields, data);
-	row.note = data.note ? reconstructNote(data.note) : new Note();
-	row.effects = data.effects?.map((effectData: any) =>
-		effectData ? reconstructEffect(effectData) : null
-	) || [null];
+function reconstructRow(data: FileRecord, schema?: ChipSchema): Row {
+	const row = new Row(schema?.fields, data as Partial<Row>);
+	const note = isFileRecord(data.note) ? reconstructNote(data.note) : null;
+	row.note = note ?? new Note();
+	row.effects = Array.isArray(data.effects)
+		? data.effects.map((effectData) => {
+				const effect = isFileRecord(effectData) ? reconstructEffect(effectData) : null;
+				return effect;
+			})
+		: [null];
 	return row;
 }
 
-function reconstructNote(data: any): Note {
-	return new Note(data.name ?? NoteName.None, data.octave ?? 0);
+function reconstructNote(data: FileRecord): Note {
+	const name = typeof data.name === 'number' ? data.name : NoteName.None;
+	return new Note(name as NoteName, numberValue(data.octave, 0));
 }
 
-function reconstructEffect(data: any): Effect {
-	return new Effect(data.effect ?? 0, data.delay ?? 0, data.parameter ?? 0, data.tableIndex);
+function reconstructEffect(data: FileRecord): Effect {
+	return new Effect(
+		numberValue(data.effect, 0),
+		numberValue(data.delay, 0),
+		numberValue(data.parameter, 0),
+		typeof data.tableIndex === 'number' ? data.tableIndex : undefined
+	);
 }
 
-function reconstructPatternRow(data: any, schema?: ChipSchema): any {
+function reconstructPatternRow(data: FileRecord, schema?: ChipSchema): Pattern['patternRows'][number] {
 	const result: Record<string, unknown> = {};
+	const write = (key: string, value: unknown, migrate?: (loaded: unknown) => unknown) => {
+		if (key.toLowerCase().includes('effect') && isFileRecord(value)) {
+			result[key] = reconstructEffect(value);
+			return;
+		}
+		result[key] = migrate ? migrate(value) : value;
+	};
 	if (schema?.globalFields) {
-		for (const key of Object.keys(schema.globalFields)) {
+		for (const [key, field] of Object.entries(schema.globalFields)) {
 			if (data[key] !== undefined) {
-				if (key.toLowerCase().includes('effect') && data[key]) {
-					result[key] = reconstructEffect(data[key]);
-				} else if (
-					schema?.chipType === 'saa' &&
-					(key === 'env0' || key === 'env1') &&
-					typeof data[key] === 'number'
-				) {
-					result[key] = saaMigrateLegacyEnvelope(data[key]);
-				} else {
-					result[key] = data[key];
-				}
+				write(key, data[key], field.migrateLoadedValue);
 			}
 		}
 	}
 	for (const key of Object.keys(data)) {
 		if (result[key] === undefined) {
-			if (key.toLowerCase().includes('effect') && data[key]) {
-				result[key] = reconstructEffect(data[key]);
-			} else {
-				result[key] = data[key];
-			}
+			write(key, data[key]);
 		}
 	}
-	return result;
+	return result as Pattern['patternRows'][number];
 }
 
-function reconstructInstrument(data: any): Instrument {
+function reconstructInstrument(data: FileRecord): Instrument {
 	let id: string;
 	if (typeof data.id === 'string') {
 		id = data.id;
 	} else {
-		const numId = data.id ?? 1;
+		const numId = typeof data.id === 'number' ? data.id : 1;
 		id = numId.toString(36).toUpperCase().padStart(2, '0');
 	}
-	const instrument = new Instrument(
-		id,
-		data.name ?? '',
-		typeof data.chipType === 'string' ? data.chipType : 'ay'
-	);
+	const chipType = typeof data.chipType === 'string' ? data.chipType : LEGACY_CHIP_TYPE;
+	const spec = getInstrumentSpec(chipType);
+	const instrument = new Instrument(id, text(data.name), chipType);
 	if (typeof data.color === 'string') {
 		const color = parseHexColor(data.color);
 		if (color) instrument.color = color;
 	}
-	const legacy: LegacyInstrument = { ...instrument };
-	if (data.rows) {
-		legacy.rows = data.rows.map((rowData: any) =>
-			reconstructInstrumentRow(rowData, instrument.chipType)
+	const legacy: LegacyInstrument = { ...instrument, ...spec.readPayload(data) };
+	if (Array.isArray(data.rows)) {
+		legacy.rows = data.rows.map(
+			(rowData) =>
+				new InstrumentRow(spec.normalizeLegacyRow(isFileRecord(rowData) ? rowData : {}))
 		);
 	}
 	if (typeof data.loop === 'number') {
 		legacy.loop = data.loop;
 	}
-	if (typeof data.timerLoop === 'number') {
-		legacy.timerLoop = data.timerLoop;
-	}
-	if (data.timerRows) {
-		legacy.timerRows = data.timerRows.map(
-			(row: {
-				sid?: boolean;
-				syncbuzzer?: boolean;
-				fm?: boolean;
-				envFm?: boolean;
-				fmOffsetMode?: 'semitone' | 'period';
-				detune?: number;
-				semitone?: number;
-				timerWaveform?: number[];
-				timerWaveformLoop?: number;
-				fmWaveform?: number[];
-				fmWaveformLoop?: number;
-				envFmWaveform?: number[];
-				envFmWaveformLoop?: number;
-				timerPwmDuty?: number;
-				timerPwmSweepMin?: number;
-				timerPwmSweep?: number;
-			}) => {
-				const timerRow: {
-					sid: boolean;
-					syncbuzzer?: boolean;
-					fm?: boolean;
-					envFm?: boolean;
-					fmOffsetMode?: 'semitone' | 'period';
-					detune?: number;
-					semitone?: number;
-					timerWaveform?: number[];
-					timerWaveformLoop?: number;
-					fmWaveform?: number[];
-					fmWaveformLoop?: number;
-					envFmWaveform?: number[];
-					envFmWaveformLoop?: number;
-					timerPwmDuty?: number;
-					timerPwmSweepMin?: number;
-					timerPwmSweep?: number;
-				} = {
-					sid: row.sid ?? false,
-					syncbuzzer: row.syncbuzzer ?? false,
-					fm: row.fm ?? false,
-					envFm: row.envFm ?? false,
-					fmOffsetMode: row.fmOffsetMode === 'period' ? 'period' : 'semitone'
-				};
-				if (row.detune !== undefined) timerRow.detune = row.detune;
-				if (row.semitone !== undefined) timerRow.semitone = row.semitone;
-				if (row.timerWaveform) timerRow.timerWaveform = [...row.timerWaveform];
-				if (row.timerWaveformLoop !== undefined) {
-					timerRow.timerWaveformLoop = row.timerWaveformLoop;
-				}
-				if (row.fmWaveform) timerRow.fmWaveform = [...row.fmWaveform];
-				if (row.fmWaveformLoop !== undefined) {
-					timerRow.fmWaveformLoop = row.fmWaveformLoop;
-				}
-				if (row.envFmWaveform) timerRow.envFmWaveform = [...row.envFmWaveform];
-				if (row.envFmWaveformLoop !== undefined) {
-					timerRow.envFmWaveformLoop = row.envFmWaveformLoop;
-				}
-				if (row.timerPwmDuty !== undefined) timerRow.timerPwmDuty = row.timerPwmDuty;
-				if (row.timerPwmSweepMin !== undefined)
-					timerRow.timerPwmSweepMin = row.timerPwmSweepMin;
-				if (row.timerPwmSweep !== undefined) timerRow.timerPwmSweep = row.timerPwmSweep;
-				return timerRow;
-			}
-		);
-	}
-	if (data.macros && typeof data.macros === 'object') {
-		const macros: Record<
-			string,
-			{ values: (boolean | number)[]; loop: number; release?: number }
-		> = {};
-		for (const [macroId, macro] of Object.entries(data.macros as Record<string, unknown>)) {
-			if (!macro || typeof macro !== 'object') continue;
-			const record = macro as { values?: unknown; loop?: unknown; release?: unknown };
-			if (!Array.isArray(record.values)) continue;
-			const release = typeof record.release === 'number' ? record.release : undefined;
-			macros[macroId] = {
-				values: record.values.map((value) =>
-					typeof value === 'boolean' || typeof value === 'number' ? value : 0
-				),
-				loop: typeof record.loop === 'number' ? record.loop : 0,
-				...(release !== undefined && release >= 0 ? { release } : {})
-			};
-		}
-		if (Object.keys(macros).length > 0) {
-			legacy.macros = macros;
-		}
-	}
-	if (data.timerMacros && typeof data.timerMacros === 'object') {
-		const timerMacros: Record<
-			string,
-			{ values: (boolean | number | string)[]; loop: number; release?: number }
-		> = {};
-		for (const [macroId, macro] of Object.entries(
-			data.timerMacros as Record<string, unknown>
-		)) {
-			if (!macro || typeof macro !== 'object') continue;
-			const record = macro as { values?: unknown; loop?: unknown; release?: unknown };
-			if (!Array.isArray(record.values)) continue;
-			const release = typeof record.release === 'number' ? record.release : undefined;
-			timerMacros[macroId] = {
-				values: record.values.map((value) =>
-					typeof value === 'boolean' ||
-					typeof value === 'number' ||
-					typeof value === 'string'
-						? value
-						: 0
-				),
-				loop: typeof record.loop === 'number' ? record.loop : 0,
-				...(release !== undefined && release >= 0 ? { release } : {})
-			};
-		}
-		if (Object.keys(timerMacros).length > 0) {
-			legacy.timerMacros = timerMacros;
-		}
-	}
-	const extended = legacy as LegacyInstrument & {
-		timerPwmDuty?: number;
-		timerPwmSweepMin?: number;
-		timerPwmSweep?: number;
-		timerPwmPreserveOnNewNote?: boolean;
-		timerPwmReverseSweep?: boolean;
-		timerPwmSweepStartPhase?: number;
-		timerPwmSweepShape?: string;
-	};
-	if (data.timerPwmDuty !== undefined) extended.timerPwmDuty = data.timerPwmDuty;
-	if (data.timerPwmSweepMin !== undefined) extended.timerPwmSweepMin = data.timerPwmSweepMin;
-	if (data.timerPwmSweep !== undefined) extended.timerPwmSweep = data.timerPwmSweep;
-	if (data.timerPwmPreserveOnNewNote !== undefined) {
-		extended.timerPwmPreserveOnNewNote = data.timerPwmPreserveOnNewNote === true;
-	}
-	if (data.timerPwmSweepStartPhase !== undefined) {
-		extended.timerPwmSweepStartPhase = data.timerPwmSweepStartPhase;
-	}
-	if (data.timerPwmReverseSweep !== undefined) {
-		extended.timerPwmReverseSweep = data.timerPwmReverseSweep === true;
-	}
-	if (data.timerPwmSweepShape !== undefined) {
-		extended.timerPwmSweepShape = data.timerPwmSweepShape as typeof extended.timerPwmSweepShape;
-	}
-	const withSample = extended as typeof extended & {
-		sampleData?: number[];
-		sampleRate?: number;
-		sampleStart?: number;
-		sampleEnd?: number;
-		sampleLoopStart?: number;
-		sampleLength?: number;
-		sampleLoopEnabled?: boolean;
-		sampleLoop?: number;
-	};
-	if (Array.isArray(data.sampleData) && data.sampleData.length > 0) {
-		const sampleBytes = data.sampleData.map((value: number) => value & 0xff);
-		if (isValidInstrumentSampleByteLength(sampleBytes.length)) {
-			withSample.sampleData = sampleBytes;
-		}
-	}
-	if (typeof data.sampleRate === 'number' && data.sampleRate > 0) {
-		withSample.sampleRate = data.sampleRate;
-	}
-	const dpcmTarget = withSample as typeof withSample & {
-		dpcmSamples?: { name: string; data: number[] }[];
-		dpcmAssignments?: ({
-			sampleIndex: number;
-			pitch: number;
-			loop: boolean;
-			delta: number;
-		} | null)[];
-	};
-	if (Array.isArray(data.dpcmSamples)) {
-		copyNesDpcmFields(
-			{
-				dpcmSamples: normalizeDpcmSamples(data.dpcmSamples),
-				dpcmAssignments: data.dpcmAssignments
-			},
-			dpcmTarget
-		);
-	}
-	if (withSample.sampleData?.length) {
-		const bounds = normalizeSamplePlaybackBounds({
-			sampleData: withSample.sampleData,
-			sampleStart: data.sampleStart ?? data.sampleLoop,
-			sampleEnd: data.sampleEnd,
-			sampleLoopStart: data.sampleLoopStart ?? data.sampleLoop,
-			sampleLength: data.sampleLength,
-			sampleLoop: data.sampleLoop
-		});
-		if (bounds) {
-			withSample.sampleStart = bounds.start;
-			withSample.sampleEnd = bounds.end;
-			withSample.sampleLoopStart = bounds.loopStart;
-		}
-		if (data.sampleLoopEnabled === false) {
-			withSample.sampleLoopEnabled = false;
-		} else {
-			withSample.sampleLoopEnabled = true;
-		}
+	const macros = parseInstrumentMacros(data.macros);
+	if (macros) {
+		legacy.macros = macros;
 	}
 	return migrateLegacyInstrument(legacy);
 }
 
-function reconstructInstrumentRow(data: any, chipType?: string): InstrumentRow {
-	const rowData = data ?? {};
-	switch (chipType) {
-		case 'nes':
-			return new InstrumentRow(normalizeNesInstrumentRow(rowData));
-		case 'saa':
-			return new InstrumentRow({ ...rowData });
-		case 'ay':
-		default:
-			return new InstrumentRow({
-				tone: rowData.tone ?? false,
-				noise: rowData.noise ?? false,
-				envelope: rowData.envelope ?? false,
-				toneAdd: rowData.toneAdd ?? 0,
-				noiseAdd: rowData.noiseAdd ?? 0,
-				envelopeAdd: rowData.envelopeAdd ?? 0,
-				envelopeAccumulation: rowData.envelopeAccumulation ?? false,
-				volume: rowData.volume ?? 0,
-				loop: rowData.loop ?? false,
-				amplitudeSliding: rowData.amplitudeSliding ?? false,
-				amplitudeSlideUp: rowData.amplitudeSlideUp ?? false,
-				toneAccumulation: rowData.toneAccumulation ?? false,
-				noiseAccumulation: rowData.noiseAccumulation ?? false,
-				envelopeShape: rowData.envelopeShape ?? 0,
-				retriggerEnvelope: rowData.retriggerEnvelope ?? false
-			});
-	}
-}
-
 export class FileImportService {
 	static reconstructFromJson(json: string, getChip?: (chipType: string) => Chip | null): Project {
-		const data = JSON.parse(json);
+		const parsed: unknown = JSON.parse(json);
+		const data = fileRecord(parsed);
 		const resolveChip =
 			getChip ??
 			((type: string) => {
@@ -555,7 +386,7 @@ export class FileImportService {
 		try {
 			const input = document.createElement('input');
 			input.type = 'file';
-			input.accept = '.pt3,.vt2,.taym,.psg,.ftm,.0cc,.dnm,.cop,.etc,.saa,.sng,.m';
+			input.accept = moduleImportAccept();
 			input.style.display = 'none';
 
 			document.body.appendChild(input);
@@ -578,31 +409,11 @@ export class FileImportService {
 						const header = String.fromCharCode(
 							...bytes.slice(0, Math.min(32, bytes.length))
 						);
-						const isPT3 =
-							header.startsWith('ProTracker 3.') ||
-							header.startsWith('Vortex Tracker II');
-						const isVT2 = header.startsWith('[Module]');
-						const isTaym = isTaymBuffer(buffer);
-						const isPsg = isPsgBuffer(buffer);
-						const isFtm = isFtmBuffer(buffer);
-						const isEtracker = isEtrackerBuffer(buffer);
-						if (!isPT3 && !isVT2 && !isTaym && !isPsg && !isFtm && !isEtracker) {
-							throw new Error(
-								'Unknown format. Expected PT3, VT2, TAYM, PSG, FTM, 0CC, DNM or E-Tracker module (.pt3, .vt2, .taym, .psg, .ftm, .0cc, .dnm, .cop, .etc, .saa, .sng, .m).'
-							);
+						const importer = findModuleImporter(buffer, header);
+						if (!importer) {
+							throw new Error(unknownModuleMessage());
 						}
-						const project = isEtracker
-							? await loadEtrackerFile(file)
-							: isFtm
-							? await loadFtmFile(file)
-							: isTaym
-								? await loadTaymFile(file)
-								: isPsg
-									? await loadPsgFile(file)
-									: isPT3
-										? await loadPT3File(file)
-										: await loadVT2File(file);
-						resolve(project);
+						resolve(await importer.load(file));
 					} catch (error) {
 						console.error('Error loading module file:', error);
 						reject(error);

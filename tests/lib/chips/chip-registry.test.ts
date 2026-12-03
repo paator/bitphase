@@ -1,10 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { CHIP_TYPES } from '../../../src/lib/chips/chip-registration';
 import { getAllChips, getChipByType } from '../../../src/lib/chips/registry';
-import {
-	ensureCoreRegistry,
-	getChipByType as getCoreChipByType
-} from '../../../src/lib/chips/registry-core';
+import { getCoreChipByType } from '../../../src/lib/chips/registry-core';
 
 describe('chip registry', () => {
 	it('full registry lists every CHIP_TYPES entry', () => {
@@ -15,8 +12,7 @@ describe('chip registry', () => {
 		expect(types.size).toBe(CHIP_TYPES.length);
 	});
 
-	it('full getChipByType matches core getChipByType for identity fields', async () => {
-		await ensureCoreRegistry();
+	it('full getChipByType matches core getChipByType for identity fields', () => {
 		for (const t of CHIP_TYPES) {
 			const full = getChipByType(t);
 			const core = getCoreChipByType(t);

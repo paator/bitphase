@@ -6,16 +6,26 @@ import type { ChipRenderer, ChipRendererBinding } from './base/renderer';
 import type { ResourceLoader } from './base/resource-loader';
 import type { Component } from 'svelte';
 import type { ChipPlaybackDebugSpec } from './base/playback-debug';
-import type { PianoEffectGesture } from './base/piano-effect-gesture';
-import type { PatternColumnTooltip } from './base/column-tooltip';
 
-import type { Instrument } from '../models/song';
+export type ChipViewModule = { default: Component<any> };
+import type { PianoEffectGesture } from './base/piano-effect-gesture';
+import type { ChipInstrumentSpec } from './base/instrument-spec';
+import type { ChannelHeaderRouteProvider } from './base/header-route';
+import type { AutoEnvelopeStrategy } from './base/auto-envelope';
+import type { ChipEditorHints } from './base/editor-hints';
+
 import type { GenericPattern } from '../models/song/generic';
 import type { EffectLike } from '../utils/type-guards';
+
+export interface ChipNewSongOption {
+	label: string;
+	examples: string;
+}
 
 export interface Chip {
 	type: string;
 	name: string;
+	newSong: ChipNewSongOption;
 	wasmUrl: string;
 	audioSlotKind: string;
 	processorMap: (chip: Chip) => ChipProcessor;
@@ -25,24 +35,17 @@ export interface Chip {
 	createRenderer: (loader?: ResourceLoader, binding?: ChipRendererBinding) => ChipRenderer;
 	instrumentEditor?: Component<any>;
 	previewRow?: Component<any>;
+	loadInstrumentEditor?: () => Promise<ChipViewModule>;
+	loadPreviewRow?: () => Promise<ChipViewModule>;
 	playbackDebug?: ChipPlaybackDebugSpec;
-	copyInstrumentFields?: (source: Instrument, target: Instrument) => void;
-	describeEffect?: (effect: {
-		effect: number;
-		delay: number;
-		parameter?: number;
-		tableIndex?: number;
-	}) => string | null;
+	instrument: ChipInstrumentSpec;
+	hints: ChipEditorHints;
 	pianoEffectGesture?: (effect: EffectLike) => PianoEffectGesture | null;
-	listEffectStatusHints?: () => Array<{
-		format: string;
-		name: string;
-		params: string;
-	}>;
 	transposeAdditionalPitch?: (
 		generic: GenericPattern,
 		semitones: number,
 		tuningTable: number[]
 	) => void;
-	patternColumnTooltip?: (fieldKey: string, value: number) => PatternColumnTooltip | null;
+	headerRoutes?: ChannelHeaderRouteProvider;
+	autoEnvelope?: AutoEnvelopeStrategy;
 }

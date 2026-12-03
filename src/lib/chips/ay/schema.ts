@@ -4,6 +4,7 @@ import { readAyEnvelopeSticky } from './playback-carry';
 import { ayStickyChannelEffectGroup } from './effects';
 
 export const ATARI_ST_CHIP_FREQUENCY = 2_000_000;
+const LEGACY_ST_CHIP_VARIANT = 'ST';
 export const SUNSOFT_5B_CHIP_FREQUENCY = 894_886;
 
 export const AY_CHIP_SCHEMA: ChipSchema = {
@@ -30,7 +31,8 @@ export const AY_CHIP_SCHEMA: ChipSchema = {
 			type: 'hex',
 			length: 4,
 			color: 'patternEffect',
-			previewOnEdit: true
+			previewOnEdit: true,
+			storesEffect: true
 		},
 		noiseValue: {
 			key: 'noiseValue',
@@ -241,9 +243,10 @@ export const AY_CHIP_SCHEMA: ChipSchema = {
 		return [];
 	},
 	normalizeSettings(record) {
-		if (record.stMixing === true) {
+		if (record.stMixing === true || record.chipVariant === LEGACY_ST_CHIP_VARIANT) {
 			return {
 				...record,
+				stMixing: true,
 				chipVariant: 'YM',
 				stereoLayout: 'mono',
 				chipFrequency: ATARI_ST_CHIP_FREQUENCY

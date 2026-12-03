@@ -1,5 +1,5 @@
 import type { PatternConverter } from '../../chips/base/adapter';
-import type { ChipProcessor, PreviewNoteSupport } from '../../chips/base/processor';
+import type { ChipProcessor } from '../../chips/base/processor';
 import type { ChipSchema } from '../../chips/base/schema';
 import type { Pattern } from '../../models/song';
 import type { AudioService } from '../audio/audio-service';
@@ -17,13 +17,11 @@ export interface PianoPreviewRequest {
 	timed: boolean;
 }
 
-type PreviewProcessor = ChipProcessor & PreviewNoteSupport;
-
 const TIMED_PREVIEW_MS = 450;
 
 export class PianoNotePreview {
 	private readonly previewService = new PreviewService();
-	private processor: PreviewProcessor | null = null;
+	private processor: ChipProcessor | null = null;
 	private channel: number | null = null;
 	private timer: number | null = null;
 
@@ -31,11 +29,10 @@ export class PianoNotePreview {
 
 	play(request: PianoPreviewRequest): void {
 		const { processor } = request;
-		if (!processor || !('playPreviewRow' in processor)) return;
-		const previewProcessor = processor as PreviewProcessor;
+		if (!processor) return;
 		this.audioService.setPreviewActiveForChips(request.songIndex);
 		const played = this.previewService.playFromContext(
-			previewProcessor,
+			processor,
 			request.pattern,
 			request.channelIndex,
 			request.row,
@@ -45,7 +42,7 @@ export class PianoNotePreview {
 		);
 		if (played !== undefined) {
 			this.channel = played;
-			this.processor = previewProcessor;
+			this.processor = processor;
 		}
 		if (request.timed) this.scheduleStop();
 		else this.clearTimer();
@@ -55,7 +52,7 @@ export class PianoNotePreview {
 		this.clearTimer();
 		if (this.channel === null) return;
 		const processor = this.processor;
-		if (processor && 'stopPreviewNote' in processor) {
+		if (processor) {
 			this.previewService.stopNote(processor, this.channel === -1 ? undefined : this.channel);
 		}
 		this.audioService.setPreviewActiveForChips(null);

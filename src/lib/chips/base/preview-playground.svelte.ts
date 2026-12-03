@@ -1,7 +1,6 @@
 import { getContext } from 'svelte';
 import type { Chip } from '../types';
 import type { Instrument, Pattern } from '../../models/song';
-import type { PreviewNoteSupport } from './processor';
 import type { AudioService } from '../../services/audio/audio-service';
 import { formatNoteFromEnum, midiNoteToNoteString } from '../../utils/note-utils';
 import { PatternNoteInput } from '../../services/pattern/editing/pattern-note-input';
@@ -65,7 +64,7 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 	function channelCount() {
 		const labels = options.getPreviewChannelLabels?.();
 		if (labels && labels.length > 0) return labels.length;
-		return options.getChip().schema.channelLabels?.length ?? 3;
+		return options.getChip().schema.channelLabels.length;
 	}
 
 	function previewStartChannel() {
@@ -75,7 +74,7 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 	function currentPreviewProcessors() {
 		const chip = options.getChip();
 		return audioService.chipProcessors.filter(
-			(p) => p.chip === chip && 'playPreviewRow' in p && p.isAudioNodeAvailable()
+			(p) => p.chip === chip && p.isAudioNodeAvailable()
 		);
 	}
 
@@ -124,7 +123,7 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 
 	function silencePreview(): void {
 		cancelReleaseTail();
-		const processors = currentPreviewProcessors() as unknown as PreviewNoteSupport[];
+		const processors = currentPreviewProcessors();
 		for (const processor of processors) {
 			processor.stopPreviewNote();
 		}
@@ -160,7 +159,7 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 		const count = Math.max(1, channelCount());
 		const processor = currentPreviewProcessors()[Math.floor(slot / count)];
 		if (!processor) return;
-		(processor as unknown as PreviewNoteSupport).releasePreviewNote(
+		processor.releasePreviewNote(
 			previewChannelForNote(slot % count, count, previewStartChannel())
 		);
 	}
@@ -224,9 +223,8 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 		const chip = options.getChip();
 		const instrumentId = options.getInstrumentId();
 		const hasNotes = effectiveNoteStrings.length > 0;
-		const processors = currentPreviewProcessors() as unknown as PreviewNoteSupport[];
+		const processors = currentPreviewProcessors();
 		if (processors.length === 0) return;
-		const chipSettings = audioService.chipSettings.forChip(chip.type);
 		if (!hasNotes) {
 			if (hadActiveNotes) {
 				hadActiveNotes = false;
@@ -234,6 +232,7 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 			}
 			return;
 		}
+		const chipSettings = audioService.chipSettings.forChip(chip.type);
 		const stereoLayoutSetting = chip.schema.settings?.find(
 			(setting) => setting.key === 'stereoLayout'
 		);

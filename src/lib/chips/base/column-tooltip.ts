@@ -9,12 +9,12 @@ import { describePatternEffect } from './effect-status';
 import { formatHex, formatSymbol } from './field-formatters';
 import {
 	getChannelEffectColumnLabel,
-	isEffectFieldKey,
+	fieldStoresEffect,
 	resolveSchemaField
 } from './channel-effect-columns';
 import type { InstrumentMacroValueTooltip } from './instrument-macros';
 import type { ChipField, ChipSchema } from './schema';
-import type { Chip } from '../types';
+import type { ChipEditorHints } from './editor-hints';
 
 export type PatternColumnTooltip = {
 	label: string;
@@ -28,7 +28,7 @@ export type PatternFieldTooltipContext = {
 	tables?: readonly Table[];
 	instruments?: readonly { id: string; name: string }[];
 	asHex?: boolean;
-	describeEffect?: Chip['describeEffect'];
+	describeEffect?: ChipEditorHints['describeEffect'];
 };
 
 const TABLE_PREVIEW_LIMIT = 48;
@@ -56,7 +56,7 @@ function patternFieldAccent(color: string | undefined): string {
 }
 
 function formatCellValue(field: ChipField, value: unknown): string {
-	if (isEffectFieldKey(field.key)) {
+	if (fieldStoresEffect(field, field.key)) {
 		return EffectField.formatValue(value) ?? '....';
 	}
 	if (field.type === 'note') {
@@ -100,7 +100,7 @@ function patternFieldDetail(
 	value: unknown,
 	context: PatternFieldTooltipContext | undefined
 ): string {
-	if (isEffectFieldKey(field.key)) {
+	if (fieldStoresEffect(field, field.key)) {
 		const effect = isEffectLike(value) ? value : null;
 		const described = describePatternEffect(effect, {
 			describeEffect: context?.describeEffect

@@ -4,6 +4,7 @@ import { StringManipulation } from './string-manipulation';
 import { FieldStrategyFactory } from './field-strategies';
 import { EffectField } from './effect-field';
 import { PatternEnvelopeNoteInput } from './pattern-envelope-note-input';
+import { isNoteEquivalentFieldKey } from '../../../chips/base/channel-effect-columns';
 import { editorStateStore } from '../../../stores/editor-state.svelte';
 
 export class PatternFieldInput {
@@ -13,7 +14,7 @@ export class PatternFieldInput {
 		key: string,
 		code: string
 	): PatternEditingResult | null {
-		if (fieldInfo.fieldKey === 'envelopeValue' && context.tuningTable) {
+		if (isNoteEquivalentFieldKey(context.schema, fieldInfo.fieldKey) && context.tuningTable) {
 			const envelopeAsNote = editorStateStore.envelopeAsNote;
 			if (envelopeAsNote) {
 				const noteInputResult = PatternEnvelopeNoteInput.handleEnvelopeNoteInput(
@@ -30,7 +31,7 @@ export class PatternFieldInput {
 		}
 
 		const upperKey = key.toUpperCase();
-		const isEffectField = EffectField.isEffectField(fieldInfo.fieldKey);
+		const isEffectField = EffectField.isEffectField(fieldInfo.fieldKey, context.schema);
 
 		if (isEffectField) {
 			if (!/^[0-9A-Z\.]$/i.test(key)) {

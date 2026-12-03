@@ -1,6 +1,11 @@
 <script lang="ts">
 	import Button from '../Button/Button.svelte';
 	import { ModalPanel } from '../ModalPanel';
+	import { getChipByType } from '../../chips/registry';
+
+	const ayChipName = getChipByType('ay')?.name ?? 'AY-3-8910 / YM2149F';
+	const saaChipName = getChipByType('saa')?.name ?? 'SAA1099';
+	const nesChipName = getChipByType('nes')?.name ?? '2A03 / 2A07';
 
 	let { resolve } = $props<{
 		resolve?: (value?: any) => void;
@@ -295,7 +300,7 @@
 			{/each}
 		</div>
 
-		{@render effectSection('AY-3-8910 / YM2149F')}
+		{@render effectSection(ayChipName)}
 
 		<div class="mb-4 text-[var(--color-app-text-secondary)]">
 			<p>
@@ -662,7 +667,7 @@
 			</div>
 		</div>
 
-		{@render effectSection('SAA1099')}
+		{@render effectSection(saaChipName)}
 
 		<div class="mb-4 text-[var(--color-app-text-secondary)]">
 			<p>
@@ -857,7 +862,7 @@
 			</div>
 		</div>
 
-		{@render effectSection('2A03 / 2A07 (NES)')}
+		{@render effectSection(nesChipName)}
 
 		<div class="space-y-4">
 			<div

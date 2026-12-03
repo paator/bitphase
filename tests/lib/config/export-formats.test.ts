@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-	buildChipConfiguration,
-	buildExportMenuItems
-} from '../../../src/lib/config/export-formats';
+import { buildExportMenuItems } from '../../../src/lib/config/export-formats';
+import { buildChipConfiguration } from '../../../src/lib/services/file/chip-configuration';
 
 describe('export formats', () => {
 	it('shows PSG and SNDH for single AY', () => {

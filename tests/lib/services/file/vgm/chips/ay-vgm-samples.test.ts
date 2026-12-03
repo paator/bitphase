@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createDisabledTimerCaptureStates } from '@/lib/services/file/ay/ay-export-utils';
-import { expandAyFrameSampleWrites } from '@/lib/services/file/vgm/vgm-ay-samples';
-import { collectOwnedAyRegisters, expandAyFrameTimerWrites, createAyTimerRuntime } from '@/lib/services/file/vgm/vgm-ay-timers';
+import { expandAyFrameSampleWrites } from '@/lib/services/file/vgm/chips/ay-vgm-samples';
+import {
+	collectOwnedAyRegisters,
+	expandAyFrameTimerWrites,
+	createAyTimerRuntime
+} from '@/lib/services/file/vgm/chips/ay-vgm-timers';
 import type { SongCaptureFrame } from '@/lib/services/file/ay/ay-export-utils';
 
 const CHIP_HZ = 1_773_400;

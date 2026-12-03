@@ -136,7 +136,7 @@ describe('effect status descriptions', () => {
 			{
 				name: 'AY-3-8910 / YM2149F',
 				type: 'ay',
-				listEffectStatusHints: listAyEffectStatusHints
+				hints: { listEffectStatusHints: listAyEffectStatusHints }
 			}
 		]);
 		expect(ayOnly.map((section) => section.id)).toEqual(['general', 'ay']);
@@ -148,12 +148,12 @@ describe('effect status descriptions', () => {
 			{
 				name: 'AY-3-8910 / YM2149F',
 				type: 'ay',
-				listEffectStatusHints: listAyEffectStatusHints
+				hints: { listEffectStatusHints: listAyEffectStatusHints }
 			},
 			{
 				name: '2A03 / 2A07',
 				type: 'nes',
-				listEffectStatusHints: listNesEffectStatusHints
+				hints: { listEffectStatusHints: listNesEffectStatusHints }
 			}
 		]);
 		expect(mixed.map((section) => section.id)).toEqual(['general', 'ay', 'nes']);
@@ -172,7 +172,9 @@ describe('effect status descriptions', () => {
 
 		expect(getEffectFromPattern(pattern, 0, 'effect', 0)?.parameter).toBe(0x37);
 		expect(getEffectFromPattern(pattern, 0, 'effect1', 0)?.parameter).toBe(0x44);
-		expect(getEffectFromPattern(pattern, 0, 'envelopeEffect', 0)?.delay).toBe(0xa);
+		expect(getEffectFromPattern(pattern, 0, 'envelopeEffect', 0, AY_CHIP_SCHEMA)?.delay).toBe(
+			0xa
+		);
 		expect(getEffectFromPattern(pattern, 0, 'volume', 0)).toBeNull();
 	});
 });

@@ -112,10 +112,14 @@ export class SaaWorkletSlot extends TrackerWorkletSlot {
 	}
 
 	async handleInit({ wasmBuffer }) {
-		if (!wasmBuffer) return;
+		if (!wasmBuffer) {
+			this.reportInitFailure(new Error('Missing WASM buffer'));
+			return;
+		}
 		if (this._isReadyForPlayback()) {
 			this.engine?.setClockRate(this.state.clockRate);
 			this.engine?.setSampleRate(sampleRate);
+			this.announceSlotReady();
 			return;
 		}
 		try {
@@ -135,8 +139,9 @@ export class SaaWorkletSlot extends TrackerWorkletSlot {
 			this.registerState.reset();
 			this.initialized = true;
 			this._applyRegisterStateToEngine();
+			this.notePlaybackReady();
 		} catch (error) {
-			console.error('Failed to initialize SAA1099:', error);
+			this.reportInitFailure(error);
 		}
 	}
 
@@ -312,10 +317,8 @@ export class SaaWorkletSlot extends TrackerWorkletSlot {
 			this._post({ type: 'channel_waveform', channels: this.waveformCapture.snapshot() });
 			this._post({ type: 'channel_levels', levels: this._collectChannelLevels() });
 			this._post({
-				type: 'channel_tone_hz',
-				frequencies,
-				sidTimerHz: frequencies.map(() => null),
-				syncbuzzerTimerHz: frequencies.map(() => null),
+				type: 'channel_debug',
+				series: { tone: frequencies },
 				registers: this.engine?.getRegisters() ?? []
 			});
 		}

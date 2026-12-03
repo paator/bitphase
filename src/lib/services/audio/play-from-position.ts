@@ -131,7 +131,7 @@ export function collectPlaybackCarry(
 	const targetPatternId = patternOrder[targetOrderIndex];
 	const targetPattern = targetPatternId === undefined ? undefined : getPattern(targetPatternId);
 	const channelCount = Math.max(
-		schema.channelLabels?.length ?? 0,
+		schema.channelLabels.length,
 		targetPattern?.channels?.length ?? 0
 	);
 	if (channelCount <= 0) return null;

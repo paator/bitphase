@@ -1,7 +1,17 @@
-import type { Pattern, Instrument } from '../../models/song';
+import type { Pattern } from '../../models/song';
 import type { Table } from '../../models/project';
 import type { Chip } from '../../chips/types';
+import type {
+	ChipPlaybackDebugState,
+	ChipPlaybackDebugUpdate
+} from '../../chips/base/playback-debug';
 import type { PlaybackCarryState } from './play-from-position';
+
+export type WorkletInstrumentPayload = {
+	id: string;
+	chipType: string;
+	name: string;
+};
 
 export type MixerWorkletIncomingMessage =
 	| {
@@ -25,25 +35,23 @@ export type MixerWorkletIncomingMessage =
 			chipIndex?: number;
 			levels: number[];
 	  }
-	| {
-			type: 'channel_tone_hz';
-			chipIndex?: number;
-			frequencies: (number | null)[];
-			sidTimerHz: (number | null)[];
-			syncbuzzerTimerHz: (number | null)[];
-			timerPwmSweepPhase?: (number | null)[];
-			channelInstrumentIndex?: number[];
-			registers: number[];
-	  }
-	| {
-			type: 'timer_pwm_sweep_phase';
-			chipIndex?: number;
-			timerPwmSweepPhase: (number | null)[];
-			channelInstrumentIndex: number[];
-	  };
+	| ({ type: 'channel_debug'; chipIndex?: number } & ChipPlaybackDebugUpdate)
+	| ({ type: 'channel_debug_update'; chipIndex?: number } & ChipPlaybackDebugUpdate);
+
+const INCOMING_MESSAGE_TYPES: ReadonlySet<string> = new Set<MixerWorkletIncomingMessage['type']>([
+	'position_update',
+	'request_pattern',
+	'channel_waveform',
+	'channel_levels',
+	'channel_debug',
+	'channel_debug_update'
+]);
+
+export type MixerChipCommand = { readonly type: string };
+
+type MixerInitCommand = { type: 'init'; wasmBuffer: ArrayBuffer };
 
 export type MixerSlotCommand =
-	| { type: 'init'; wasmBuffer: ArrayBuffer }
 	| { type: 'play'; initialSpeed?: number }
 	| {
 			type: 'play_from_row';
@@ -59,15 +67,9 @@ export type MixerSlotCommand =
 	| { type: 'init_speed'; speed: number }
 	| { type: 'set_pattern_data'; pattern: Pattern; patternOrderIndex: number }
 	| { type: 'init_tables'; tables: Table[] }
-	| { type: 'init_instruments'; instruments: Instrument[] }
-	| { type: 'update_ay_frequency'; aymFrequency: number }
-	| { type: 'update_cpu_frequency'; cpuFrequency: number }
-	| { type: 'update_clock_rate'; clockRate: number }
+	| { type: 'init_instruments'; instruments: WorkletInstrumentPayload[] }
 	| { type: 'update_int_frequency'; intFrequency: number }
 	| { type: 'update_tempo'; tempo: number }
-	| { type: 'update_chip_variant'; chipVariant: string }
-	| { type: 'update_st_mixing'; stMixing: boolean }
-	| { type: 'update_stereo_layout'; stereoLayout: string }
 	| { type: 'set_channel_mute'; channelIndex: number; muted: boolean }
 	| {
 			type: 'change_pattern_during_playback';
@@ -80,7 +82,7 @@ export type MixerSlotCommand =
 			type: 'preview_row';
 			pattern: Pattern;
 			rowIndex: number;
-			instrument?: Instrument;
+			instrument?: WorkletInstrumentPayload;
 			channelIndex?: number;
 	  }
 	| { type: 'stop_preview'; channel?: number }
@@ -92,26 +94,16 @@ export type MixerSlotCommand =
 			virtualChannelRoles?: Record<number, Record<number, string>>;
 	  };
 
-export class MixerWorkletBridge {
+export class MixerWorkletBridge<TChipCommand extends MixerChipCommand = never> {
 	audioNode: AudioWorkletNode | null = null;
 	private _chipIndex = 0;
 	private onPositionUpdate?: (currentRow: number, currentPatternOrderIndex?: number) => void;
 	private onPatternRequest?: (patternOrderIndex: number) => void;
 	private waveformCallback?: (channels: Float32Array[]) => void;
 	private channelLevelsCallback?: (levels: number[]) => void;
-	private channelToneHzCallback?: (payload: {
-		frequencies: (number | null)[];
-		sidTimerHz: (number | null)[];
-		syncbuzzerTimerHz: (number | null)[];
-		timerPwmSweepPhase: (number | null)[];
-		channelInstrumentIndex: number[];
-		registers: number[];
-	}) => void;
-	private timerPwmSweepPhaseCallback?: (payload: {
-		timerPwmSweepPhase: (number | null)[];
-		channelInstrumentIndex: number[];
-	}) => void;
-	private readonly commandQueue: MixerSlotCommand[] = [];
+	private channelDebugCallback?: (state: ChipPlaybackDebugState) => void;
+	private channelDebugUpdateCallback?: (update: ChipPlaybackDebugUpdate) => void;
+	private readonly commandQueue: (MixerSlotCommand | TChipCommand)[] = [];
 
 	constructor(private readonly slotKindSource: Pick<Chip, 'audioSlotKind'>) {}
 
@@ -135,26 +127,12 @@ export class MixerWorkletBridge {
 		this.channelLevelsCallback = callback;
 	}
 
-	setChannelToneHzCallback(
-		callback: (payload: {
-			frequencies: (number | null)[];
-			sidTimerHz: (number | null)[];
-			syncbuzzerTimerHz: (number | null)[];
-			timerPwmSweepPhase: (number | null)[];
-			channelInstrumentIndex: number[];
-			registers: number[];
-		}) => void
-	): void {
-		this.channelToneHzCallback = callback;
+	setChannelDebugCallback(callback: (state: ChipPlaybackDebugState) => void): void {
+		this.channelDebugCallback = callback;
 	}
 
-	setTimerPwmSweepPhaseCallback(
-		callback: (payload: {
-			timerPwmSweepPhase: (number | null)[];
-			channelInstrumentIndex: number[];
-		}) => void
-	): void {
-		this.timerPwmSweepPhaseCallback = callback;
+	setChannelDebugUpdateCallback(callback: (update: ChipPlaybackDebugUpdate) => void): void {
+		this.channelDebugUpdateCallback = callback;
 	}
 
 	acceptWorkletPayload(data: unknown): void {
@@ -162,14 +140,7 @@ export class MixerWorkletBridge {
 			return;
 		}
 		const msgType = (data as { type: unknown }).type;
-		if (
-			msgType !== 'position_update' &&
-			msgType !== 'request_pattern' &&
-			msgType !== 'channel_waveform' &&
-			msgType !== 'channel_levels' &&
-			msgType !== 'channel_tone_hz' &&
-			msgType !== 'timer_pwm_sweep_phase'
-		) {
+		if (typeof msgType !== 'string' || !INCOMING_MESSAGE_TYPES.has(msgType)) {
 			return;
 		}
 		const message = data as MixerWorkletIncomingMessage;
@@ -186,39 +157,25 @@ export class MixerWorkletBridge {
 			case 'channel_levels':
 				this.channelLevelsCallback?.(message.levels);
 				break;
-			case 'channel_tone_hz':
-				this.channelToneHzCallback?.({
-					frequencies: message.frequencies,
-					registers: message.registers ?? [],
-					sidTimerHz: message.sidTimerHz ?? [],
-					syncbuzzerTimerHz: message.syncbuzzerTimerHz ?? [],
-					timerPwmSweepPhase: message.timerPwmSweepPhase ?? [],
-					channelInstrumentIndex: message.channelInstrumentIndex ?? []
+			case 'channel_debug':
+				this.channelDebugCallback?.({
+					series: message.series ?? {},
+					channelInstrumentIndex: message.channelInstrumentIndex ?? [],
+					registers: message.registers ?? []
 				});
 				break;
-			case 'timer_pwm_sweep_phase':
-				this.timerPwmSweepPhaseCallback?.({
-					timerPwmSweepPhase: message.timerPwmSweepPhase,
-					channelInstrumentIndex: message.channelInstrumentIndex
-				});
+			case 'channel_debug_update':
+				this.channelDebugUpdateCallback?.(debugUpdateFrom(message));
 				break;
 		}
 	}
 
-	wrapOutgoing(command: MixerSlotCommand): unknown {
-		if (command.type === 'init') {
-			return {
-				chipIndex: this._chipIndex,
-				slotKind: this.slotKindSource.audioSlotKind,
-				type: 'init',
-				wasmBuffer: command.wasmBuffer
-			};
-		}
+	wrapOutgoing(command: MixerSlotCommand | TChipCommand): unknown {
 		const serial = JSON.parse(JSON.stringify(command)) as Record<string, unknown>;
 		return { chipIndex: this._chipIndex, ...serial };
 	}
 
-	sendCommand(command: MixerSlotCommand): void {
+	sendCommand(command: MixerSlotCommand | TChipCommand): void {
 		if (!this.audioNode) {
 			this.commandQueue.push(command);
 			return;
@@ -230,11 +187,16 @@ export class MixerWorkletBridge {
 		this.audioNode = audioNode;
 	}
 
-	postInitCommand(init: Extract<MixerSlotCommand, { type: 'init' }>): void {
+	postInitCommand(init: MixerInitCommand): void {
 		if (!this.audioNode) {
 			return;
 		}
-		this.audioNode.port.postMessage(this.wrapOutgoing(init));
+		this.audioNode.port.postMessage({
+			chipIndex: this._chipIndex,
+			slotKind: this.slotKindSource.audioSlotKind,
+			type: init.type,
+			wasmBuffer: init.wasmBuffer
+		});
 	}
 
 	flushCommandQueue(): void {
@@ -252,4 +214,14 @@ export class MixerWorkletBridge {
 	isAudioNodeAvailable(): boolean {
 		return this.audioNode !== null;
 	}
+}
+
+function debugUpdateFrom(update: ChipPlaybackDebugUpdate): ChipPlaybackDebugUpdate {
+	return {
+		...(update.series ? { series: update.series } : {}),
+		...(update.channelInstrumentIndex
+			? { channelInstrumentIndex: update.channelInstrumentIndex }
+			: {}),
+		...(update.registers ? { registers: update.registers } : {})
+	};
 }

@@ -1,8 +1,8 @@
 import type { Instrument, Song } from '../../models/song';
-import { CHIP_TYPES } from '../../chips/chip-registration';
+import { LEGACY_CHIP_TYPE } from '../../chips/chip-registration';
 
 export function resolveInstrumentChipType(instrument: Instrument): string {
-	return instrument.chipType ?? 'ay';
+	return instrument.chipType || LEGACY_CHIP_TYPE;
 }
 
 export function filterInstrumentsForChip(
@@ -35,11 +35,12 @@ export function filterInstrumentsForActiveChipTypes(
 export function getOrderedProjectChipTypes(
 	chipProcessors: { chip: { type: string } }[]
 ): string[] {
-	const types = new Set<string>();
+	const ordered: string[] = [];
 	for (const processor of chipProcessors) {
-		types.add(processor.chip.type);
+		const type = processor.chip.type;
+		if (type && !ordered.includes(type)) ordered.push(type);
 	}
-	return CHIP_TYPES.filter((type) => types.has(type));
+	return ordered;
 }
 
 export function resolveInstrumentPreviewChip<T extends { type: string }>(

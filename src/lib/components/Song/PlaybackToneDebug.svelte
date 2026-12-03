@@ -1,13 +1,13 @@
 <script lang="ts">
 	import type { Component } from 'svelte';
 	import type { ChipProcessor } from '../../chips/base/processor';
-	import type {
-		ChipPlaybackDebugSpec,
-		PlaybackDebugMetricIcon,
-		PlaybackDebugMetricSpec
+	import {
+		readPlaybackDebugValue,
+		type ChipPlaybackDebugSpec,
+		type ChipPlaybackDebugState,
+		type PlaybackDebugMetricIcon
 	} from '../../chips/base/playback-debug';
 	import { playbackToneDebugStore } from '../../stores/playback-tone-debug.svelte';
-	import type { ChipPlaybackHzState } from '../../stores/playback-tone-debug.svelte';
 	import { projectStore } from '../../stores/project.svelte';
 	import IconCarbonActivity from '~icons/carbon/activity';
 	import IconCarbonChartWinLoss from '~icons/carbon/chart-win-loss';
@@ -26,7 +26,7 @@
 		showChipName: boolean;
 		debugSpec: ChipPlaybackDebugSpec;
 		columns: ChannelColumn[];
-		playbackHz: ChipPlaybackHzState | undefined;
+		playbackDebug: ChipPlaybackDebugState | undefined;
 	};
 
 	const metricIcons: Record<PlaybackDebugMetricIcon, Component<{ class?: string }>> = {
@@ -47,12 +47,12 @@
 			if (!song) return;
 
 			const labels = song.getEffectiveChannelLabels();
-			const playbackHz = playbackToneDebugStore.allChipPlaybackHz[chipIndex];
+			const playbackDebug = playbackToneDebugStore.allChipPlaybackDebug[chipIndex];
 			const count = Math.max(
 				labels.length,
-				playbackHz?.toneHz.length ?? 0,
-				playbackHz?.sidTimerHz.length ?? 0,
-				playbackHz?.syncbuzzerTimerHz.length ?? 0
+				...debugSpec.metrics.map(
+					(metric) => playbackDebug?.series[metric.key]?.length ?? 0
+				)
 			);
 
 			const columns: ChannelColumn[] = [];
@@ -70,7 +70,7 @@
 				showChipName: multiSong,
 				debugSpec,
 				columns,
-				playbackHz
+				playbackDebug
 			});
 		});
 
@@ -86,14 +86,6 @@
 
 	function formatRegisterByte(value: number): string {
 		return (value & 0xff).toString(16).toUpperCase().padStart(2, '0');
-	}
-
-	function readMetricHz(
-		metric: PlaybackDebugMetricSpec,
-		playbackHz: ChipPlaybackHzState | undefined,
-		channelIndex: number
-	): number | null {
-		return metric.readHz(playbackHz, channelIndex);
 	}
 </script>
 
@@ -134,9 +126,9 @@
 										<span class="whitespace-nowrap">{metric.label}</span>
 									</div>
 									{#each section.columns as column (metric.key + column.label)}
-										{@const hz = readMetricHz(
-											metric,
-											section.playbackHz,
+										{@const hz = readPlaybackDebugValue(
+											section.playbackDebug,
+											metric.key,
 											column.channelIndex
 										)}
 										<div class="px-0.5 text-center {hzCellClass(hz, metric.accentClass)}">
@@ -150,7 +142,7 @@
 						{#if section.debugSpec.registers}
 							{@const registerSpec = section.debugSpec.registers}
 							{@const registers = registerSpec.normalizeRegisters(
-								section.playbackHz?.registers
+								section.playbackDebug?.registers
 							)}
 							<div
 								class={section.columns.length > 0

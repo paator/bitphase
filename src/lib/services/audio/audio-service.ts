@@ -1,16 +1,10 @@
-import {
-	isMixerWorkletSlotProcessor,
-	type ChipProcessor,
-	type SettingsSubscriber
-} from '../../chips/base/processor';
+import type { ChipProcessor } from '../../chips/base/processor';
+import type { Instrument } from '../../models/song';
 import type { Chip } from '../../chips/types';
 import type { Table } from '../../models/project';
 import { ChipSettingsRegistry } from './chip-settings';
 import type { PlaybackCarryState } from './play-from-position';
-import { channelMuteStore } from '../../stores/channel-mute.svelte';
-import { playbackStore } from '../../stores/playback.svelte';
-import { waveformStore } from '../../stores/waveform.svelte';
-import { playbackToneDebugStore } from '../../stores/playback-tone-debug.svelte';
+import { silentAudioUiHost, type AudioUiHost } from './audio-ui-host';
 import { filterInstrumentsForChip } from '../instrument/instrument-filter';
 import { withWasmCacheKey } from '../../chips/base/resource-loader';
 
@@ -34,8 +28,18 @@ export class AudioService {
 	private _mixerNode: AudioWorkletNode | null = null;
 	private readonly _wasmByUrl = new Map<string, ArrayBuffer>();
 	private _processorRevision = 0;
+	private _audioQueue: Promise<void> = Promise.resolve();
+	private _initWaiters = new Map<
+		number,
+		{ resolve: () => void; reject: (error: unknown) => void }
+	>();
 
 	chipProcessors: ChipProcessor[] = [];
+	private ui: AudioUiHost = silentAudioUiHost;
+
+	attachUi(host: AudioUiHost): void {
+		this.ui = host;
+	}
 
 	constructor() {
 		if (this._audioContext) {
@@ -60,17 +64,81 @@ export class AudioService {
 
 	private _dispatchWorkletFromMixer(event: MessageEvent): void {
 		const data = event.data as { chipIndex?: number; type?: string };
+		if (data?.type === 'slot_ready' && typeof data.chipIndex === 'number') {
+			this._initWaiters.get(data.chipIndex)?.resolve();
+			return;
+		}
+		if (data?.type === 'slot_init_failed') {
+			const waiter =
+				typeof data.chipIndex === 'number'
+					? this._initWaiters.get(data.chipIndex)
+					: undefined;
+			if (waiter) {
+				waiter.reject(new Error('Audio slot failed to initialize'));
+			}
+			return;
+		}
 		if (data?.type === 'song_end') {
-			playbackStore.isPlaying = false;
 			this.stop();
 			return;
 		}
 		const chipIndex = data.chipIndex;
-		if (typeof chipIndex !== 'number' || chipIndex < 0 || chipIndex >= this.chipProcessors.length) {
+		if (
+			typeof chipIndex !== 'number' ||
+			chipIndex < 0 ||
+			chipIndex >= this.chipProcessors.length
+		) {
 			return;
 		}
 		const proc = this.chipProcessors[chipIndex];
-		proc.acceptWorkletPayload?.(event.data);
+		proc.acceptWorkletPayload(event.data);
+	}
+
+	private enqueueAudio<T>(task: () => Promise<T>): Promise<T> {
+		const run = this._audioQueue.then(task, task);
+		this._audioQueue = run.then(
+			() => undefined,
+			() => undefined
+		);
+		return run;
+	}
+
+	private _rejectSlotInits(error: Error): void {
+		for (const waiter of [...this._initWaiters.values()]) {
+			waiter.reject(error);
+		}
+	}
+
+	private _awaitSlotInit(chipIndex: number): Promise<void> {
+		this._initWaiters.get(chipIndex)?.reject(new Error('Audio slot initialization restarted'));
+		return new Promise((resolve, reject) => {
+			const timeout = setTimeout(() => {
+				if (!this._initWaiters.has(chipIndex)) return;
+				this._initWaiters.delete(chipIndex);
+				reject(new Error('Audio slot initialization timed out'));
+			}, 15_000);
+			this._initWaiters.set(chipIndex, {
+				resolve: () => {
+					clearTimeout(timeout);
+					this._initWaiters.delete(chipIndex);
+					resolve();
+				},
+				reject: (error: unknown) => {
+					clearTimeout(timeout);
+					this._initWaiters.delete(chipIndex);
+					reject(error);
+				}
+			});
+		});
+	}
+
+	private async _dropProcessor(processor: ChipProcessor): Promise<void> {
+		processor.unsubscribeFromSettings();
+		if (!this.chipProcessors.includes(processor)) return;
+		this._processorRevision++;
+		this._rejectSlotInits(new Error('Audio slot was removed'));
+		this.chipProcessors = this.chipProcessors.filter((item) => item !== processor);
+		await this._rebuildMixerAfterChipListChange();
 	}
 
 	private async _loadWasm(url: string): Promise<ArrayBuffer> {
@@ -78,10 +146,31 @@ export class AudioService {
 		let buf = this._wasmByUrl.get(requestUrl);
 		if (!buf) {
 			const res = await fetch(import.meta.env.BASE_URL + requestUrl);
+			if (!res.ok) {
+				throw new Error(`Failed to load WASM ${requestUrl}: ${res.status}`);
+			}
 			buf = await res.arrayBuffer();
 			this._wasmByUrl.set(requestUrl, buf);
 		}
 		return buf.slice(0);
+	}
+
+	private async _ensureMixerNode(isCurrent: () => boolean): Promise<AudioWorkletNode | null> {
+		if (this._mixerNode) return this._mixerNode;
+		const context = this._audioContext;
+		if (!context) return null;
+
+		await context.audioWorklet.addModule(import.meta.env.BASE_URL + BITPHASE_AUDIO_MODULE);
+		if (!isCurrent() || !this._audioContext || !this._masterGainNode) return null;
+		if (this._mixerNode) return this._mixerNode;
+
+		const mixerNode = new AudioWorkletNode(this._audioContext, BITPHASE_AUDIO_PROCESSOR, {
+			outputChannelCount: [2]
+		});
+		mixerNode.connect(this._masterGainNode);
+		mixerNode.port.onmessage = (e) => this._dispatchWorkletFromMixer(e);
+		this._mixerNode = mixerNode;
+		return mixerNode;
 	}
 
 	private async _rebuildMixerAfterChipListChange(): Promise<void> {
@@ -94,145 +183,100 @@ export class AudioService {
 
 		if (this.chipProcessors.length === 0) return;
 
-		const base = import.meta.env.BASE_URL;
-		await this._audioContext.audioWorklet.addModule(base + BITPHASE_AUDIO_MODULE);
-		if (revision !== this._processorRevision || !this._audioContext) return;
-		this._mixerNode = new AudioWorkletNode(this._audioContext, BITPHASE_AUDIO_PROCESSOR, {
-			outputChannelCount: [2]
-		});
-		this._mixerNode.connect(this._masterGainNode);
-		this._mixerNode.port.onmessage = (e) => this._dispatchWorkletFromMixer(e);
+		const mixerNode = await this._ensureMixerNode(() => revision === this._processorRevision);
+		if (!mixerNode) return;
 
 		for (let i = 0; i < this.chipProcessors.length; i++) {
-			const processor = this.chipProcessors[i];
-			if (isMixerWorkletSlotProcessor(processor)) {
-				processor.bindChipIndex(i);
-				const wasmBuffer = await this._loadWasm(processor.chip.wasmUrl);
-				if (revision !== this._processorRevision || !this._mixerNode) return;
-				processor.initialize(wasmBuffer, this._mixerNode);
-				this.chipSettings.forChip(processor.chip.type).renotifyAll();
-			}
+			const processor = this.chipProcessors[i]!;
+			processor.unsubscribeFromSettings();
+			processor.bindChipIndex(i);
+			const wasmBuffer = await this._loadWasm(processor.chip.wasmUrl);
+			if (revision !== this._processorRevision || !this._mixerNode) return;
+			const ready = this._awaitSlotInit(i);
+			processor.initialize(wasmBuffer, this._mixerNode);
+			await ready;
+			if (revision !== this._processorRevision || !this._mixerNode) return;
+			processor.subscribeToSettings(this.chipSettings.forChip(processor.chip.type));
+			this.chipSettings.forChip(processor.chip.type).renotifyAll();
 		}
 	}
 
-	async addChipProcessor(chip: Chip) {
+	async addChipProcessor(chip: Chip): Promise<void> {
+		return this.enqueueAudio(() => this._addChipProcessor(chip));
+	}
+
+	private async _addChipProcessor(chip: Chip): Promise<void> {
 		if (!this._audioContext) {
 			throw new Error('Audio context not initialized');
 		}
 
 		const revision = this._processorRevision;
-		const processor = this.createChipProcessor(chip);
-		if (!isMixerWorkletSlotProcessor(processor)) {
-			throw new Error(`Chip "${chip.type}" does not implement the bitphase mixer worklet slot`);
-		}
-		const chipIndex = this.chipProcessors.length;
-		this.chipProcessors.push(processor);
+		const processor = chip.processorMap(chip);
+		let committed = false;
+		try {
+			const wasmBuffer = await this._loadWasm(chip.wasmUrl);
+			if (revision !== this._processorRevision) return;
+			const mixerNode = await this._ensureMixerNode(
+				() => revision === this._processorRevision
+			);
+			if (!mixerNode || revision !== this._processorRevision) return;
 
-		let unsubscribeSettings: (() => void) | undefined;
-		if (this.hasSettingsSubscription(processor)) {
+			const chipIndex = this.chipProcessors.length;
+			this.chipProcessors.push(processor);
+			committed = true;
+			processor.bindChipIndex(chipIndex);
+			const ready = this._awaitSlotInit(chipIndex);
+			processor.initialize(wasmBuffer, mixerNode);
+			await ready;
+			if (revision !== this._processorRevision || !this.chipProcessors.includes(processor)) {
+				throw new Error('Audio slot setup was interrupted');
+			}
+
 			processor.subscribeToSettings(this.chipSettings.forChip(chip.type));
-			unsubscribeSettings = () => processor.unsubscribeFromSettings();
-		}
-
-		const wasmBuffer = await this._loadWasm(chip.wasmUrl);
-		if (revision !== this._processorRevision || this.chipProcessors[chipIndex] !== processor) {
-			unsubscribeSettings?.();
-			return;
-		}
-		const base = import.meta.env.BASE_URL;
-
-		if (!this._mixerNode) {
-			await this._audioContext.audioWorklet.addModule(base + BITPHASE_AUDIO_MODULE);
-			if (
-				revision !== this._processorRevision ||
-				this.chipProcessors[chipIndex] !== processor ||
-				!this._audioContext
-			) {
-				unsubscribeSettings?.();
-				return;
-			}
-			this._mixerNode = new AudioWorkletNode(this._audioContext, BITPHASE_AUDIO_PROCESSOR, {
-				outputChannelCount: [2]
+			const monitoredChipIndex = (): number => {
+				const idx = this.chipProcessors.indexOf(processor);
+				return idx >= 0 && (this._isPlaying || this._previewChipIndices.has(idx))
+					? idx
+					: -1;
+			};
+			processor.setWaveformCallback((channels) => {
+				const idx = monitoredChipIndex();
+				if (idx >= 0) this.ui.setWaveformChannels(idx, channels);
 			});
-			this._mixerNode.connect(this._masterGainNode!);
-			this._mixerNode.port.onmessage = (e) => this._dispatchWorkletFromMixer(e);
+			processor.setChannelLevelsCallback((levels) => {
+				const idx = monitoredChipIndex();
+				if (idx >= 0) this.ui.setChannelLevels(idx, levels);
+			});
+			processor.setChannelDebugCallback((state) => {
+				const idx = monitoredChipIndex();
+				if (idx >= 0) this.ui.setChipPlaybackDebug(idx, state);
+			});
+			processor.setChannelDebugUpdateCallback((update) => {
+				const idx = monitoredChipIndex();
+				if (idx >= 0) this.ui.updateChipPlaybackDebug(idx, update);
+			});
+			this.chipSettings.forChip(chip.type).renotifyAll();
+		} catch (error) {
+			if (committed && this.chipProcessors.includes(processor)) {
+				await this._dropProcessor(processor);
+			}
+			if (!committed && revision !== this._processorRevision) return;
+			throw error;
 		}
-
-		processor.bindChipIndex(chipIndex);
-		processor.initialize(wasmBuffer, this._mixerNode);
-		this.chipSettings.forChip(chip.type).renotifyAll();
-
-		const processorWithWaveform = processor as {
-			setWaveformCallback?: (cb: (channels: Float32Array[]) => void) => void;
-			setChannelLevelsCallback?: (cb: (levels: number[]) => void) => void;
-			setChannelToneHzCallback?: (cb: (payload: {
-				frequencies: (number | null)[];
-				sidTimerHz: (number | null)[];
-				syncbuzzerTimerHz: (number | null)[];
-				timerPwmSweepPhase: (number | null)[];
-				channelInstrumentIndex: number[];
-				registers: number[];
-			}) => void) => void;
-			setTimerPwmSweepPhaseCallback?: (cb: (payload: {
-				timerPwmSweepPhase: (number | null)[];
-				channelInstrumentIndex: number[];
-			}) => void) => void;
-		};
-		processorWithWaveform.setWaveformCallback?.((channels: Float32Array[]) => {
-			const idx = this.chipProcessors.indexOf(processor);
-			if (idx < 0) return;
-			const showWaveform = this._isPlaying || this._previewChipIndices.has(idx);
-			if (showWaveform) waveformStore.setChannels(idx, channels);
-		});
-		processorWithWaveform.setChannelLevelsCallback?.((levels: number[]) => {
-			const idx = this.chipProcessors.indexOf(processor);
-			if (idx < 0) return;
-			const showLevels = this._isPlaying || this._previewChipIndices.has(idx);
-			if (showLevels) waveformStore.setChannelLevels(idx, levels);
-		});
-		processorWithWaveform.setChannelToneHzCallback?.((payload) => {
-			const idx = this.chipProcessors.indexOf(processor);
-			if (idx < 0) return;
-			const showToneDebug = this._isPlaying || this._previewChipIndices.has(idx);
-			if (showToneDebug) {
-				playbackToneDebugStore.setChipPlaybackHz(idx, {
-					toneHz: payload.frequencies,
-					sidTimerHz: payload.sidTimerHz,
-					syncbuzzerTimerHz: payload.syncbuzzerTimerHz,
-					timerPwmSweepPhase: payload.timerPwmSweepPhase,
-					channelInstrumentIndex: payload.channelInstrumentIndex,
-					registers: payload.registers
-				});
-			}
-		});
-		processorWithWaveform.setTimerPwmSweepPhaseCallback?.((payload) => {
-			const idx = this.chipProcessors.indexOf(processor);
-			if (idx < 0) return;
-			const showToneDebug = this._isPlaying || this._previewChipIndices.has(idx);
-			if (showToneDebug) {
-				playbackToneDebugStore.updateChipTimerPwmSweepPhase(
-					idx,
-					payload.timerPwmSweepPhase,
-					payload.channelInstrumentIndex
-				);
-			}
-		});
 	}
 
 	setPreviewActiveForChips(indices: number | number[] | null): void {
 		if (indices === null) {
 			this._previewChipIndices.clear();
 			if (!this._isPlaying) {
-				waveformStore.clear();
+				this.ui.clearWaveform();
 			}
 			return;
 		}
 		const arr = Array.isArray(indices) ? indices : [indices];
 		if (!this._isPlaying) {
-			const layout = this.chipProcessors.map(
-				(p) => p.chip.schema.channelLabels?.length ?? 3
-			);
-			waveformStore.prepareLayout(layout);
+			const layout = this.chipProcessors.map((p) => p.chip.schema.channelLabels.length);
+			this.ui.prepareWaveformLayout(layout);
 		}
 		this._previewChipIndices = new Set(arr);
 	}
@@ -241,6 +285,7 @@ export class AudioService {
 		if (this._isPlaying) return;
 
 		this._isPlaying = true;
+		this.ui.setPlaying(true);
 		this._previewChipIndices.clear();
 
 		this.applyMuteStateToAllChips();
@@ -260,6 +305,7 @@ export class AudioService {
 		if (this._isPlaying) return;
 
 		this._isPlaying = true;
+		this.ui.setPlaying(true);
 		this._previewChipIndices.clear();
 
 		this.applyMuteStateToAllChips();
@@ -274,12 +320,16 @@ export class AudioService {
 	}
 
 	stop() {
-		if (!this._isPlaying) return;
+		if (!this._isPlaying) {
+			this.ui.setPlaying(false);
+			return;
+		}
 
 		this._isPlaying = false;
+		this.ui.setPlaying(false);
 		this._previewChipIndices.clear();
 
-		waveformStore.clear();
+		this.ui.clearWaveform();
 
 		this.chipProcessors.forEach((chipProcessor) => {
 			chipProcessor.stop();
@@ -315,14 +365,11 @@ export class AudioService {
 		});
 	}
 
-	updateInstruments(instruments: import('../../models/song').Instrument[]) {
+	updateInstruments(instruments: Instrument[]) {
 		this.chipProcessors.forEach((chipProcessor) => {
-			if ('sendInitInstruments' in chipProcessor) {
-				const chipInstruments = filterInstrumentsForChip(instruments, chipProcessor.chip.type);
-				(chipProcessor as { sendInitInstruments: (i: typeof instruments) => void }).sendInitInstruments(
-					chipInstruments
-				);
-			}
+			chipProcessor.sendInitInstruments(
+				filterInstrumentsForChip(instruments, chipProcessor.chip.type)
+			);
 		});
 	}
 
@@ -331,24 +378,24 @@ export class AudioService {
 		if (this._isPlaying) {
 			this.stop();
 		}
-		this.unsubscribeProcessorFromSettings(this.chipProcessors[index]);
+		this.chipProcessors[index]!.unsubscribeFromSettings();
 		this._processorRevision++;
+		this._rejectSlotInits(new Error('Audio slot was removed'));
 		this.chipProcessors = this.chipProcessors.filter((_, i) => i !== index);
-		playbackToneDebugStore.clear();
-		void this._rebuildMixerAfterChipListChange();
+		this.ui.clearPlaybackDebug();
+		void this.enqueueAudio(() => this._rebuildMixerAfterChipListChange());
 	}
 
 	clearChipProcessors() {
 		if (this._isPlaying) {
 			this.stop();
 		}
-		this._mixerNode?.port.postMessage({ type: 'dispose_mixer' });
-		this._mixerNode?.disconnect();
-		this._mixerNode = null;
+		this.releaseMixer();
 		this._processorRevision++;
-		this.chipProcessors.forEach((processor) => this.unsubscribeProcessorFromSettings(processor));
+		this._rejectSlotInits(new Error('Audio setup was reset'));
+		this.chipProcessors.forEach((processor) => processor.unsubscribeFromSettings());
 		this.chipProcessors = [];
-		playbackToneDebugStore.clear();
+		this.ui.clearPlaybackDebug();
 	}
 
 	async dispose() {
@@ -356,16 +403,23 @@ export class AudioService {
 			this.stop();
 		}
 		this._processorRevision++;
-		this.chipProcessors.forEach((processor) => this.unsubscribeProcessorFromSettings(processor));
+		this._rejectSlotInits(new Error('Audio setup was reset'));
+		this.chipProcessors.forEach((processor) => processor.unsubscribeFromSettings());
+		this.releaseMixer();
 
 		if (this._audioContext) {
 			await this._audioContext.close();
 			this._audioContext = null;
 		}
 
-		this._mixerNode = null;
 		this.chipProcessors = [];
-		playbackToneDebugStore.clear();
+		this.ui.clearPlaybackDebug();
+	}
+
+	private releaseMixer(): void {
+		this._mixerNode?.port.postMessage({ type: 'dispose_mixer' });
+		this._mixerNode?.disconnect();
+		this._mixerNode = null;
 	}
 
 	get playing() {
@@ -378,40 +432,14 @@ export class AudioService {
 		}
 	}
 
-	private createChipProcessor(chip: Chip): ChipProcessor {
-		const createProcessor = chip.processorMap;
-		if (!createProcessor) {
-			throw new Error(`Unsupported chip: ${chip}`);
-		}
-
-		return createProcessor(chip);
-	}
-
-	private hasSettingsSubscription(
-		processor: ChipProcessor
-	): processor is ChipProcessor & SettingsSubscriber {
-		return (
-			'subscribeToSettings' in processor &&
-			'unsubscribeFromSettings' in processor &&
-			typeof (processor as unknown as SettingsSubscriber).subscribeToSettings === 'function' &&
-			typeof (processor as unknown as SettingsSubscriber).unsubscribeFromSettings === 'function'
-		);
-	}
-
-	private unsubscribeProcessorFromSettings(processor: ChipProcessor): void {
-		if (this.hasSettingsSubscription(processor)) {
-			processor.unsubscribeFromSettings();
-		}
-	}
-
 	private applyMuteStateToAllChips(): void {
-		const allMuteStates = channelMuteStore.getAllMuteStates();
+		const allMuteStates = this.ui.getAllMuteStates();
 
 		this.chipProcessors.forEach((chipProcessor, chipIndex) => {
 			const chipMutes = allMuteStates.get(chipIndex);
 			if (chipMutes) {
 				chipMutes.forEach((isMuted, channelIndex) => {
-					chipProcessor.updateParameter(`channelMute_${channelIndex}`, isMuted);
+					chipProcessor.setChannelMute(channelIndex, isMuted);
 				});
 			}
 		});

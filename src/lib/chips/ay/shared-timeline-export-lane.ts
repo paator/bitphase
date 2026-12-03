@@ -5,13 +5,14 @@ import type {
 	SharedTimelineExportLaneHandle
 } from '../base/renderer';
 import { AYUMI_AUDIO_SLOT_KIND } from './audio-slot-kind';
+import { ayStereoSettings, type AyStereoSettings } from './song-settings';
 import {
 	AYUMI_STRUCT_CHANNEL_OUT_OFFSET,
 	AYUMI_STRUCT_LEFT_OFFSET,
 	AYUMI_STRUCT_RIGHT_OFFSET
 } from './ayumi-constants';
 import { getTotalVirtualChannelCount } from '../../models/virtual-channels';
-import { appendStemSample, stemBufferCount } from '../../services/file/wav/stem-samples';
+import { appendStemSample, stemBufferCount } from '../base/stem-samples';
 import type { AYChipRenderer } from './renderer';
 
 const SAMPLE_RATE = 44100;
@@ -31,6 +32,7 @@ type AyExportLaneContext = {
 	wasm: any;
 	separateChannels: boolean;
 	panGains: { left: number; right: number }[] | null;
+	disableDcFilter: boolean;
 };
 
 type AyWasmBundle = {
@@ -38,7 +40,7 @@ type AyWasmBundle = {
 	wasmBuffer: ArrayBuffer;
 	modules: Awaited<ReturnType<AYChipRenderer['loadProcessorModules']>>;
 	getPanSettingsForLayout: (layout: string) => { channel: number; pan: number; isEqp: number }[];
-	panGainsForSong: (song: { stMixing?: boolean; stereoLayout?: string }) => {
+	panGainsForSong: (settings: AyStereoSettings) => {
 		left: number;
 		right: number;
 	}[];
@@ -52,11 +54,15 @@ async function loadAyWasmBundle(
 	const cached = session.resourceCache?.get(AYUMI_AUDIO_SLOT_KIND) as AyWasmBundle | undefined;
 	if (cached) return cached;
 
-	const wasmBundle = await (renderer as any).loadWasmModule(onProgress);
-	const { getPanSettingsForLayout, panGainsForSong } = await (renderer as any).loader.loadModule(
-		'ay/ayumi-constants.js'
-	);
-	const modules = await (renderer as any).loadProcessorModules(onProgress);
+	const wasmBundle = await renderer.loadWasmModule(onProgress);
+	const { getPanSettingsForLayout, panGainsForSong } = await renderer.loader.loadModule<{
+		getPanSettingsForLayout: (layout: string) => { channel: number; pan: number; isEqp: number }[];
+		panGainsForSong: (settings: { stMixing: boolean; stereoLayout: string }) => {
+			left: number;
+			right: number;
+		}[];
+	}>('ay/ayumi-constants.js');
+	const modules = await renderer.loadProcessorModules(onProgress);
 	const bundle: AyWasmBundle = {
 		wasm: wasmBundle.wasm,
 		wasmBuffer: wasmBundle.wasmBuffer,
@@ -85,7 +91,8 @@ function createAyLaneHandle(
 		patterns,
 		wasm,
 		separateChannels,
-		panGains
+		panGains,
+		disableDcFilter
 	} = context;
 	const stereo = panGains != null;
 
@@ -135,10 +142,10 @@ function createAyLaneHandle(
 				ayumiEngine,
 				SAMPLE_RATE,
 				(channelIndex: number) =>
-					(renderer as any).resolveSampleAyumiChannel(mixer, channelIndex)
+					renderer.resolveSampleAyumiChannel(mixer, channelIndex)
 			);
 			ayumiEngine.process();
-			ayumiEngine.removeDC();
+			if (!disableDcFilter) ayumiEngine.removeDC();
 
 			const leftOffset = ayumiPtr + AYUMI_STRUCT_LEFT_OFFSET;
 			const rightOffset = ayumiPtr + AYUMI_STRUCT_RIGHT_OFFSET;
@@ -193,7 +200,7 @@ export async function createAySharedTimelineExportLane(
 		VirtualChannelMixer
 	} = modules;
 
-	const ayumiPtr = (renderer as any).initializeAyumi(wasm, song, getPanSettingsForLayout);
+	const ayumiPtr = renderer.initializeAyumi(wasm, song, getPanSettingsForLayout);
 	const virtualChannelMap: Record<number, number> = song.virtualChannelMap ?? {};
 	const hasVirtual = Object.values(virtualChannelMap).some((count: number) => count > 1);
 	const totalChannelCount = hasVirtual
@@ -208,7 +215,7 @@ export async function createAySharedTimelineExportLane(
 		session.sharedTimeline = state.timeline;
 	}
 
-	(renderer as any).applyAyExportLaneSetup(
+	renderer.applyAyExportLaneSetup(
 		state,
 		song,
 		project,
@@ -229,7 +236,7 @@ export async function createAySharedTimelineExportLane(
 		postMessage: () => {}
 	});
 
-	(renderer as any).syncExportEngineRegisterState(
+	renderer.syncExportEngineRegisterState(
 		audioDriver,
 		ayumiEngine,
 		registerState,
@@ -237,7 +244,7 @@ export async function createAySharedTimelineExportLane(
 		state
 	);
 
-	const patterns = (renderer as any).getPatterns(song, session.patternOrder) as Pattern[];
+	const patterns = renderer.getPatterns(song, session.patternOrder);
 	if (patterns.length === 0) {
 		wasm.free(ayumiPtr);
 		throw new Error('No patterns found');
@@ -263,9 +270,10 @@ export async function createAySharedTimelineExportLane(
 			patterns,
 			wasm,
 			separateChannels: session.separateChannels,
+			disableDcFilter: session.disableDcFilter === true,
 			panGains:
 				session.separateChannels && session.stereo === true
-					? panGainsForSong(song as { stMixing?: boolean; stereoLayout?: string })
+					? panGainsForSong(ayStereoSettings(song))
 					: null
 		},
 		renderer

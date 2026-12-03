@@ -10,8 +10,7 @@ import {
 	genericValueToEffect,
 	getChannelEffectFieldKey,
 	getEffectColumnCountFromGenericChannel,
-	isChannelEffectFieldKey,
-	isEffectFieldKey
+	isChannelEffectFieldKey
 } from '../../chips/base/channel-effect-columns';
 import { toNumber } from '../../utils/type-guards';
 import { LuaExecutor } from './lua-executor';
@@ -284,7 +283,7 @@ export class UserScriptsService {
 		field: ChipSchema['fields'][string],
 		key: string
 	): string | number | Record<string, unknown> | null {
-		if (isEffectFieldKey(key)) {
+		if (field.storesEffect || isChannelEffectFieldKey(key)) {
 			return effectToGenericValue(genericValueToEffect(value));
 		}
 		const coerced = coerceFieldValue(value, field, key);

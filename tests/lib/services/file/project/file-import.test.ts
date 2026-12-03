@@ -4,8 +4,31 @@ import { FileExportService } from '@/lib/services/file/project/file-export';
 import { normalizeAyInstrumentFields, sampleTimerRowFromInstrument } from '@/lib/chips/ay/instrument';
 import { decodeTimerWaveform } from '@/lib/chips/ay/ay-timer-macros';
 import { Instrument, NoteName } from '@/lib/models/song';
+import { saaMigrateLegacyEnvelope } from '../../../../../public/saa/saa-levels.js';
 
 describe('FileImportService', () => {
+	it('migrates legacy SAA envelope codes through the schema field hook', async () => {
+		const json = JSON.stringify({
+			name: 'saa',
+			songs: [
+				{
+					chipType: 'saa',
+					patterns: [{ id: 0, length: 1, patternRows: [{ env0: 3, env1: 0x80 }] }]
+				}
+			],
+			patternOrder: [0],
+			tables: [],
+			instruments: []
+		});
+
+		const project = await FileImportService.reconstructFromJsonAsync(json);
+		const row = project.songs[0].patterns[0].patternRows[0];
+
+		expect(row.env0).toBe(saaMigrateLegacyEnvelope(3));
+		expect(row.env0).not.toBe(3);
+		expect(row.env1).toBe(0x80);
+	});
+
 	it('reads tempo and initial speed from the project', async () => {
 		const json = JSON.stringify({
 			name: 'clock',

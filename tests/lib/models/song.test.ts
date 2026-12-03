@@ -184,3 +184,21 @@ describe('InstrumentRow', () => {
 		});
 	});
 });
+
+describe('Song chip settings', () => {
+	it('reads and writes schema settings by key', () => {
+		const song = new Song(AY_CHIP_SCHEMA);
+		song.setSetting('stereoLayout', 'ACB');
+
+		expect(song.getSetting('stereoLayout')).toBe('ACB');
+		expect(song.settingValues().stereoLayout).toBe('ACB');
+	});
+
+	it('applies a normalized settings record onto the song', () => {
+		const song = new Song(AY_CHIP_SCHEMA);
+		song.applySettings({ chipVariant: 'YM', stMixing: true });
+
+		expect(song.chipVariant).toBe('YM');
+		expect(song.getSetting('stMixing')).toBe(true);
+	});
+});

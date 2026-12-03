@@ -20,6 +20,9 @@ export class BrowserResourceLoader implements ResourceLoader {
 
 	async loadWasm(url: string): Promise<ArrayBuffer> {
 		const response = await fetch(this.baseUrl + withWasmCacheKey(url));
+		if (!response.ok) {
+			throw new Error(`Failed to load WASM ${url}: ${response.status}`);
+		}
 		return response.arrayBuffer();
 	}
 
