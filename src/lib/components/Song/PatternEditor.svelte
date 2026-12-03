@@ -65,7 +65,7 @@
 	import { EffectField } from '../../services/pattern/editing/effect-field';
 	import { undoRedoStore } from '../../stores/undo-redo.svelte';
 	import { historyCursorStore } from '../../stores/history-cursor.svelte';
-	import type { ProjectHistoryMetadata, ProjectHistorySelection } from '../../models/history';
+	import type { ProjectHistorySelection } from '../../models/history';
 	import { editorStateStore } from '../../stores/editor-state.svelte';
 	import type { CursorPosition } from '../../models/actions';
 	import {
@@ -86,14 +86,19 @@
 	import { EnvelopeModeService } from '../../services/pattern/envelope-mode-service';
 	import { PatternRowDataService } from '../../services/pattern/pattern-row-data-service';
 	import {
-		MAX_CHANNEL_EFFECT_COLUMNS,
-		MIN_CHANNEL_EFFECT_COLUMNS,
 		getPatternEffectColumnCounts,
 		isEffectFieldKey,
-		isNoteEquivalentFieldKey,
-		resolveChannelEffectColumnCount,
-		schemaHasChannelEffects
+		isNoteEquivalentFieldKey
 	} from '../../chips/base/channel-effect-columns';
+	import {
+		changeEffectColumnCount,
+		commitVirtualChannelLayout,
+		insertPatternRowAcrossSongs,
+		projectPatternDocument,
+		recordPatternReplacement,
+		removePatternRowAcrossSongs,
+		resizeSongPattern
+	} from '../../services/pattern/pattern-edit-session';
 	import { getEffectFromPattern } from '../../chips/base/effect-status';
 	import {
 		SelectionBoundsService,
@@ -567,42 +572,20 @@
 		};
 	}
 
-	function getPatternHistoryPath(pattern: Pattern): (string | number)[] {
-		const patternIndex = patterns.findIndex((p) => p.id === pattern.id);
-		return patternIndex >= 0 ? ['patterns', songIndex, patternIndex] : ['patterns', songIndex];
-	}
-
 	function changeChannelEffectColumnCount(channelIndex: number, delta: number): void {
 		if (playbackStore.isPlaying) return;
-		if (!schemaHasChannelEffects(schema)) return;
 		const pattern = currentPattern ?? ensurePatternExists();
 		if (!pattern) return;
-		const channel = pattern.channels[channelIndex];
-		if (!channel) return;
-		const currentCount = resolveChannelEffectColumnCount(channel);
-		const nextCount = currentCount + delta;
-		if (
-			nextCount < MIN_CHANNEL_EFFECT_COLUMNS ||
-			nextCount > MAX_CHANNEL_EFFECT_COLUMNS ||
-			nextCount === currentCount
-		) {
-			return;
-		}
-		const oldPatterns = patterns;
-		const newPatterns = PatternService.setChannelEffectColumnCount(
+		const newPatterns = changeEffectColumnCount(projectPatternDocument(), {
+			songIndex,
 			patterns,
+			pattern,
 			channelIndex,
-			nextCount
-		);
-		projectStore.recordHistory(
-			{
-				type: 'pattern.edit',
-				label: delta > 0 ? 'Add effect column' : 'Remove effect column',
-				affectedDomains: ['patterns']
-			},
-			[projectStore.createSetDiff(['patterns', songIndex], oldPatterns, newPatterns)]
-		);
-		updatePatterns(newPatterns);
+			delta,
+			schema,
+			selection: historySelection()
+		});
+		if (!newPatterns) return;
 		const updatedCurrent = newPatterns.find((item) => item.id === pattern.id) ?? newPatterns[0];
 		if (updatedCurrent && chipProcessor && chipProcessor.isAudioNodeAvailable()) {
 			chipProcessor.sendInitPattern(updatedCurrent, currentPatternOrderIndex);
@@ -614,25 +597,14 @@
 	}
 
 	function recordPatternEdit(oldPattern: Pattern, newPattern: Pattern, bulk = false): void {
-		const selection = historySelection();
-		const metadata: ProjectHistoryMetadata = {
-			type: bulk ? 'pattern.bulkEdit' : 'pattern.edit',
-			label: bulk ? `Bulk edit pattern ${oldPattern.id}` : `Edit pattern ${oldPattern.id}`,
-			affectedDomains: ['patterns'],
-			beforeSelection: selection,
-			afterSelection: selection
-		};
-		const diffs = [
-			projectStore.createSetDiff(getPatternHistoryPath(oldPattern), oldPattern, newPattern)
-		];
-		if (bulk) {
-			projectStore.recordHistory(metadata, diffs);
-			return;
-		}
-		projectStore.recordCoalescedHistory(
-			`pattern.edit:${songIndex}:${oldPattern.id}:${selection.row ?? -1}:${selection.column ?? -1}`,
-			metadata,
-			diffs
+		recordPatternReplacement(
+			projectPatternDocument(),
+			songIndex,
+			patterns,
+			oldPattern,
+			newPattern,
+			historySelection(),
+			bulk
 		);
 	}
 
@@ -860,29 +832,16 @@
 		const pattern = currentPattern || ensurePatternExists();
 		if (!pattern) return;
 
-		if (newLength < 1 || newLength > 256) {
-			return;
-		}
-
-		if (newLength === pattern.length) {
-			return;
-		}
-
-		const resizedPattern = PatternService.resizePattern(pattern, newLength, schema);
-		projectStore.recordHistory(
-			{
-				type: 'pattern.resize',
-				label: `Resize pattern ${pattern.id}`,
-				affectedDomains: ['patterns'],
-				beforeSelection: historySelection(),
-				afterSelection: historySelection({
-					row: Math.min(selectedRow, resizedPattern.length - 1)
-				})
-			},
-			[projectStore.createSetDiff(getPatternHistoryPath(pattern), pattern, resizedPattern)]
+		const resizedPattern = resizeSongPattern(
+			projectPatternDocument(),
+			songIndex,
+			patterns,
+			pattern,
+			newLength,
+			schema,
+			historySelection()
 		);
-		const newPatterns = PatternService.updatePatternInArray(patterns, resizedPattern);
-		updatePatterns(newPatterns);
+		if (!resizedPattern) return;
 
 		if (selectedRow >= resizedPattern.length) {
 			selectedRow = resizedPattern.length - 1;
@@ -908,32 +867,14 @@
 		if (playbackStore.isPlaying) return;
 
 		const patternId = patternOrder[currentPatternOrderIndex];
-		const rowIndex = selectedRow;
-		const beforePatterns = projectStore.patterns.map((songPatterns) => [...songPatterns]);
-		let changed = false;
-
-		for (let j = 0; j < projectStore.patterns.length; j++) {
-			const songPatterns = projectStore.patterns[j];
-			const pattern = songPatterns.find((p) => p.id === patternId);
-			if (!pattern) continue;
-			const next = PatternService.insertRowAt(pattern, rowIndex, resolveSchemaForSong(j));
-			if (!next) continue;
-			changed = true;
-			projectStore.updatePatterns(j, PatternService.updatePatternInArray(songPatterns, next));
-		}
-
-		if (!changed) return;
-
-		projectStore.recordHistory(
-			{
-				type: 'pattern.insertRow',
-				label: `Insert row in pattern ${patternId}`,
-				affectedDomains: ['patterns'],
-				beforeSelection: historySelection(),
-				afterSelection: historySelection()
-			},
-			projectStore.diffPatterns(beforePatterns)
+		const changed = insertPatternRowAcrossSongs(
+			projectPatternDocument(),
+			patternId,
+			selectedRow,
+			resolveSchemaForSong,
+			historySelection()
 		);
+		if (!changed) return;
 
 		selectionStartRow = null;
 		selectionStartColumn = null;
@@ -947,32 +888,14 @@
 		if (playbackStore.isPlaying) return;
 
 		const patternId = patternOrder[currentPatternOrderIndex];
-		const rowIndex = selectedRow;
-		const beforePatterns = projectStore.patterns.map((songPatterns) => [...songPatterns]);
-		let changed = false;
-
-		for (let j = 0; j < projectStore.patterns.length; j++) {
-			const songPatterns = projectStore.patterns[j];
-			const pattern = songPatterns.find((p) => p.id === patternId);
-			if (!pattern) continue;
-			const next = PatternService.removeRowAt(pattern, rowIndex, resolveSchemaForSong(j));
-			if (!next) continue;
-			changed = true;
-			projectStore.updatePatterns(j, PatternService.updatePatternInArray(songPatterns, next));
-		}
-
-		if (!changed) return;
-
-		projectStore.recordHistory(
-			{
-				type: 'pattern.removeRow',
-				label: `Remove row in pattern ${patternId}`,
-				affectedDomains: ['patterns'],
-				beforeSelection: historySelection(),
-				afterSelection: historySelection()
-			},
-			projectStore.diffPatterns(beforePatterns)
+		const changed = removePatternRowAcrossSongs(
+			projectPatternDocument(),
+			patternId,
+			selectedRow,
+			resolveSchemaForSong,
+			historySelection()
 		);
+		if (!changed) return;
 
 		selectionStartRow = null;
 		selectionStartColumn = null;
@@ -2734,40 +2657,15 @@
 		updatedPatterns: Pattern[];
 		updatedRoles: VirtualChannelRoleMap;
 	}): void {
-		const song = projectStore.songs[songIndex]!;
-		const oldMap = { ...song.virtualChannelMap };
-		const oldRoles = cloneVirtualChannelRoles(song.virtualChannelRoles);
-		const oldPatterns = patterns;
-
-		song.virtualChannelMap = result.updatedMap;
-		song.virtualChannelRoles = result.updatedRoles;
-		projectStore.touchSongs();
-		updatePatterns(result.updatedPatterns);
-		projectStore.recordHistory(
-			{
-				type: 'virtualChannels.update',
-				label: 'Update virtual channels',
-				affectedDomains: ['virtualChannels', 'patterns'],
-				beforeSelection: historySelection(),
-				afterSelection: historySelection()
-			},
-			[
-				projectStore.createSetDiff(
-					['songs', songIndex, 'virtualChannelMap'],
-					oldMap,
-					result.updatedMap
-				),
-				projectStore.createSetDiff(
-					['songs', songIndex, 'virtualChannelRoles'],
-					oldRoles,
-					result.updatedRoles
-				),
-				projectStore.createSetDiff(
-					['patterns', songIndex],
-					oldPatterns,
-					result.updatedPatterns
-				)
-			]
+		const song = projectStore.songs[songIndex];
+		if (!song) return;
+		commitVirtualChannelLayout(
+			projectPatternDocument(),
+			song,
+			songIndex,
+			patterns,
+			result,
+			historySelection()
 		);
 
 		refreshAfterVirtualChannelChange();

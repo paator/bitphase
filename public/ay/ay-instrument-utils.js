@@ -29,6 +29,7 @@ export const AY_TIMER_PWM_SWEEP_SHAPES = [
 export const DEFAULT_AY_TIMER_PWM_SWEEP_SHAPE = 'triangle';
 export const AY_TONE_REGISTER_PRESCALER = 16;
 export const AY_AUTO_TIMER_TONE_MULTIPLIER = 16;
+export const AY_TIMER_WAVEFORM_MAX_LENGTH = 32;
 
 export function effectiveRowToneDetune(row) {
 	return row?.semitone ?? DEFAULT_AY_SID_PERIOD_SEMITONE_DETUNE;
@@ -169,7 +170,7 @@ export function effectiveRowTimerWaveform(row) {
 export function effectiveRowMixTimerWaveform(row) {
 	const waveform = row?.timerWaveform;
 	if (waveform && waveform.length > 0) {
-		return waveform.map((value) => value & 0xf).slice(0, 32);
+		return waveform.map((value) => value & 0xf).slice(0, AY_TIMER_WAVEFORM_MAX_LENGTH);
 	}
 	if (row?.syncbuzzer) {
 		return [...DEFAULT_AY_SYNCBUZZER_WAVEFORM];
@@ -216,7 +217,7 @@ export function clampFmWaveformValue(value, mode) {
 }
 
 export function normalizeFmWaveform(waveform, mode = 'semitone') {
-	return waveform.map((value) => clampFmWaveformValue(value, mode)).slice(0, 32);
+	return waveform.map((value) => clampFmWaveformValue(value, mode)).slice(0, AY_TIMER_WAVEFORM_MAX_LENGTH);
 }
 
 export function rowUsesFmWaveform(row) {
@@ -440,7 +441,7 @@ function createDefaultAyTimerRow() {
 	};
 }
 
-function resolveSidSyncbuzzerExclusive(row) {
+export function resolveSidSyncbuzzerExclusive(row) {
 	if (row.sid && row.syncbuzzer) {
 		return { ...row, syncbuzzer: false };
 	}
@@ -453,7 +454,7 @@ function resolveSidSyncbuzzerExclusive(row) {
 	return row;
 }
 
-function normalizeTimerRow(row) {
+export function normalizeTimerRow(row) {
 	const defaults = createDefaultAyTimerRow();
 	const fm = row?.fm ?? defaults.fm;
 	const envFm = row?.envFm ?? defaults.envFm;
@@ -478,9 +479,9 @@ function normalizeTimerRow(row) {
 			: defaultAyFmWaveform(envFmOffsetMode);
 	const timerWaveform =
 		legacySharedWaveform && (sid || syncbuzzer || (!fm && !envFm))
-			? legacySharedWaveform.map((value) => value & 0xf).slice(0, 32)
+			? legacySharedWaveform.map((value) => value & 0xf).slice(0, AY_TIMER_WAVEFORM_MAX_LENGTH)
 			: sid || syncbuzzer
-				? legacySharedWaveform?.map((value) => value & 0xf).slice(0, 32) ??
+				? legacySharedWaveform?.map((value) => value & 0xf).slice(0, AY_TIMER_WAVEFORM_MAX_LENGTH) ??
 					(syncbuzzer ? [...DEFAULT_AY_SYNCBUZZER_WAVEFORM] : [...DEFAULT_AY_TIMER_WAVEFORM])
 				: [...DEFAULT_AY_TIMER_WAVEFORM];
 	const normalized = {

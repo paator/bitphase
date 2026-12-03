@@ -1,4 +1,4 @@
-import { Pattern, Note, Effect, NoteName, DEFAULT_PATTERN_LENGTH, Row } from '../../models/song';
+import { Pattern, Note, Effect, NoteName, DEFAULT_PATTERN_LENGTH, Row, Channel } from '../../models/song';
 import { isEffectLike, toNumber } from '../../utils/type-guards';
 import type { ChipSchema } from '../../chips/base/schema';
 import { PatternEffectHandling } from './editing/pattern-effect-handling';
@@ -697,6 +697,14 @@ export class PatternService {
 		}
 
 		return resizedPattern;
+	}
+
+	static copyChannelContents(source: Channel, target: Channel): void {
+		target.effectColumnCount = source.effectColumnCount ?? 1;
+		const copyLen = Math.min(source.rows.length, target.rows.length);
+		for (let rowIndex = 0; rowIndex < copyLen; rowIndex++) {
+			this.copyChannelRow(source.rows[rowIndex], target.rows[rowIndex]);
+		}
 	}
 
 	private static copyChannelRow(

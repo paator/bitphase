@@ -43,11 +43,13 @@ describe('VirtualChannelService', () => {
 			const pattern = song.patterns[0];
 			pattern.channels[1].rows[0].note.name = NoteName.C;
 			pattern.channels[1].rows[0].note.octave = 4;
+			pattern.channels[1].rows[0].volume = 7;
 
 			const result = VirtualChannelService.addVirtualChannel(song, 1, [pattern]);
 
 			expect(result.updatedPatterns[0].channels[1].rows[0].note.name).toBe(NoteName.C);
 			expect(result.updatedPatterns[0].channels[1].rows[0].note.octave).toBe(4);
+			expect(result.updatedPatterns[0].channels[1].rows[0].volume).toBe(7);
 		});
 
 		it('should add virtual channel to first hardware channel', () => {

@@ -4,6 +4,9 @@ import * as workletLevels from '../../../../public/saa/saa-levels.js';
 
 describe('SAA level tables', () => {
 	it('matches the audio-thread module', () => {
+		expect(appLevels.combineSaaLevel).toBe(workletLevels.combineSaaLevel);
+		expect(appLevels.saaPeriodFromCode).toBe(workletLevels.saaPeriodFromCode);
+		expect(appLevels.saaMigrateLegacyEnvelope).toBe(workletLevels.saaMigrateLegacyEnvelope);
 		expect(appLevels.SAA_TONE_CODE_MAX).toBe(workletLevels.SAA_TONE_CODE_MAX);
 		expect(appLevels.SAA_LEGACY_ENVELOPE_BYTES).toEqual(workletLevels.SAA_LEGACY_ENVELOPE_BYTES);
 		expect(appLevels.SAA_ENVELOPE_SHAPE_VALUES).toEqual(workletLevels.SAA_ENVELOPE_SHAPE_VALUES);

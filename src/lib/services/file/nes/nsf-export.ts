@@ -1,5 +1,5 @@
 import { DEFAULT_AYM_FREQUENCY } from '../../../chips/ay/ayumi-constants';
-import { AY_REGISTER_COUNT } from '../../../chips/ay/registers';
+import { DEFAULT_AY_REGISTERS, scaleAyRegistersForClock } from '../../../chips/ay/registers';
 import { NES_NTSC_CPU_FREQUENCY, NES_PAL_CPU_FREQUENCY } from '../../../chips/nes/schema';
 import type { Project } from '../../../models/project';
 import { downloadFile, sanitizeFilename } from '../../../utils/file-download';
@@ -30,41 +30,6 @@ export function resolveNsfSongs(project: Project): {
 export function sunsoft5bClock(pal: boolean): number {
 	const cpu = pal ? NES_PAL_CPU_FREQUENCY : NES_NTSC_CPU_FREQUENCY;
 	return Math.floor(cpu / 2);
-}
-
-function scalePeriod(value: number, sourceHz: number, targetHz: number, max: number): number {
-	if (value <= 0) return 0;
-	const scaled = Math.round((value * targetHz) / sourceHz);
-	if (scaled < 1) return 1;
-	if (scaled > max) return max;
-	return scaled;
-}
-
-export function scaleAyRegistersForNsf(
-	registers: readonly number[],
-	sourceHz: number,
-	targetHz: number
-): number[] {
-	const out = registers.slice(0, AY_REGISTER_COUNT);
-	while (out.length < AY_REGISTER_COUNT) out.push(0);
-	if (!(sourceHz > 0) || !(targetHz > 0) || sourceHz === targetHz) {
-		return out.map((value) => value & 0xff);
-	}
-	const write12 = (index: number) => {
-		const period = (out[index]! & 0xff) | ((out[index + 1]! & 0x0f) << 8);
-		const next = scalePeriod(period, sourceHz, targetHz, 0xfff);
-		out[index] = next & 0xff;
-		out[index + 1] = (next >> 8) & 0x0f;
-	};
-	write12(0);
-	write12(2);
-	write12(4);
-	out[6] = scalePeriod(out[6]! & 0x1f, sourceHz, targetHz, 0x1f);
-	const envelope = (out[11]! & 0xff) | ((out[12]! & 0xff) << 8);
-	const nextEnvelope = scalePeriod(envelope, sourceHz, targetHz, 0xffff);
-	out[11] = nextEnvelope & 0xff;
-	out[12] = (nextEnvelope >> 8) & 0xff;
-	return out.map((value) => value & 0xff);
 }
 
 function palFromRate(interruptFrequency: number): boolean {
@@ -126,9 +91,9 @@ export async function exportToNSF(
 			const sourceHz = aySong?.chipFrequency || DEFAULT_AYM_FREQUENCY;
 			const targetHz = sunsoft5bClock(pal);
 			const scaled = (ay?.frames ?? []).map((frame) =>
-				scaleAyRegistersForNsf(frame.registers, sourceHz, targetHz)
+				scaleAyRegistersForClock(frame.registers, sourceHz, targetHz)
 			);
-			const hold = scaled[scaled.length - 1] ?? new Array<number>(AY_REGISTER_COUNT).fill(0);
+			const hold = scaled[scaled.length - 1] ?? [...DEFAULT_AY_REGISTERS];
 			const count = Math.max(scaled.length, nes?.frames.length ?? 0);
 			frames = [];
 			for (let index = 0; index < count; index++) {

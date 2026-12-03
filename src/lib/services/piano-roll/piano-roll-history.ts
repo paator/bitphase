@@ -1,8 +1,10 @@
 import type { ProjectHistoryEntry } from '../../models/history';
 import { pianoRollConflictStore } from '../../stores/piano-roll-conflicts.svelte';
-import { projectStore } from '../../stores/project.svelte';
 import { undoRedoStore } from '../../stores/undo-redo.svelte';
-import { PatternService } from '../pattern/pattern-service';
+import {
+	commitPatternReplacements,
+	projectPatternDocument
+} from '../pattern/pattern-edit-session';
 import type { PianoConflictNote } from './piano-roll-conflicts';
 import type { PatternEdits } from './piano-pattern-session';
 
@@ -22,18 +24,6 @@ export function commitPianoPatternEdits(
 	cursor: PianoEditCursor
 ): ProjectHistoryEntry | null {
 	if (edits.size === 0) return null;
-	let patterns = projectStore.patterns[songIndex] ?? [];
-	const diffs = [];
-	for (const { before, after } of edits.values()) {
-		if (before === after) continue;
-		const patternIndex = patterns.findIndex((item) => item.id === before.id);
-		if (patternIndex < 0) continue;
-		diffs.push(
-			projectStore.createSetDiff(['patterns', songIndex, patternIndex], before, after)
-		);
-		patterns = PatternService.updatePatternInArray(patterns, after);
-	}
-	if (diffs.length === 0) return null;
 	const only = edits.size === 1 ? edits.values().next().value : undefined;
 	const selection = {
 		songIndex,
@@ -41,18 +31,13 @@ export function commitPianoPatternEdits(
 		column: 0,
 		patternOrderIndex: cursor.orderIndex
 	};
-	const entry = projectStore.recordHistory(
-		{
-			type: 'pattern.edit',
-			label: only ? `Edit pattern ${only.before.id}` : 'Edit patterns',
-			affectedDomains: ['patterns'],
-			beforeSelection: selection,
-			afterSelection: { ...selection }
-		},
-		diffs
-	);
-	projectStore.updatePatterns(songIndex, patterns);
-	return entry;
+	return commitPatternReplacements(projectPatternDocument(), songIndex, edits.values(), {
+		type: 'pattern.edit',
+		label: only ? `Edit pattern ${only.before.id}` : 'Edit patterns',
+		affectedDomains: ['patterns'],
+		beforeSelection: selection,
+		afterSelection: { ...selection }
+	});
 }
 
 export function commitPianoConflictEdits(

@@ -1,5 +1,6 @@
 import { LEGACY_CHANNEL_LABELS } from '../../chips/chip-registration';
-import { Pattern, Channel, Row, type Song } from '../../models/song';
+import { Pattern, Channel, type Song } from '../../models/song';
+import { PatternService } from './pattern-service';
 import type { ChipSchema } from '../../chips/base/schema';
 import {
 	clampVirtualChannelCount,
@@ -133,19 +134,7 @@ export class VirtualChannelService {
 	}
 
 	private static copyChannelData(source: Channel, target: Channel): void {
-		target.effectColumnCount = source.effectColumnCount ?? 1;
-		const copyLen = Math.min(source.rows.length, target.rows.length);
-		for (let r = 0; r < copyLen; r++) {
-			const srcRow = source.rows[r];
-			const tgtRow = target.rows[r];
-			tgtRow.note = { ...srcRow.note } as any;
-			tgtRow.effects = srcRow.effects.map((e) => (e ? { ...e } : null)) as any;
-			for (const key of Object.keys(srcRow)) {
-				if (key !== 'note' && key !== 'effects') {
-					(tgtRow as any)[key] = srcRow[key as keyof Row];
-				}
-			}
-		}
+		PatternService.copyChannelContents(source, target);
 	}
 
 	private static getGroupStartIndex(

@@ -116,6 +116,13 @@ const INSTRUMENT_CASES: InstrumentInput[] = [
 ];
 
 describe('ay-instrument-utils TS/JS parity', () => {
+	it('re-exports the worklet functions', () => {
+		expect(ts.clampTimerPwmDuty).toBe(js.clampTimerPwmDuty);
+		expect(ts.computeFmTonePeriod).toBe(js.computeFmTonePeriod);
+		expect(ts.normalizeAyInstrumentFields).toBe(js.normalizeAyInstrumentFields);
+		expect(ts.advanceTimerPwmSweep).toBe(js.advanceTimerPwmSweep);
+	});
+
 	it('exposes identical shared constants', () => {
 		for (const key of SHARED_CONSTANTS) {
 			expect(js[key], key).toEqual((ts as Record<string, unknown>)[key]);
