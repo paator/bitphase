@@ -1,10 +1,15 @@
 import type { InstrumentMacroField } from '../base/instrument-macros';
+import {
+	AY_FM_OFFSET_PERIOD,
+	AY_FM_OFFSET_SEMITONE,
+	DEFAULT_AY_FM_WAVEFORM,
+	DEFAULT_AY_TIMER_WAVEFORM,
+	decodeTimerWaveform,
+	decodeTimerWaveformPayload,
+	encodeTimerWaveform
+} from '../../../../public/ay/ay-timer-waveform.js';
 
-const DEFAULT_AY_TIMER_WAVEFORM = [15, 0];
-const DEFAULT_AY_FM_WAVEFORM = [0, 7];
-
-export const AY_FM_OFFSET_SEMITONE = 0;
-export const AY_FM_OFFSET_PERIOD = 1;
+export { AY_FM_OFFSET_PERIOD, AY_FM_OFFSET_SEMITONE, decodeTimerWaveform, encodeTimerWaveform };
 
 function offsetModeToMacro(mode: unknown): number {
 	return mode === 'period' ? AY_FM_OFFSET_PERIOD : AY_FM_OFFSET_SEMITONE;
@@ -12,47 +17,6 @@ function offsetModeToMacro(mode: unknown): number {
 
 function offsetModeFromMacro(value: unknown): 'semitone' | 'period' {
 	return Number(value) === AY_FM_OFFSET_PERIOD ? 'period' : 'semitone';
-}
-
-export type TimerWaveformPayload = {
-	steps: number[];
-	loop: number;
-};
-
-function clampWaveformLoop(loop: number, length: number): number {
-	if (length <= 0) return 0;
-	return Math.max(0, Math.min(loop | 0, length - 1));
-}
-
-export function decodeTimerWaveformPayload(
-	encoded: string,
-	fallback: number[] = DEFAULT_AY_TIMER_WAVEFORM
-): TimerWaveformPayload {
-	if (!encoded) return { steps: [...fallback], loop: 0 };
-	try {
-		const parsed = JSON.parse(encoded);
-		if (Array.isArray(parsed) && parsed.length > 0) {
-			return { steps: parsed, loop: 0 };
-		}
-		if (parsed && typeof parsed === 'object' && Array.isArray(parsed.steps) && parsed.steps.length > 0) {
-			return {
-				steps: parsed.steps,
-				loop: clampWaveformLoop(Number(parsed.loop ?? 0), parsed.steps.length)
-			};
-		}
-	} catch {}
-	return { steps: [...fallback], loop: 0 };
-}
-
-export function encodeTimerWaveform(steps: number[], loop = 0): string {
-	const values = steps.length > 0 ? steps : DEFAULT_AY_TIMER_WAVEFORM;
-	const clampedLoop = clampWaveformLoop(loop, values.length);
-	if (clampedLoop === 0) return JSON.stringify(values);
-	return JSON.stringify({ steps: values, loop: clampedLoop });
-}
-
-export function decodeTimerWaveform(encoded: string): number[] {
-	return decodeTimerWaveformPayload(encoded).steps;
 }
 
 function writeWaveformRow(

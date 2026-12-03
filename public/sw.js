@@ -1,7 +1,8 @@
 const CACHE_BUCKET = 'app-cache-__BUILD_VERSION__';
 
 self.addEventListener('install', (event) => {
-	event.waitUntil(
+	const extendable = /** @type {ExtendableEvent} */ (event);
+	extendable.waitUntil(
 		caches
 			.open(CACHE_BUCKET)
 			.then((cache) => cache.add('/index.html'))
@@ -10,7 +11,8 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-	event.waitUntil(
+	const extendable = /** @type {ExtendableEvent} */ (event);
+	extendable.waitUntil(
 		caches
 			.keys()
 			.then((keys) =>
@@ -23,22 +25,23 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-	const url = new URL(event.request.url);
+	const fetchEvent = /** @type {FetchEvent} */ (event);
+	const url = new URL(fetchEvent.request.url);
 	if (url.origin === self.location.origin && url.pathname.startsWith('/docs')) {
 		return;
 	}
 
-	event.respondWith(
-		fetch(event.request)
+	fetchEvent.respondWith(
+		fetch(fetchEvent.request)
 			.then((networkResponse) => {
 				if (networkResponse && networkResponse.ok) {
 					const responseToCache = networkResponse.clone();
 					caches.open(CACHE_BUCKET).then((cache) => {
-						cache.put(event.request, responseToCache);
+						cache.put(fetchEvent.request, responseToCache);
 					});
 				}
 				return networkResponse;
 			})
-			.catch(() => caches.match(event.request))
+			.catch(() => /** @type {Promise<Response>} */ (caches.match(fetchEvent.request)))
 	);
 });

@@ -1,8 +1,12 @@
-// @ts-nocheck
 import { SAA_LEVEL_MAX } from './saa-constants.js';
 
 export const SAA_TONE_CODE_MAX = (7 << 8) | 0xff;
 
+/**
+ * @param {number} patternLevel
+ * @param {number} instrumentLevel
+ * @param {number} slide
+ */
 export function combineSaaLevel(patternLevel, instrumentLevel, slide) {
 	const pattern = patternLevel > 0 ? Math.min(SAA_LEVEL_MAX, patternLevel | 0) : 0;
 	let level = (instrumentLevel | 0) + (slide | 0);
@@ -12,6 +16,7 @@ export function combineSaaLevel(patternLevel, instrumentLevel, slide) {
 	return Math.round((level * pattern) / SAA_LEVEL_MAX);
 }
 
+/** @param {number} code */
 export function saaPeriodFromCode(code) {
 	const packed = code | 0;
 	if (packed <= 0) return SAA_TONE_CODE_MAX;
@@ -19,6 +24,10 @@ export function saaPeriodFromCode(code) {
 	return SAA_TONE_CODE_MAX - packed;
 }
 
+/**
+ * @param {number} period
+ * @param {number} offset
+ */
 export function saaPitchCode(period, offset) {
 	let value = (period | 0) + (offset | 0);
 	if (value < 0) value = 0;
@@ -26,10 +35,17 @@ export function saaPitchCode(period, offset) {
 	return SAA_TONE_CODE_MAX - value;
 }
 
+/**
+ * @param {number} noise0
+ * @param {number} noise1
+ */
 export function saaNoiseClockByte(noise0, noise1) {
 	return ((noise1 & 3) << 4) | (noise0 & 3);
 }
 
+/**
+ * @param {{ shape: number, enabled: boolean, follow: boolean, coarse: boolean, mirror: boolean }} options
+ */
 export function saaEnvelopeControlByte({ shape, enabled, follow, coarse, mirror }) {
 	if (!enabled) return 0;
 	let byte = (shape & 7) << 1;
@@ -52,6 +68,7 @@ for (let waveform = 1; waveform <= 8; waveform++) {
 	}
 }
 
+/** @param {number} code */
 export function saaEnvelopeByteFromCode(code) {
 	const waveform = (code >> 4) & 0xf;
 	const variant = code & 0xf;
@@ -65,6 +82,7 @@ export function saaEnvelopeByteFromCode(code) {
 	});
 }
 
+/** @param {number} value */
 export function saaMigrateLegacyEnvelope(value) {
 	const index = value | 0;
 	if (index < 1 || index > 12) return value;
@@ -75,6 +93,11 @@ export function saaMigrateLegacyEnvelope(value) {
 	return (waveform << 4) | variant;
 }
 
+/**
+ * @param {number} clockHz
+ * @param {number} octave
+ * @param {number} freqByte
+ */
 export function saaToneFrequency(clockHz, octave, freqByte) {
 	const divisor = 511 - (freqByte & 0xff);
 	if (divisor <= 0 || !(clockHz > 0)) return 0;

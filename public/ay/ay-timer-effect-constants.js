@@ -118,7 +118,7 @@ export function createToneTimerEffect({
 	period = 100,
 	periodLow = period,
 	baseTonePeriod = 1,
-	fmOffsetMode = TIMER_FM_OFFSET_SEMITONE,
+	fmOffsetMode = /** @type {number | string} */ (TIMER_FM_OFFSET_SEMITONE),
 	waveform = [0, 7],
 	waveformLoop = 0,
 	resetPhase = false
@@ -144,7 +144,7 @@ export function createEnvelopePeriodTimerEffect({
 	period = 100,
 	periodLow = period,
 	baseEnvelopePeriod = 1,
-	fmOffsetMode = TIMER_FM_OFFSET_SEMITONE,
+	fmOffsetMode = /** @type {number | string} */ (TIMER_FM_OFFSET_SEMITONE),
 	waveform = [0, 7],
 	waveformLoop = 0,
 	resetPhase = false

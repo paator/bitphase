@@ -21,8 +21,6 @@ export const NES_CHIP: Chip = {
 	createConverter: () => new NESConverter(),
 	createFormatter: () => new NESFormatter(),
 	createRenderer: (loader, binding) => new NESChipRenderer(loader, binding),
-	instrumentEditor: undefined,
-	previewRow: undefined,
 	playbackDebug: NES_PLAYBACK_DEBUG,
 	instrument: NES_INSTRUMENT_SPEC,
 	hints: {

@@ -4,7 +4,10 @@ import AYAudioDriver from './ay-audio-driver.js';
 import AyumiEngine from './ayumi-engine.js';
 import AYChipRegisterState from './ay-chip-register-state.js';
 import VirtualChannelMixer from './virtual-channel-mixer.js';
-import { disableAllChannelTimerEffects, ensureChannelTimerEffects } from './ay-timer-effect-constants.js';
+import {
+	disableAllChannelTimerEffects,
+	ensureChannelTimerEffects
+} from './ay-timer-effect-constants.js';
 import { TrackerWorkletSlot } from '../tracker/tracker-worklet-slot.js';
 import { resetChipPlaybackOutput } from '../tracker/tracker-engine-transport.js';
 
@@ -41,7 +44,7 @@ export class Ay8910WorkletSlot extends TrackerWorkletSlot {
 	}
 
 	_chipEngineReady() {
-		return this._playbackWorkersReady() && this.ayumiEngine;
+		return Boolean(this._playbackWorkersReady() && this.ayumiEngine);
 	}
 
 	_onTransportStop() {
@@ -68,7 +71,9 @@ export class Ay8910WorkletSlot extends TrackerWorkletSlot {
 			noise: false,
 			envelope: false
 		};
-		disableAllChannelTimerEffects(ensureChannelTimerEffects(registerState.channels[channelIndex]));
+		disableAllChannelTimerEffects(
+			ensureChannelTimerEffects(registerState.channels[channelIndex])
+		);
 	}
 
 	handleSetVirtualChannelConfig({ virtualChannelMap, hwChannelCount, virtualChannelRoles }) {

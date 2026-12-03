@@ -5,6 +5,7 @@ import {
 	resizeChannelEffectTableSlots
 } from './tracker-effect-tables.js';
 
+/** @type {Array<[string, number | boolean]>} */
 const CHANNEL_ARRAY_SPECS = [
 	['channelPatternVolumes', 15],
 	['channelTables', -1],
@@ -52,7 +53,7 @@ class TrackerState {
 		this.timeline = sharedTimeline ?? new SongTimeline();
 
 		for (const [name, defaultVal] of CHANNEL_ARRAY_SPECS) {
-			this[name] = Array(channelCount).fill(defaultVal);
+			/** @type {Record<string, any>} */ (this)[name] = Array(channelCount).fill(defaultVal);
 		}
 
 		this.channelEffectTableSlots = createChannelEffectTableSlots(channelCount);
@@ -66,7 +67,7 @@ class TrackerState {
 
 	resizeChannels(newCount) {
 		for (const [name, defaultVal] of CHANNEL_ARRAY_SPECS) {
-			const arr = this[name];
+			const arr = /** @type {any[]} */ (/** @type {Record<string, any>} */ (this)[name]);
 			while (arr.length < newCount) arr.push(defaultVal);
 			if (arr.length > newCount) arr.length = newCount;
 		}
@@ -80,7 +81,7 @@ class TrackerState {
 		}
 
 		for (const [name, defaultVal] of CHANNEL_ARRAY_SPECS) {
-			this[name].fill(defaultVal);
+			/** @type {any[]} */ (/** @type {Record<string, any>} */ (this)[name]).fill(defaultVal);
 		}
 
 		resetChannelEffectTableSlots(this.channelEffectTableSlots);

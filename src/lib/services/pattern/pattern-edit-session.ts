@@ -12,10 +12,16 @@ import type {
 	ProjectHistoryPath,
 	ProjectHistorySelection
 } from '../../models/history';
-import type { Pattern, Song } from '../../models/song';
+import type { Pattern } from '../../models/song';
 import { cloneVirtualChannelRoles, type VirtualChannelRoleMap } from '../../models/virtual-channels';
+import { ProjectDiffService } from '../history/project-diff-service';
 import { projectStore } from '../../stores/project.svelte';
 import { PatternService } from './pattern-service';
+
+export interface VirtualChannelLayoutSnapshot {
+	virtualChannelMap: Record<number, number>;
+	virtualChannelRoles: VirtualChannelRoleMap;
+}
 
 export interface PatternDocument {
 	songPatterns(): Pattern[][];
@@ -23,8 +29,8 @@ export interface PatternDocument {
 	record(metadata: ProjectHistoryMetadata, diffs: ProjectDiff[]): ProjectHistoryEntry | null;
 	recordCoalesced(key: string, metadata: ProjectHistoryMetadata, diffs: ProjectDiff[]): void;
 	setDiff(path: ProjectHistoryPath, before: unknown, after: unknown): ProjectDiff;
-	diffPatterns(before: Pattern[][]): ProjectDiff[];
-	touchSongs(): void;
+	virtualChannelLayout(songIndex: number): VirtualChannelLayoutSnapshot;
+	applyVirtualChannelLayout(songIndex: number, layout: VirtualChannelLayoutSnapshot): void;
 }
 
 export interface VirtualChannelLayoutChange {
@@ -41,9 +47,52 @@ export function projectPatternDocument(): PatternDocument {
 		recordCoalesced: (key, metadata, diffs) =>
 			projectStore.recordCoalescedHistory(key, metadata, diffs),
 		setDiff: (path, before, after) => projectStore.createSetDiff(path, before, after),
-		diffPatterns: (before) => projectStore.diffPatterns(before),
-		touchSongs: () => projectStore.touchSongs()
+		virtualChannelLayout(songIndex) {
+			const song = projectStore.songs[songIndex];
+			return {
+				virtualChannelMap: { ...(song?.virtualChannelMap ?? {}) },
+				virtualChannelRoles: cloneVirtualChannelRoles(song?.virtualChannelRoles)
+			};
+		},
+		applyVirtualChannelLayout(songIndex, layout) {
+			const song = projectStore.songs[songIndex];
+			if (!song) return;
+			song.virtualChannelMap = layout.virtualChannelMap;
+			song.virtualChannelRoles = layout.virtualChannelRoles;
+			projectStore.touchSongs();
+		}
 	};
+}
+
+function diffPatternSongs(
+	document: PatternDocument,
+	before: Pattern[][],
+	after: Pattern[][]
+): ProjectDiff[] {
+	const songCount = Math.max(before.length, after.length);
+	const diffs: ProjectDiff[] = [];
+	for (let songIndex = 0; songIndex < songCount; songIndex++) {
+		const left = before[songIndex] ?? [];
+		const right = after[songIndex] ?? [];
+		if (left.length !== right.length) {
+			diffs.push(document.setDiff(['patterns', songIndex], left, right));
+			continue;
+		}
+		for (let patternIndex = 0; patternIndex < left.length; patternIndex++) {
+			const previous = left[patternIndex];
+			const next = right[patternIndex];
+			if (previous === next) continue;
+			const candidate: ProjectDiff = {
+				kind: 'set',
+				path: ['patterns', songIndex, patternIndex],
+				before: previous,
+				after: next
+			};
+			if (ProjectDiffService.isNoOp(candidate)) continue;
+			diffs.push(document.setDiff(['patterns', songIndex, patternIndex], previous, next));
+		}
+	}
+	return diffs;
 }
 
 function patternHistoryPath(
@@ -115,7 +164,7 @@ export function resizeSongPattern(
 ): Pattern | null {
 	if (newLength < 1 || newLength > 256 || newLength === pattern.length) return null;
 	const resized = PatternService.resizePattern(pattern, newLength, schema);
-	document.record(
+	const entry = document.record(
 		{
 			type: 'pattern.resize',
 			label: `Resize pattern ${pattern.id}`,
@@ -125,6 +174,7 @@ export function resizeSongPattern(
 		},
 		[document.setDiff(patternHistoryPath(songIndex, patterns, pattern), pattern, resized)]
 	);
+	if (!entry) return null;
 	document.replaceSongPatterns(songIndex, PatternService.updatePatternInArray(patterns, resized));
 	return resized;
 }
@@ -158,7 +208,7 @@ export function changeEffectColumnCount(
 		input.channelIndex,
 		nextCount
 	);
-	document.record(
+	const entry = document.record(
 		{
 			type: 'pattern.edit',
 			label: input.delta > 0 ? 'Add effect column' : 'Remove effect column',
@@ -168,6 +218,7 @@ export function changeEffectColumnCount(
 		},
 		[document.setDiff(['patterns', input.songIndex], input.patterns, newPatterns)]
 	);
+	if (!entry) return null;
 	document.replaceSongPatterns(input.songIndex, newPatterns);
 	return newPatterns;
 }
@@ -181,10 +232,10 @@ function shiftPatternRowAcrossSongs(
 	mode: 'insert' | 'remove'
 ): boolean {
 	const beforePatterns = document.songPatterns().map((songPatterns) => [...songPatterns]);
-	let changed = false;
-	const songs = document.songPatterns();
-	for (let songIndex = 0; songIndex < songs.length; songIndex++) {
-		const songPatterns = songs[songIndex] ?? [];
+	const nextPatterns = beforePatterns.map((songPatterns) => [...songPatterns]);
+	const changedSongs: number[] = [];
+	for (let songIndex = 0; songIndex < beforePatterns.length; songIndex++) {
+		const songPatterns = nextPatterns[songIndex] ?? [];
 		const pattern = songPatterns.find((item) => item.id === patternId);
 		if (!pattern) continue;
 		const next =
@@ -192,14 +243,11 @@ function shiftPatternRowAcrossSongs(
 				? PatternService.insertRowAt(pattern, rowIndex, schemaForSong(songIndex))
 				: PatternService.removeRowAt(pattern, rowIndex, schemaForSong(songIndex));
 		if (!next) continue;
-		changed = true;
-		document.replaceSongPatterns(
-			songIndex,
-			PatternService.updatePatternInArray(songPatterns, next)
-		);
+		changedSongs.push(songIndex);
+		nextPatterns[songIndex] = PatternService.updatePatternInArray(songPatterns, next);
 	}
-	if (!changed) return false;
-	document.record(
+	if (changedSongs.length === 0) return false;
+	const entry = document.record(
 		{
 			type: mode === 'insert' ? 'pattern.insertRow' : 'pattern.removeRow',
 			label:
@@ -210,8 +258,12 @@ function shiftPatternRowAcrossSongs(
 			beforeSelection: selection,
 			afterSelection: selection
 		},
-		document.diffPatterns(beforePatterns)
+		diffPatternSongs(document, beforePatterns, nextPatterns)
 	);
+	if (!entry) return false;
+	for (const songIndex of changedSongs) {
+		document.replaceSongPatterns(songIndex, nextPatterns[songIndex] ?? []);
+	}
 	return true;
 }
 
@@ -251,19 +303,13 @@ export function removePatternRowAcrossSongs(
 
 export function commitVirtualChannelLayout(
 	document: PatternDocument,
-	song: Song,
 	songIndex: number,
 	patterns: Pattern[],
 	result: VirtualChannelLayoutChange,
 	selection: ProjectHistorySelection
 ): void {
-	const oldMap = { ...song.virtualChannelMap };
-	const oldRoles = cloneVirtualChannelRoles(song.virtualChannelRoles);
-	song.virtualChannelMap = result.updatedMap;
-	song.virtualChannelRoles = result.updatedRoles;
-	document.touchSongs();
-	document.replaceSongPatterns(songIndex, result.updatedPatterns);
-	document.record(
+	const previous = document.virtualChannelLayout(songIndex);
+	const entry = document.record(
 		{
 			type: 'virtualChannels.update',
 			label: 'Update virtual channels',
@@ -272,13 +318,23 @@ export function commitVirtualChannelLayout(
 			afterSelection: selection
 		},
 		[
-			document.setDiff(['songs', songIndex, 'virtualChannelMap'], oldMap, result.updatedMap),
+			document.setDiff(
+				['songs', songIndex, 'virtualChannelMap'],
+				previous.virtualChannelMap,
+				result.updatedMap
+			),
 			document.setDiff(
 				['songs', songIndex, 'virtualChannelRoles'],
-				oldRoles,
+				previous.virtualChannelRoles,
 				result.updatedRoles
 			),
 			document.setDiff(['patterns', songIndex], patterns, result.updatedPatterns)
 		]
 	);
+	if (!entry) return;
+	document.applyVirtualChannelLayout(songIndex, {
+		virtualChannelMap: result.updatedMap,
+		virtualChannelRoles: result.updatedRoles
+	});
+	document.replaceSongPatterns(songIndex, result.updatedPatterns);
 }

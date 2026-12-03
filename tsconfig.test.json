@@ -1,6 +1,7 @@
 {
 	"extends": "./tsconfig.app.json",
 	"compilerOptions": {
+		"checkJs": false,
 		"types": ["vitest/globals", "jsdom"],
 		"baseUrl": ".",
 		"paths": { "@/*": ["./src/*"] }

@@ -16,7 +16,9 @@ class AYChipRegisterState {
 				tone: 0,
 				volume: 0,
 				mixer: { tone: false, noise: false, envelope: false },
-				timerEffects: createDefaultChannelTimerEffects()
+				timerEffects: createDefaultChannelTimerEffects(),
+				timerPeriodDetune:
+					/** @type {{ semitone?: number, detune?: number } | undefined} */ (undefined)
 			});
 		}
 		this.noise = 0;
@@ -45,7 +47,9 @@ class AYChipRegisterState {
 				tone: 0,
 				volume: 0,
 				mixer: { tone: false, noise: false, envelope: false },
-				timerEffects: createDefaultChannelTimerEffects()
+				timerEffects: createDefaultChannelTimerEffects(),
+				timerPeriodDetune:
+					/** @type {{ semitone?: number, detune?: number } | undefined} */ (undefined)
 			});
 		}
 		if (this.channels.length > newChannelCount) {

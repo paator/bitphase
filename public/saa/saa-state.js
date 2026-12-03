@@ -30,6 +30,9 @@ const SAA_CHANNEL_ARRAY_SPECS = [
 ];
 
 class SaaState extends TrackerState {
+	/** @type {boolean[]} */
+	channelMuted = [];
+
 	constructor(sharedTimeline) {
 		super(SAA_CHANNEL_COUNT, sharedTimeline);
 		this.wasmModule = null;

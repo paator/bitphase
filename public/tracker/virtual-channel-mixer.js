@@ -136,7 +136,7 @@ export class VirtualChannelMixer {
 		}
 		if (voiceIndices.length === 0 && roleChannels.length > 0) {
 			const fallback = roleChannels.shift();
-			voiceIndices.push(fallback.vch);
+			if (fallback) voiceIndices.push(fallback.vch);
 		}
 		return { voiceIndices, roleChannels };
 	}

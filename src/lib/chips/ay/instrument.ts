@@ -8,87 +8,11 @@ import {
 } from '../base/instrument-macros';
 import { AY_TIMER_MACRO_FIELDS } from './ay-timer-macros';
 import { copyInstrumentSampleFields } from './sample-region';
+import type { AyFmOffsetMode, AyTimerRow } from './instrument-worklet';
 import * as ayWorklet from './instrument-worklet';
 
-export type { AyFmOffsetMode, AyTimerRow } from '../../../../public/ay/ay-instrument-utils.js';
-import type { AyFmOffsetMode, AyTimerRow } from '../../../../public/ay/ay-instrument-utils.js';
-
-export {
-	AY_AUTO_TIMER_TONE_MULTIPLIER,
-	AY_FM_PERIOD_OFFSET_MAX,
-	AY_FM_PERIOD_OFFSET_MIN,
-	AY_FM_SEMITONE_MAX,
-	AY_FM_SEMITONE_MIN,
-	AY_TIMER_PWM_DUTY_MAX,
-	AY_TIMER_PWM_DUTY_MIN,
-	AY_TIMER_PWM_SWEEP_SHAPES,
-	AY_TIMER_PWM_SWEEP_START_PHASE_MAX,
-	AY_TIMER_PWM_SWEEP_START_PHASE_PEAK,
-	AY_TIMER_WAVEFORM_MAX_LENGTH,
-	AY_TONE_REGISTER_PRESCALER,
-	DEFAULT_AY_FM_PERIOD_WAVEFORM,
-	DEFAULT_AY_FM_WAVEFORM,
-	DEFAULT_AY_SID_PERIOD_DETUNE,
-	DEFAULT_AY_SID_PERIOD_SEMITONE_DETUNE,
-	DEFAULT_AY_SYNCBUZZER_WAVEFORM,
-	DEFAULT_AY_TIMER_PWM_DUTY,
-	DEFAULT_AY_TIMER_PWM_SWEEP,
-	DEFAULT_AY_TIMER_PWM_SWEEP_MIN,
-	DEFAULT_AY_TIMER_PWM_SWEEP_SHAPE,
-	DEFAULT_AY_TIMER_PWM_SWEEP_START_PHASE,
-	DEFAULT_AY_TIMER_WAVEFORM,
-	TIMER_PWM_SWEEP_UNINITIALIZED,
-	advanceTimerPwmSweep,
-	clampFmPeriodOffset,
-	clampFmSemitone,
-	clampFmWaveformValue,
-	clampTimerPwmDuty,
-	clampTimerPwmSweep,
-	clampTimerPwmSweepMin,
-	clampTimerPwmSweepStartPhase,
-	computeEnvFmEnvelopePeriod,
-	computeFmTonePeriod,
-	computeSidPeriod,
-	computeTimerEffectPeriod,
-	computeTimerPwmLowPeriod,
-	computeTimerPwmPeriods,
-	defaultAyFmWaveform,
-	effectiveRowDetune,
-	effectiveRowEnvFmWaveform,
-	effectiveRowEnvFmWaveformLoop,
-	effectiveRowFmWaveform,
-	effectiveRowFmWaveformLoop,
-	effectiveRowMixTimerWaveform,
-	effectiveRowTimerPwmDuty,
-	effectiveRowTimerPwmSweep,
-	effectiveRowTimerPwmSweepMin,
-	effectiveRowTimerWaveform,
-	effectiveRowTimerWaveformLoop,
-	effectiveRowToneDetune,
-	isClassicSidTimerWaveform,
-	isDefaultFmTimerWaveform,
-	isDefaultSidTimerWaveform,
-	isPatternEnvelopeShapeSet,
-	normalizeAyInstrumentFields,
-	normalizeFmWaveform,
-	pwmSweepDutyAtPhase,
-	resolveAyEnvFmOffsetMode,
-	resolveAyFmOffsetMode,
-	resolveSidSyncbuzzerExclusive,
-	resolveSyncbuzzerWaveform,
-	resolveTimerPwmSweepShape,
-	resolveTimerPwmSweepStart,
-	resolveTimerPwmSweepStartPhase,
-	rowSupportsEnvFmTimerPwm,
-	rowSupportsFmTimerPwm,
-	rowSupportsSidTimerPwm,
-	rowSupportsSyncbuzzerTimerPwm,
-	rowSupportsTimerPwm,
-	rowUsesEnvFmWaveform,
-	rowUsesFmWaveform,
-	rowUsesOffsetWaveform,
-	rowUsesSyncbuzzerPwmDuty
-} from './instrument-worklet';
+export type { AyFmOffsetMode, AyTimerRow } from './instrument-worklet';
+export * from './instrument-worklet';
 
 export type AyInstrumentFields = {
 	timerMacros: InstrumentMacros;

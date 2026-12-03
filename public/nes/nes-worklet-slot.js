@@ -52,7 +52,7 @@ export class NesWorkletSlot extends TrackerWorkletSlot {
 	}
 
 	_chipEngineReady() {
-		return this._playbackWorkersReady() && this.apuEngine;
+		return Boolean(this._playbackWorkersReady() && this.apuEngine);
 	}
 
 	_silencePlaybackOutput() {

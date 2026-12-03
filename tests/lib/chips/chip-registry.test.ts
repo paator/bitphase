@@ -27,6 +27,11 @@ describe('chip registry', () => {
 			expect(full!.type).toBe(core!.type);
 			expect(full!.name).toBe(core!.name);
 			expect(full!.audioSlotKind).toBe(core!.audioSlotKind);
+			expect(full!.schema).toBe(core!.schema);
+			expect(full!.instrument).toBe(core!.instrument);
+			expect(full!.hints).toBe(core!.hints);
+			expect(full!.processorMap).toBe(core!.processorMap);
+			expect(full!.playbackDebug).toBe(core!.playbackDebug);
 		}
 	});
 });

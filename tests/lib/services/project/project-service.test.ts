@@ -29,8 +29,7 @@ describe('ProjectService', () => {
 		},
 		createConverter: () => ({}) as any,
 		createFormatter: () => ({}) as any,
-		createRenderer: () => ({}) as any,
-		instrumentEditor: {} as any
+		createRenderer: () => ({}) as any
 	});
 
 	beforeEach(() => {

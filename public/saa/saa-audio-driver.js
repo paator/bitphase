@@ -6,7 +6,7 @@ import {
 	releaseChannelInstrument
 } from '../tracker/tracker-instrument-channel.js';
 import EffectAlgorithms from '../tracker/effect-algorithms.js';
-import { sampleSaaMixerRow } from '../tracker/tracker-instrument-macros.js';
+import { sampleSaaMixerRow } from './saa-worklet-macros.js';
 import { SAA_LEVEL_MAX } from './saa-constants.js';
 import {
 	combineSaaLevel,
@@ -377,12 +377,13 @@ class SaaAudioDriver {
 				publishEnvelope(this, registerState, state, channelIndex, hardwareIndex);
 				continue;
 			}
-			const row =
+			const row = /** @type {Record<string, any>} */ (
 				sampleSaaMixerRow(
 					instrument,
 					state.instrumentPositions[channelIndex] | 0,
 					channelInstrumentReleaseTick(state, channelIndex)
-				) ?? {};
+				) ?? {}
+			);
 			if (row.retriggerEnvelope) {
 				publishRetrigger(this, registerState, channelIndex, hardwareIndex);
 			}

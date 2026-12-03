@@ -87,7 +87,8 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 				typeof wasmModule.ayumi_struct_size === 'function'
 					? wasmModule.ayumi_struct_size()
 					: AYUMI_STRUCT_SIZE;
-			const ayumiPtr = wasmModule.malloc(structSize);
+			const malloc = /** @type {(size: number) => number} */ (wasmModule.malloc);
+			const ayumiPtr = malloc(structSize);
 
 			this.state.setWasmModule(wasmModule, ayumiPtr, wasmBuffer);
 			this.state.updateSamplesPerTick(sampleRate);
@@ -209,9 +210,7 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 				typeof sweepPhase === 'number' && sweepPhase >= 0 ? sweepPhase : null
 			);
 			const instrumentIndex = this.state.channelInstruments?.[i];
-			channelInstrumentIndex.push(
-				typeof instrumentIndex === 'number' ? instrumentIndex : -1
-			);
+			channelInstrumentIndex.push(typeof instrumentIndex === 'number' ? instrumentIndex : -1);
 			const canQueryActivePeriod =
 				typeof getTimerEffectActivePeriod === 'function' &&
 				ayumiPtr &&
@@ -238,8 +237,11 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 				sidTimerHz.push(null);
 			} else if (canQueryActivePeriod) {
 				const activePeriod =
-					getTimerEffectActivePeriod(ayumiPtr, hardwareChannelIndex, TIMER_EFFECT_SLOT_SID) &
-					0xffff;
+					getTimerEffectActivePeriod(
+						ayumiPtr,
+						hardwareChannelIndex,
+						TIMER_EFFECT_SLOT_SID
+					) & 0xffff;
 				sidTimerHz.push(activePeriod > 0 ? clock / (8 * activePeriod) : null);
 			} else {
 				const timerPeriod = (volumeEffectActive ? sidEffect : fmEffect).period & 0xffff;
@@ -261,7 +263,13 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 				syncbuzzerTimerHz.push(timerPeriod > 0 ? clock / (8 * timerPeriod) : null);
 			}
 		}
-		return { toneHz, sidTimerHz, syncbuzzerTimerHz, timerPwmSweepPhase, channelInstrumentIndex };
+		return {
+			toneHz,
+			sidTimerHz,
+			syncbuzzerTimerHz,
+			timerPwmSweepPhase,
+			channelInstrumentIndex
+		};
 	}
 
 	_postTimerPwmSweepPhase() {
@@ -273,9 +281,7 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 				typeof sweepPhase === 'number' && sweepPhase >= 0 ? sweepPhase : null
 			);
 			const instrumentIndex = this.state.channelInstruments?.[i];
-			channelInstrumentIndex.push(
-				typeof instrumentIndex === 'number' ? instrumentIndex : -1
-			);
+			channelInstrumentIndex.push(typeof instrumentIndex === 'number' ? instrumentIndex : -1);
 		}
 		this._post({
 			type: 'channel_debug_update',
@@ -304,8 +310,7 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 
 	_isLogicalChannelAudible(channelIndex) {
 		return (
-			!this.state.channelMuted[channelIndex] &&
-			this.state.channelSoundEnabled[channelIndex]
+			!this.state.channelMuted[channelIndex] && this.state.channelSoundEnabled[channelIndex]
 		);
 	}
 
@@ -334,8 +339,7 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 	_writeWaveformSamples(sampleIndex, channelOut) {
 		const wi = this.channelWaveformWriteIndex;
 		for (let ch = 0; ch < this.channelWaveformBuf.length; ch++) {
-			const sample =
-				channelOut && this._isHardwareChannelAudible(ch) ? channelOut[ch] : 0;
+			const sample = channelOut && this._isHardwareChannelAudible(ch) ? channelOut[ch] : 0;
 			this.channelWaveformBuf[ch][(wi + sampleIndex) % 512] = sample;
 		}
 	}
@@ -345,10 +349,9 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 			return;
 		}
 		if (this.audioDriver) {
-			const resolveAyumiChannelIndex =
-				this.virtualChannelMixer?.hasVirtualChannels?.()
-					? (channelIndex) => this.virtualChannelMixer.getHardwareChannelIndex(channelIndex)
-					: (channelIndex) => channelIndex;
+			const resolveAyumiChannelIndex = this.virtualChannelMixer?.hasVirtualChannels?.()
+				? (channelIndex) => this.virtualChannelMixer.getHardwareChannelIndex(channelIndex)
+				: (channelIndex) => channelIndex;
 			this.audioDriver.updateSamplePlayback(
 				this.state,
 				this.registerState,
@@ -386,10 +389,9 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 	_collectChannelLevels() {
 		const channelCount = this.registerState.channelCount;
 		const levels = new Array(channelCount).fill(0);
-		const audibleIndices =
-			this.virtualChannelMixer?.hasVirtualChannels?.()
-				? new Set(this.virtualChannelMixer.getAudibleVirtualChannelIndices(this.registerState))
-				: null;
+		const audibleIndices = this.virtualChannelMixer?.hasVirtualChannels?.()
+			? new Set(this.virtualChannelMixer.getAudibleVirtualChannelIndices(this.registerState))
+			: null;
 
 		for (let i = 0; i < channelCount; i++) {
 			if (!this._isLogicalChannelAudible(i)) continue;

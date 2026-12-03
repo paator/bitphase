@@ -1,0 +1,17 @@
+{
+	"compilerOptions": {
+		"target": "ESNext",
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"lib": ["ESNext", "DOM"],
+		"allowJs": true,
+		"checkJs": true,
+		"noEmit": true,
+		"strict": true,
+		"noImplicitAny": false,
+		"useDefineForClassFields": true,
+		"skipLibCheck": true,
+		"moduleDetection": "force"
+	},
+	"include": ["public/**/*.js", "src/types/worklet-scope.d.ts"]
+}

@@ -49,6 +49,13 @@ const NES_CHANNEL_ARRAY_SPECS = [
 ];
 
 class NesState extends TrackerState {
+	/** @type {number[]} */
+	channelInstruments = [];
+	/** @type {boolean[]} */
+	channelMuted = [];
+	/** @type {boolean[]} */
+	channelSoundEnabled = [];
+
 	constructor(sharedTimeline) {
 		super(NES_CHANNEL_COUNT, sharedTimeline);
 		this.wasmModule = null;

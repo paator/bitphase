@@ -73,5 +73,8 @@ export {
 	rowUsesEnvFmWaveform,
 	rowUsesFmWaveform,
 	rowUsesOffsetWaveform,
-	rowUsesSyncbuzzerPwmDuty
+	rowUsesSyncbuzzerPwmDuty,
+	getAySidBaseVolume
 } from '../../../../public/ay/ay-instrument-utils.js';
+
+export type { AyFmOffsetMode, AyTimerRow } from '../../../../public/ay/ay-instrument-utils.js';

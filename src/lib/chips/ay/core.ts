@@ -24,8 +24,6 @@ export const AY_CHIP: Chip = {
 	createConverter: () => new AYConverter(),
 	createFormatter: () => new AYFormatter(),
 	createRenderer: (loader, binding) => new AYChipRenderer(loader, binding),
-	instrumentEditor: undefined,
-	previewRow: undefined,
 	playbackDebug: AY_PLAYBACK_DEBUG,
 	instrument: AY_INSTRUMENT_SPEC,
 	hints: {

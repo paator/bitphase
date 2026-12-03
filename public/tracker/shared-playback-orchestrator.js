@@ -7,7 +7,9 @@
  */
 
 /**
- * @param {SharedPlaybackSlot[]} playSlots
+ * @template {SharedPlaybackSlot} T
+ * @param {readonly T[]} playSlots
+ * @returns {T[]}
  */
 export function sortPlaySlotsForQuantum(playSlots) {
 	return [...playSlots].sort((a, b) => (b.chipIndex ?? 0) - (a.chipIndex ?? 0));

@@ -1,7 +1,7 @@
 import AYChipRegisterState from './ay-chip-register-state.js';
 import EffectAlgorithms from '../tracker/effect-algorithms.js';
 import { PT3VolumeTable } from '../tracker/pt3-volume-table.js';
-import { sampleAyMixerRow, sampleAyTimerRow } from '../tracker/tracker-instrument-macros.js';
+import { sampleAyMixerRow, sampleAyTimerRow } from './ay-worklet-macros.js';
 import {
 	assignPatternRowInstrument,
 	channelHasAssignedInstrument,

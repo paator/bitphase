@@ -1,5 +1,5 @@
 import { calculatePt3Volume, getEffectiveTuningPeriod } from '../tracker/tracker-audio-utils.js';
-import { sampleNesApuRow } from '../tracker/tracker-instrument-macros.js';
+import { sampleNesApuRow } from './nes-worklet-macros.js';
 import {
 	assignPatternRowInstrument,
 	channelHasAssignedInstrument,

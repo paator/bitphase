@@ -555,14 +555,15 @@ class NesApuEngine {
 			this.cpuFrequency / NES_RENDER_CLOCK_DIVIDER,
 			sampleRate
 		);
+		const source = /** @type {Float64Array} */ (this._resamplerSource);
 		const needed = wasm.chip_output_resampler_samples_for_frame(this._resamplerPtr);
 		for (let i = 0; i < needed; i++) {
-			this._resamplerSource.set(this._renderClockSlice(), i * NES_OUTPUT_CHANNEL_COUNT);
+			source.set(this._renderClockSlice(), i * NES_OUTPUT_CHANNEL_COUNT);
 		}
 		wasm.chip_output_resampler_process_frame(this._resamplerPtr);
 		this._captureScopeLevels();
 
-		const frame = this._resamplerOutput;
+		const frame = /** @type {Float64Array} */ (this._resamplerOutput);
 		const rawLeft = frame[0];
 		const rawRight = frame[1];
 		const left = rawLeft - this._dcPrevIn[0] + NES_OUTPUT_DC_POLE * this._dcPrevOut[0];

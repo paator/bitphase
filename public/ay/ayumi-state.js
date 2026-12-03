@@ -45,6 +45,15 @@ const AY_CHANNEL_ARRAY_SPECS = [
 ];
 
 class AyumiState extends TrackerState {
+	/** @type {number[]} */
+	channelInstruments = [];
+	/** @type {number[]} */
+	channelTimerPwmSweep = [];
+	/** @type {boolean[]} */
+	channelMuted = [];
+	/** @type {boolean[]} */
+	channelSoundEnabled = [];
+
 	constructor(channelCount = 3, sharedTimeline = null) {
 		super(channelCount, sharedTimeline);
 		this.wasmModule = null;

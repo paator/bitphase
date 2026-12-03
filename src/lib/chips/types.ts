@@ -33,8 +33,6 @@ export interface Chip {
 	createConverter: () => PatternConverter;
 	createFormatter: () => PatternFormatter;
 	createRenderer: (loader?: ResourceLoader, binding?: ChipRendererBinding) => ChipRenderer;
-	instrumentEditor?: Component<any>;
-	previewRow?: Component<any>;
 	loadInstrumentEditor?: () => Promise<ChipViewModule>;
 	loadPreviewRow?: () => Promise<ChipViewModule>;
 	loadEffectReference?: () => Promise<ChipViewModule>;

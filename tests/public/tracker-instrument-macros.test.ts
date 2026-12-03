@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-	sampleAyMixerRow,
-	sampleAyTimerRow,
-	sampleInstrumentMacroIndex,
-	sampleNesApuRow
-} from '../../public/tracker/tracker-instrument-macros.js';
+import { sampleAyMixerRow, sampleAyTimerRow } from '../../public/ay/ay-worklet-macros.js';
+import { sampleNesApuRow } from '../../public/nes/nes-worklet-macros.js';
+import { sampleInstrumentMacroIndex } from '../../public/tracker/tracker-instrument-macros.js';
 
 describe('tracker instrument macros', () => {
 	it('matches the TypeScript loop sampler', () => {

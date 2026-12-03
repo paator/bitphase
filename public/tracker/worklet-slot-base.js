@@ -16,6 +16,7 @@ export class WorkletSlotBase {
 		this.port.postMessage({ ...data, chipIndex: this.chipIndex });
 	}
 
+	/** @returns {any} */
 	_slotState() {
 		throw new Error('WorkletSlotBase: _slotState');
 	}

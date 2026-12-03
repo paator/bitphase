@@ -1,12 +1,49 @@
 import { describe, expect, it } from 'vitest';
-import {
-	chipCapabilities,
-	chipSchemaCapabilities,
-	type ChipCapabilityKey,
-	type ChipSchemaCapabilityKey
-} from '../../../src/lib/chips/capabilities';
+import type { Chip } from '../../../src/lib/chips/types';
 import { CHIP_TYPES } from '../../../src/lib/chips/chip-registration';
 import { getAllChips } from '../../../src/lib/chips/registry';
+
+type ChipCapabilityKey =
+	| 'headerRoutes'
+	| 'autoEnvelope'
+	| 'pianoEffectGesture'
+	| 'transposeAdditionalPitch'
+	| 'playbackDebug'
+	| 'loadEffectReference'
+	| 'loadInstrumentEditor'
+	| 'loadPreviewRow';
+
+type ChipSchemaCapabilityKey =
+	| 'stickyChannelEffects'
+	| 'globalStickyRows'
+	| 'settingSideEffects'
+	| 'patternColumnTooltip'
+	| 'patternColumnHelp'
+	| 'describePatternRowField';
+
+function chipCapabilities(chip: Chip): Record<ChipCapabilityKey, boolean> {
+	return {
+		headerRoutes: chip.headerRoutes != null,
+		autoEnvelope: chip.autoEnvelope != null,
+		pianoEffectGesture: chip.pianoEffectGesture != null,
+		transposeAdditionalPitch: chip.transposeAdditionalPitch != null,
+		playbackDebug: chip.playbackDebug != null,
+		loadEffectReference: chip.loadEffectReference != null,
+		loadInstrumentEditor: chip.loadInstrumentEditor != null,
+		loadPreviewRow: chip.loadPreviewRow != null
+	};
+}
+
+function chipSchemaCapabilities(chip: Chip): Record<ChipSchemaCapabilityKey, boolean> {
+	return {
+		stickyChannelEffects: chip.schema.stickyChannelEffectGroup != null,
+		globalStickyRows: chip.schema.readGlobalStickyRow != null,
+		settingSideEffects: chip.schema.applySettingSideEffects != null,
+		patternColumnTooltip: chip.hints.patternColumnTooltip != null,
+		patternColumnHelp: chip.hints.patternColumnHelp != null,
+		describePatternRowField: chip.hints.describePatternRowField != null
+	};
+}
 
 const EXPECTED: Record<
 	(typeof CHIP_TYPES)[number],

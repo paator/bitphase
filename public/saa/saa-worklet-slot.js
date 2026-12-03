@@ -37,7 +37,7 @@ export class SaaWorkletSlot extends TrackerWorkletSlot {
 	}
 
 	_chipEngineReady() {
-		return this._playbackWorkersReady() && this.engine;
+		return Boolean(this._playbackWorkersReady() && this.engine);
 	}
 
 	_applyPlaybackSpeed(speed) {

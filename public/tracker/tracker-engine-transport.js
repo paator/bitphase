@@ -1,3 +1,11 @@
+/**
+ * @param {{
+ *   registerState?: { reset: () => void } | null,
+ *   audioDriver?: { resetChannelMixerState?: () => void } | null,
+ *   chipEngine?: { reset: () => void } | null,
+ *   applyRegisterState?: () => void
+ * }} options
+ */
 export function resetChipPlaybackOutput({
 	registerState,
 	audioDriver,

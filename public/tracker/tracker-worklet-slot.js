@@ -24,6 +24,17 @@ function silentPatternChannels(channelCount) {
 }
 
 export class TrackerWorkletSlot extends WorkletSlotBase {
+	/** @type {any} */
+	state = null;
+	/** @type {any} */
+	registerState = null;
+	/** @type {any} */
+	patternProcessor = null;
+	/** @type {any} */
+	audioDriver = null;
+	/** @type {boolean} */
+	initialized = false;
+
 	constructor(port, chipIndex) {
 		super(port, chipIndex);
 		this.previewActiveChannels = new Set();
@@ -39,6 +50,14 @@ export class TrackerWorkletSlot extends WorkletSlotBase {
 	_chipEngineReady() {
 		return this._playbackWorkersReady();
 	}
+
+	_applyRegisterStateToEngine() {}
+
+	enforceMuteState() {}
+
+	ensurePlaybackWorkers() {}
+
+	handleSetChannelMute(_data) {}
 
 	_resizeForPatternChannels(channelCount) {
 		if (channelCount <= this.registerState.channelCount) return;

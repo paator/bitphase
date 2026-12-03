@@ -2661,7 +2661,6 @@
 		if (!song) return;
 		commitVirtualChannelLayout(
 			projectPatternDocument(),
-			song,
 			songIndex,
 			patterns,
 			result,

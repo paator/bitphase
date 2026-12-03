@@ -10,7 +10,7 @@
     "docs:build": "vitepress build docs",
     "build": "pnpm build:wasm && vite build && pnpm docs:build",
     "preview": "vite preview",
-    "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
+    "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json && tsc -p tsconfig.public.json",
     "test": "vitest",
     "test:run": "vitest run",
     "btp-to-wav": "tsx cli/btp-to-wav.ts",
