@@ -2,7 +2,7 @@ import type { Project } from '../../../models/project';
 import { downloadFile, sanitizeFilename } from '../../../utils/file-download';
 import { generatePSGBuffer, resolveSingleAySongIndex } from './psg-export';
 import { AY_FORMAT_CHIP_TYPE } from './ay-export-utils';
-import { LEGACY_CHIP_TYPE } from '../../../chips/chip-registration';
+import { DEFAULT_CHIP_TYPE } from '../../../chips/chip-registration';
 import { chipCount, type ChipConfiguration } from '../chip-configuration';
 
 const SNDH_HEADER = new Uint8Array([
@@ -57,7 +57,7 @@ export async function exportToSNDH(
 	onProgress?.(5, 'Generating PSG data...');
 	const exportSongIndex = resolveSingleAySongIndex(project, songIndex);
 	const song = project.songs[exportSongIndex];
-	if (!song || (song.chipType || LEGACY_CHIP_TYPE) !== AY_FORMAT_CHIP_TYPE) {
+	if (!song || (song.chipType || DEFAULT_CHIP_TYPE) !== AY_FORMAT_CHIP_TYPE) {
 		throw new Error('Project has no AY songs to export');
 	}
 	if (song.patterns.length === 0) {

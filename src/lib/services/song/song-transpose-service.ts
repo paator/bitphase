@@ -5,7 +5,7 @@ import type { PatternConverter } from '../../chips/base/adapter';
 import type { GenericPattern } from '../../models/song/generic';
 import { PatternValueUpdates } from '../pattern/editing/pattern-value-updates';
 import { getChipByType } from '../../chips/registry';
-import { LEGACY_CHIP_TYPE } from '../../chips/chip-registration';
+import { DEFAULT_CHIP_TYPE } from '../../chips/chip-registration';
 import { projectStore } from '../../stores/project.svelte';
 import { isString } from '../../utils/type-guards';
 
@@ -95,7 +95,7 @@ export class SongTransposeService {
 		const song = projectStore.songs[songIndex];
 		if (!song) return false;
 
-		const chip = getChipByType(song.chipType || LEGACY_CHIP_TYPE);
+		const chip = getChipByType(song.chipType || DEFAULT_CHIP_TYPE);
 		if (!chip) return false;
 
 		const originalPatterns = projectStore.patterns[songIndex] ?? [];

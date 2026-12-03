@@ -5,7 +5,7 @@ import {
 	instrumentRowsToMacros
 } from '../../chips/base/instrument-macros';
 import type { InstrumentRecord } from '../../chips/base/instrument-spec';
-import { LEGACY_CHIP_TYPE } from '../../chips/chip-registration';
+import { DEFAULT_CHIP_TYPE } from '../../chips/chip-registration';
 import { getInstrumentSpec } from '../../chips/instrument-registry';
 import { Instrument } from '../../models/song';
 
@@ -31,7 +31,7 @@ function migrateMixerMacros(
 }
 
 export function migrateLegacyInstrument(instrument: LegacyInstrument): Instrument {
-	const chipType = instrument.chipType || LEGACY_CHIP_TYPE;
+	const chipType = instrument.chipType || DEFAULT_CHIP_TYPE;
 	const spec = getInstrumentSpec(chipType);
 	const mixerMacros = migrateMixerMacros(instrument, spec.mixerMacroFields);
 	const migrated = Object.assign(new Instrument(instrument.id, instrument.name, chipType), {

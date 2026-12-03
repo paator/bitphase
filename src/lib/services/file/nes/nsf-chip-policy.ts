@@ -1,4 +1,4 @@
-import { LEGACY_CHIP_TYPE, type ChipType } from '../../../chips/chip-registration';
+import { DEFAULT_CHIP_TYPE, type ChipType } from '../../../chips/chip-registration';
 import type { Project } from '../../../models/project';
 import { AY_FORMAT_CHIP_TYPE } from '../ay/ay-export-utils';
 import { chipCount, totalChipCount, type ChipConfiguration } from '../chip-configuration';
@@ -31,7 +31,7 @@ export function resolveNsfSongIndices(songs: Project['songs']): {
 	for (let index = 0; index < songs.length; index++) {
 		const song = songs[index];
 		if (!song) continue;
-		const chip = song.chipType || LEGACY_CHIP_TYPE;
+		const chip = song.chipType || DEFAULT_CHIP_TYPE;
 		if (chip === NSF_NES_CHIP) {
 			if (nesIndex != null) throw new Error(NSF_CHIP_POLICY_ERROR);
 			nesIndex = index;

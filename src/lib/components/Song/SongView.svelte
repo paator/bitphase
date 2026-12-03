@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { LEGACY_CHANNEL_LABELS } from '../../chips/chip-registration';
+	import { schemaForChip } from '../../chips/chip-schemas';
 	import type { Pattern } from '../../models/song';
 	import type { ChipProcessor } from '../../chips/base/processor';
 	import type { AudioService } from '../../services/audio/audio-service';
@@ -361,7 +361,10 @@
 	}
 
 	function getHardwareChannelLabels(chipIndex: number): string[] {
-		return chipProcessors[chipIndex]?.chip.schema.channelLabels ?? LEGACY_CHANNEL_LABELS;
+		return (
+			chipProcessors[chipIndex]?.chip.schema.channelLabels ??
+			schemaForChip(projectStore.songs[chipIndex]?.chipType).channelLabels
+		);
 	}
 
 	function oscilloscopeChannelLabel(label: string): string {

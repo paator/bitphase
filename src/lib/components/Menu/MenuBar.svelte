@@ -23,7 +23,7 @@
 	import { autoEnvStore, AUTO_ENV_PRESETS } from '../../stores/auto-env.svelte';
 	import { projectStore } from '../../stores/project.svelte';
 	import { getChipByType } from '../../chips/registry';
-	import { LEGACY_CHIP_TYPE } from '../../chips/chip-registration';
+	import { DEFAULT_CHIP_TYPE } from '../../chips/chip-registration';
 	import { AutoEnvService } from '../../services/pattern/auto-env-service';
 
 	let activeMenu = $state('');
@@ -37,7 +37,7 @@
 
 	const hasAutoEnvelopeSong = $derived(
 		projectStore.songs.some((song) =>
-			AutoEnvService.supports(getChipByType(song.chipType || LEGACY_CHIP_TYPE))
+			AutoEnvService.supports(getChipByType(song.chipType || DEFAULT_CHIP_TYPE))
 		)
 	);
 	function handleVolumeChange(event: Event) {

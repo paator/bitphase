@@ -1,5 +1,5 @@
 import type { Project } from '../../../models/project';
-import { LEGACY_CHIP_TYPE } from '../../../chips/chip-registration';
+import { DEFAULT_CHIP_TYPE } from '../../../chips/chip-registration';
 import { downloadFile, sanitizeFilename } from '../../../utils/file-download';
 import { appendWait, encodeVgm, samplesPerInterrupt, VGM_HEADER_SIZE } from './vgm-encoder';
 import type { VgmStreamEvent } from './vgm-chip-codec';
@@ -18,7 +18,7 @@ import {
 function songIndicesForChip(project: Project, chipType: string): number[] {
 	const indices: number[] = [];
 	project.songs.forEach((song, index) => {
-		if (song && (song.chipType || LEGACY_CHIP_TYPE) === chipType) {
+		if (song && (song.chipType || DEFAULT_CHIP_TYPE) === chipType) {
 			indices.push(index);
 		}
 	});
@@ -27,7 +27,7 @@ function songIndicesForChip(project: Project, chipType: string): number[] {
 
 function selectVgmChips(project: Project): VgmChipSelection[] {
 	const chipTypes = project.songs.flatMap((song) =>
-		song ? [song.chipType || LEGACY_CHIP_TYPE] : []
+		song ? [song.chipType || DEFAULT_CHIP_TYPE] : []
 	);
 	const unsupported = unsupportedVgmChipTypes(chipTypes);
 	if (unsupported.length > 0) {

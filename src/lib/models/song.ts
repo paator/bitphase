@@ -1,6 +1,7 @@
 import type { ChipSchema, ChipField, ChipSettingsTarget } from '../chips/base/schema';
 import { getDefaultForFieldType } from '../chips/base/schema';
-import { LEGACY_CHIP_TYPE, LEGACY_CHANNEL_LABELS } from '../chips/chip-registration';
+import { DEFAULT_CHIP_TYPE } from '../chips/chip-registration';
+import { schemaForChip } from '../chips/chip-schemas';
 import {
 	applySharedEffectColumnCounts,
 	getSharedEffectColumnCounts
@@ -62,7 +63,7 @@ class Instrument {
 		{ values: (boolean | number | string)[]; loop: number; release?: number }
 	>;
 
-	constructor(id: string, name: string = '', chipType: string = LEGACY_CHIP_TYPE) {
+	constructor(id: string, name: string = '', chipType: string = DEFAULT_CHIP_TYPE) {
 		this.id = id;
 		this.chipType = chipType;
 		this.name = name || `Instrument ${id}`;
@@ -166,7 +167,9 @@ class Pattern {
 		this.length = length;
 
 		const channelLabels =
-			effectiveChannelLabels ?? schema?.channelLabels ?? LEGACY_CHANNEL_LABELS;
+			effectiveChannelLabels ??
+			schema?.channelLabels ??
+			schemaForChip(schema?.chipType).channelLabels;
 		const fields = schema?.fields;
 		const globalFields = schema?.globalFields;
 
@@ -222,7 +225,7 @@ class Song implements ChipSettingsTarget {
 	}
 
 	getEffectiveChannelLabels(): string[] {
-		const hwLabels = this.#schema?.channelLabels ?? LEGACY_CHANNEL_LABELS;
+		const hwLabels = this.#schema?.channelLabels ?? schemaForChip(this.chipType).channelLabels;
 		return computeEffectiveChannelLabels(hwLabels, this.virtualChannelMap);
 	}
 

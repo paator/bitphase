@@ -1,9 +1,5 @@
 import type { Chip } from '../../../chips/types';
-import {
-	findModuleImporter,
-	moduleImportAccept,
-	unknownModuleMessage
-} from '../module-importers';
+import { findModuleImporter, moduleImportAccept, unknownModuleMessage } from '../module-importers';
 import { Project, Table, normalizeInitialSpeed, normalizeTempo } from '../../../models/project';
 import {
 	Song,
@@ -19,7 +15,8 @@ import {
 } from '../../../models/song';
 import type { ChipSchema } from '../../../chips/base/schema';
 import { parseInstrumentMacros } from '../../../chips/base/instrument-macros';
-import { LEGACY_CHIP_TYPE, LEGACY_CHANNEL_LABELS } from '../../../chips/chip-registration';
+import { DEFAULT_CHIP_TYPE } from '../../../chips/chip-registration';
+import { schemaForChip } from '../../../chips/chip-schemas';
 import { getInstrumentSpec } from '../../../chips/instrument-registry';
 import {
 	computeEffectiveChannelLabels,
@@ -148,7 +145,9 @@ function reconstructSong(data: FileRecord, getChip: (chipType: string) => Chip |
 	const song = new Song(schema);
 
 	const rawVirtualChannelMap = numberRecord(data.virtualChannelMap);
-	const hwLabels = schema?.channelLabels ?? LEGACY_CHANNEL_LABELS;
+	const hwLabels =
+		schema?.channelLabels ??
+		schemaForChip(typeof data.chipType === 'string' ? data.chipType : undefined).channelLabels;
 	const virtualChannelMap = normalizeVirtualChannelMap(rawVirtualChannelMap, hwLabels.length);
 	song.virtualChannelMap = virtualChannelMap;
 	song.virtualChannelRoles = normalizeVirtualChannelRoles(
@@ -182,7 +181,10 @@ function reconstructSong(data: FileRecord, getChip: (chipType: string) => Chip |
 		return pattern;
 	}) || [new Pattern(0, DEFAULT_PATTERN_LENGTH, schema)];
 	syncSharedEffectColumnLayout(song.patterns);
-	if (Array.isArray(data.tuningTable) && data.tuningTable.every((entry) => typeof entry === 'number')) {
+	if (
+		Array.isArray(data.tuningTable) &&
+		data.tuningTable.every((entry) => typeof entry === 'number')
+	) {
 		song.tuningTable = data.tuningTable;
 	}
 	if (typeof data.chipType === 'string') {
@@ -222,7 +224,10 @@ function reconstructPattern(
 ): Pattern {
 	const length = numberValue(data.length, DEFAULT_PATTERN_LENGTH);
 	const pattern = new Pattern(numberValue(data.id, 0), length, schema, effectiveChannelLabels);
-	const channelLabels = effectiveChannelLabels ?? schema?.channelLabels ?? LEGACY_CHANNEL_LABELS;
+	const channelLabels =
+		effectiveChannelLabels ??
+		schema?.channelLabels ??
+		schemaForChip(schema?.chipType).channelLabels;
 	const channelRecords = recordList(data.channels);
 	if (channelRecords) {
 		pattern.channels = channelRecords.map((channelData, index) =>
@@ -286,7 +291,10 @@ function reconstructEffect(data: FileRecord): Effect {
 	);
 }
 
-function reconstructPatternRow(data: FileRecord, schema?: ChipSchema): Pattern['patternRows'][number] {
+function reconstructPatternRow(
+	data: FileRecord,
+	schema?: ChipSchema
+): Pattern['patternRows'][number] {
 	const result: Record<string, unknown> = {};
 	const write = (key: string, value: unknown, migrate?: (loaded: unknown) => unknown) => {
 		if (key.toLowerCase().includes('effect') && isFileRecord(value)) {
@@ -318,7 +326,7 @@ function reconstructInstrument(data: FileRecord): Instrument {
 		const numId = typeof data.id === 'number' ? data.id : 1;
 		id = numId.toString(36).toUpperCase().padStart(2, '0');
 	}
-	const chipType = typeof data.chipType === 'string' ? data.chipType : LEGACY_CHIP_TYPE;
+	const chipType = typeof data.chipType === 'string' ? data.chipType : DEFAULT_CHIP_TYPE;
 	const spec = getInstrumentSpec(chipType);
 	const instrument = new Instrument(id, text(data.name), chipType);
 	if (typeof data.color === 'string') {

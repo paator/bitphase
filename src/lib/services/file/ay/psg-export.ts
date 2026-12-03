@@ -22,7 +22,7 @@ import {
 	type SongCaptureFrame
 } from './ay-export-utils';
 import { filterInstrumentsForChip } from '../../instrument/instrument-filter';
-import { LEGACY_CHIP_TYPE } from '../../../chips/chip-registration';
+import { DEFAULT_CHIP_TYPE } from '../../../chips/chip-registration';
 import { chipCount, type ChipConfiguration } from '../chip-configuration';
 import { isPitchedNoteName } from '../../../utils/note-utils';
 import { ayIsYmChip } from '../../../chips/ay/song-settings';
@@ -86,7 +86,7 @@ export function listAySongIndices(project: Project): number[] {
 	const aySongIndices: number[] = [];
 	for (let index = 0; index < project.songs.length; index++) {
 		const song = project.songs[index];
-		if (song && (song.chipType || LEGACY_CHIP_TYPE) === AY_FORMAT_CHIP_TYPE) {
+		if (song && (song.chipType || DEFAULT_CHIP_TYPE) === AY_FORMAT_CHIP_TYPE) {
 			aySongIndices.push(index);
 		}
 	}
@@ -453,7 +453,7 @@ class PsgExportService {
 
 		const filteredInstruments = filterInstrumentsForChip(
 			project.instruments,
-			song.chipType || LEGACY_CHIP_TYPE
+			song.chipType || DEFAULT_CHIP_TYPE
 		);
 		const state = sharedTimeline
 			? new AyumiState(totalChannelCount, sharedTimeline)

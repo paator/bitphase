@@ -1,5 +1,5 @@
 import { settingsStore } from './settings.svelte';
-import { LEGACY_CHIP_TYPE } from '../chips/chip-registration';
+import { DEFAULT_CHIP_TYPE } from '../chips/chip-registration';
 
 const EDITOR_STATE_STORAGE_KEY = 'editorState';
 
@@ -27,7 +27,7 @@ class EditorStateStore {
 	pianoRollChannelIndex = $state(0);
 	pianoRollLaneKey = $state<string | null>(null);
 	envelopeAsNote = $state(false);
-	currentInstrumentByChip = $state<Record<string, string>>({ [LEGACY_CHIP_TYPE]: '01' });
+	currentInstrumentByChip = $state<Record<string, string>>({ [DEFAULT_CHIP_TYPE]: '01' });
 
 	init(): void {
 		this.envelopeAsNote = settingsStore.envelopeAsNote;
@@ -130,7 +130,7 @@ class EditorStateStore {
 	selectInstrumentRequest = $state<SelectInstrumentRequest | null>(null);
 
 	requestSelectInstrument(instrumentId: string, chipType?: string): void {
-		this.setCurrentInstrumentForChip(chipType ?? LEGACY_CHIP_TYPE, instrumentId);
+		this.setCurrentInstrumentForChip(chipType ?? DEFAULT_CHIP_TYPE, instrumentId);
 		this.selectInstrumentRequest = { instrumentId, chipType };
 	}
 

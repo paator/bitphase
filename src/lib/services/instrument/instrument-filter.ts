@@ -1,8 +1,8 @@
 import type { Instrument, Song } from '../../models/song';
-import { LEGACY_CHIP_TYPE } from '../../chips/chip-registration';
+import { DEFAULT_CHIP_TYPE } from '../../chips/chip-registration';
 
 export function resolveInstrumentChipType(instrument: Instrument): string {
-	return instrument.chipType || LEGACY_CHIP_TYPE;
+	return instrument.chipType || DEFAULT_CHIP_TYPE;
 }
 
 export function filterInstrumentsForChip(

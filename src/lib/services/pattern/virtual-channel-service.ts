@@ -1,4 +1,4 @@
-import { LEGACY_CHANNEL_LABELS } from '../../chips/chip-registration';
+import { schemaForChip } from '../../chips/chip-schemas';
 import { Pattern, Channel, type Song } from '../../models/song';
 import { PatternService } from './pattern-service';
 import type { ChipSchema } from '../../chips/base/schema';
@@ -23,7 +23,7 @@ export class VirtualChannelService {
 		updatedRoles: VirtualChannelRoleMap;
 	} | null {
 		const schema = song.getSchema();
-		const hwLabels = schema?.channelLabels ?? LEGACY_CHANNEL_LABELS;
+		const hwLabels = schema?.channelLabels ?? schemaForChip(song.chipType).channelLabels;
 		const currentMap = { ...song.virtualChannelMap };
 		const currentCount = clampVirtualChannelCount(currentMap[hwChannelIndex]);
 		if (currentCount >= MAX_VIRTUAL_CHANNELS_PER_HARDWARE_CHANNEL) return null;
@@ -44,10 +44,18 @@ export class VirtualChannelService {
 					formatVirtualChannelLabel(hwLabels[hwChannelIndex], 1),
 					schema?.fields
 				);
-				this.copyChannelData(pattern.channels[insertIndex - 1], newChannels[insertIndex - 1]);
+				this.copyChannelData(
+					pattern.channels[insertIndex - 1],
+					newChannels[insertIndex - 1]
+				);
 			}
 
-			return this.rebuildPattern(pattern, newChannels, schema, newChannels.map((c) => c.label));
+			return this.rebuildPattern(
+				pattern,
+				newChannels,
+				schema,
+				newChannels.map((c) => c.label)
+			);
 		});
 
 		return {
@@ -68,7 +76,7 @@ export class VirtualChannelService {
 		updatedRoles: VirtualChannelRoleMap;
 	} | null {
 		const schema = song.getSchema();
-		const hwLabels = schema?.channelLabels ?? LEGACY_CHANNEL_LABELS;
+		const hwLabels = schema?.channelLabels ?? schemaForChip(song.chipType).channelLabels;
 		const currentMap = { ...song.virtualChannelMap };
 		const currentCount = clampVirtualChannelCount(currentMap[hwChannelIndex]);
 
@@ -152,7 +160,10 @@ export class VirtualChannelService {
 		hwChannelIndex: number,
 		virtualChannelMap: Record<number, number>
 	): number {
-		return this.getGroupStartIndex(hwChannelIndex, virtualChannelMap)
-			+ clampVirtualChannelCount(virtualChannelMap[hwChannelIndex]) - 1;
+		return (
+			this.getGroupStartIndex(hwChannelIndex, virtualChannelMap) +
+			clampVirtualChannelCount(virtualChannelMap[hwChannelIndex]) -
+			1
+		);
 	}
 }

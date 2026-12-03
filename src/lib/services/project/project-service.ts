@@ -5,7 +5,7 @@ import type { AudioService } from '../audio/audio-service';
 import { applySchemaDefaults, type ChipSchema } from '../../chips/base/schema';
 import { copyChipSettings, normalizeChipSettingsRecord } from '../../chips/base/chip-settings';
 import { getChipByType } from '../../chips/registry';
-import { LEGACY_CHIP_TYPE } from '../../chips/chip-registration';
+import { DEFAULT_CHIP_TYPE } from '../../chips/chip-registration';
 
 export class ProjectService {
 	constructor(private audioService: AudioService) {}
@@ -39,7 +39,7 @@ export class ProjectService {
 		this.audioService.clearChipProcessors();
 		for (const song of songs) {
 			const chip =
-				getChipByType(song.chipType || LEGACY_CHIP_TYPE) ?? getChipByType(LEGACY_CHIP_TYPE)!;
+				getChipByType(song.chipType || DEFAULT_CHIP_TYPE) ?? getChipByType(DEFAULT_CHIP_TYPE)!;
 			await this.audioService.addChipProcessor(chip);
 		}
 	}
