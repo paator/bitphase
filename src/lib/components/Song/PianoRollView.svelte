@@ -140,6 +140,7 @@
 	import { autoEnvStore } from '../../stores/auto-env.svelte';
 	import { settingsStore } from '../../stores/settings.svelte';
 	import IconLucideGhost from '~icons/lucide/ghost';
+	import Input from '../Input/Input.svelte';
 	import PianoRollScrollbar from './PianoRollScrollbar.svelte';
 	import { keybindingsStore } from '../../stores/keybindings.svelte';
 	import { themeService } from '../../services/theme/theme-service';
@@ -236,6 +237,9 @@
 		currentPatternOrderIndex = $bindable(0),
 		selectedRow = $bindable(0),
 		orderListPick = 0,
+		patternLength = '',
+		onpatternlengthinput,
+		onpatternlengthcommit,
 		onchannelchange,
 		ontoggleplayback,
 		onseekplayback
@@ -244,6 +248,9 @@
 		currentPatternOrderIndex: number;
 		selectedRow: number;
 		orderListPick?: number;
+		patternLength?: string;
+		onpatternlengthinput?: (value: string) => void;
+		onpatternlengthcommit?: () => void;
 		onchannelchange?: (songIndex: number, channelIndex: number, fieldKey: string) => void;
 		ontoggleplayback?: () => void;
 		onseekplayback?: (orderIndex: number, row: number) => void;
@@ -2754,8 +2761,7 @@
 
 <div class="flex h-full min-h-0 min-w-0 flex-col overflow-hidden overscroll-x-none">
 	<div
-		class="flex shrink-0 items-center gap-3 border-b border-[var(--color-app-border)] bg-[var(--color-app-surface)] py-1 pr-10"
-		style:padding-left="calc(var(--view-switch-width, 0px) + 0.25rem)">
+		class="flex shrink-0 items-center gap-3 border-b border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-2 py-1">
 		<div class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
 			{#each groups as group (group.songIndex)}
 				<div class="flex items-center gap-1">
@@ -2780,6 +2786,41 @@
 		</div>
 		<div
 			class="ml-auto flex shrink-0 items-center gap-1 text-[10px] text-[var(--color-app-text-tertiary)]">
+			<div
+				class="mr-3 flex items-center rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] {playbackStore.isPlaying
+					? 'opacity-50'
+					: ''}">
+				<Input
+					value={patternLength}
+					id="pattern-length-input-piano"
+					type="number"
+					min="1"
+					max="256"
+					step="1"
+					disabled={playbackStore.isPlaying}
+					class="h-5 w-12 border-0 bg-transparent px-1 py-0 text-center font-mono text-xs leading-none focus:ring-0 disabled:cursor-not-allowed"
+					oninput={(event) => {
+						if (playbackStore.isPlaying) return;
+						const target = event.currentTarget;
+						if (!(target instanceof HTMLInputElement)) return;
+						onpatternlengthinput?.(target.value);
+					}}
+					onblur={() => {
+						if (!playbackStore.isPlaying) onpatternlengthcommit?.();
+					}}
+					onkeydown={(event: KeyboardEvent) => {
+						if (playbackStore.isPlaying) {
+							event.preventDefault();
+							return;
+						}
+						if (event.key !== 'Enter') return;
+						event.preventDefault();
+						onpatternlengthcommit?.();
+						const target = event.currentTarget;
+						if (target instanceof HTMLInputElement) target.blur();
+					}} />
+				<span class="pr-1 text-[10px] text-[var(--color-app-text-muted)]">rows</span>
+			</div>
 			<label
 				class="mr-4 flex cursor-pointer items-center gap-1"
 				title="Show notes from the other channels">

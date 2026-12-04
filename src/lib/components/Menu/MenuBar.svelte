@@ -13,7 +13,9 @@
 	import IconCarbonVolumeDown from '~icons/carbon/volume-down';
 	import IconCarbonVolumeUp from '~icons/carbon/volume-up';
 	import IconCarbonAutomatic from '~icons/carbon/automatic';
+	import IconLucideTable from '~icons/lucide/table';
 	import IconCarbonMusic from '~icons/carbon/music';
+	import IconLucidePiano from '~icons/lucide/piano';
 	import { settingsStore } from '../../stores/settings.svelte';
 	import { editorStateStore } from '../../stores/editor-state.svelte';
 	import Checkbox from '../Checkbox/Checkbox.svelte';
@@ -133,6 +135,35 @@
 	{/each}
 
 	<div class="ml-auto flex items-center gap-1.5 min-[1880px]:gap-3">
+		{#if settingsStore.experimentalFeatures && projectStore.songs.length > 0}
+			<div
+				class="flex h-6 shrink-0 items-center overflow-hidden rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)]"
+				role="group"
+				aria-label="Pattern editor">
+				<button
+					type="button"
+					title="Tracker"
+					aria-pressed={editorStateStore.editView === 'tracker'}
+					class="flex h-full w-6 cursor-pointer items-center justify-center {editorStateStore.editView ===
+					'tracker'
+						? 'bg-[var(--color-app-surface-active)] text-[var(--color-app-text-primary)]'
+						: 'text-[var(--color-app-text-muted)] hover:bg-[var(--color-app-surface-hover)]'}"
+					onclick={() => editorStateStore.setEditView('tracker')}>
+					<IconLucideTable class="h-3.5 w-3.5" />
+				</button>
+				<button
+					type="button"
+					title="Piano roll"
+					aria-pressed={editorStateStore.editView === 'piano-roll'}
+					class="flex h-full w-6 cursor-pointer items-center justify-center border-l border-[var(--color-app-border)] {editorStateStore.editView ===
+					'piano-roll'
+						? 'bg-[var(--color-app-surface-active)] text-[var(--color-app-text-primary)]'
+						: 'text-[var(--color-app-text-muted)] hover:bg-[var(--color-app-surface-hover)]'}"
+					onclick={() => editorStateStore.setEditView('piano-roll')}>
+					<IconLucidePiano class="h-3.5 w-3.5" />
+				</button>
+			</div>
+		{/if}
 		<NumberStepper
 			id="octave-input"
 			label="Octave"
