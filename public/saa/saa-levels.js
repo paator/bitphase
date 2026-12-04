@@ -103,3 +103,17 @@ export function saaToneFrequency(clockHz, octave, freqByte) {
 	if (divisor <= 0 || !(clockHz > 0)) return 0;
 	return ((clockHz / 512) * 2 ** (octave & 7)) / divisor;
 }
+
+export function saaScopeSample(left, right) {
+	return Math.abs(left) >= Math.abs(right) ? left : right;
+}
+
+export function saaChannelMeterLevel(channel, hardwareIndex, envelope0, envelope1) {
+	if (!channel) return 0;
+	const amplitude = Math.max(channel.left | 0, channel.right | 0);
+	if (amplitude <= 0) return 0;
+	if (channel.tone || channel.noise) return amplitude / SAA_LEVEL_MAX;
+	const envelope = hardwareIndex === 2 ? envelope0 : hardwareIndex === 5 ? envelope1 : 0;
+	if ((envelope & 0x80) === 0) return 0;
+	return amplitude / SAA_LEVEL_MAX;
+}

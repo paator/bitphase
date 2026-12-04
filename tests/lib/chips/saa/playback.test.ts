@@ -23,6 +23,8 @@ import {
 } from '../../../../public/saa/saa-constants.js';
 import { saaWasmImports } from '../../../../public/saa/saa-wasm-imports.js';
 import {
+	saaChannelMeterLevel,
+	saaEnvelopeByteFromCode,
 	saaEnvelopeControlByte,
 	saaNoiseClockByte,
 	saaPeriodFromCode,
@@ -381,6 +383,57 @@ describe('SAA tone playback', () => {
 			energy += Math.abs(sample.left) + Math.abs(sample.right);
 		}
 		expect(energy).toBeGreaterThan(0);
+	});
+
+	it('draws mirrored and plain envelopes when the tone is off', async () => {
+		const wasm = readFileSync('public/saa/saasound.wasm');
+		const { instance } = await WebAssembly.instantiate(wasm, saaWasmImports());
+		const engine = createSaaSoundEngine(instance.exports, SAA_SAM_CLOCK, 44100);
+		const measure = (code: number) => {
+			const registers = new SaaRegisterState(6);
+			registers.channels[1] = {
+				tone: false,
+				noise: false,
+				left: 0,
+				right: 0,
+				octave: 5,
+				freq: 255
+			};
+			registers.channels[2] = {
+				tone: false,
+				noise: false,
+				left: 15,
+				right: 15,
+				octave: 0,
+				freq: 0
+			};
+			registers.envelope0 = saaEnvelopeByteFromCode(code) ?? 0;
+			registers.envelopeRetrigger0 = true;
+			engine.apply(registers);
+			let min = Infinity;
+			let max = -Infinity;
+			for (let i = 0; i < 8000; i++) {
+				const sample = engine.generate().channels[2];
+				if (sample < min) min = sample;
+				if (sample > max) max = sample;
+			}
+			return {
+				span: max - min,
+				meter: saaChannelMeterLevel(
+					registers.channels[2],
+					2,
+					engine.envelopeByte(0),
+					engine.envelopeByte(1)
+				)
+			};
+		};
+		const mirrored = measure(0x71);
+		const plain = measure(0x72);
+		engine.dispose();
+		expect(mirrored.span).toBeGreaterThan(0.2);
+		expect(plain.span).toBeGreaterThan(0.2);
+		expect(mirrored.meter).toBe(1);
+		expect(plain.meter).toBe(1);
 	});
 
 	it('scales six full channels by the output gain', async () => {

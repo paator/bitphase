@@ -10,7 +10,7 @@ import {
 	SAA_REG_NOISE_MIXER,
 	SAA_REG_TONE_MIXER
 } from './saa-constants.js';
-import { saaNoiseClockByte } from './saa-levels.js';
+import { saaNoiseClockByte, saaScopeSample } from './saa-levels.js';
 
 function bindExport(wasmModule, name) {
 	const fn = wasmModule[name] ?? wasmModule[`_${name}`];
@@ -85,6 +85,12 @@ class SaaSoundEngine {
 		if (this.shadow[reg] === byte) return;
 		this.shadow[reg] = byte;
 		this.writeAddressData(this.chipPtr, reg, byte);
+	}
+
+	envelopeByte(group) {
+		const register = group === 0 ? SAA_REG_ENVELOPE_0 : SAA_REG_ENVELOPE_1;
+		const value = this.shadow[register];
+		return value < 0 ? 0 : value & 255;
 	}
 
 	getRegisters() {
@@ -195,7 +201,8 @@ class SaaSoundEngine {
 			const gainedRight = channelRight * SAA_OUTPUT_GAIN;
 			left += gainedLeft;
 			right += gainedRight;
-			this.channelSamples[channel] = (channelLeft + channelRight) * SAA_SCOPE_SCALE;
+			this.channelSamples[channel] =
+				saaScopeSample(channelLeft, channelRight) * SAA_SCOPE_SCALE;
 			this.exportLeft[channel] = gainedLeft;
 			this.exportRight[channel] = gainedRight;
 			this.exportChannels[channel] = gainedLeft + gainedRight;

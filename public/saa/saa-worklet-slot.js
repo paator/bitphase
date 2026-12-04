@@ -3,7 +3,7 @@ import SaaAudioDriver, { resolveSaaHardwareState } from './saa-audio-driver.js';
 import SaaVirtualChannelMixer from './saa-virtual-channel-mixer.js';
 import SaaRegisterState from './saa-register-state.js';
 import { createSaaSoundEngine } from './saa-engine.js';
-import { saaPeriodFromCode, saaToneFrequency } from './saa-levels.js';
+import { saaChannelMeterLevel, saaPeriodFromCode, saaToneFrequency } from './saa-levels.js';
 import { SaaWaveformCapture } from './saa-waveform.js';
 import { SAA_CHANNEL_COUNT } from './saa-constants.js';
 import { saaWasmImports } from './saa-wasm-imports.js';
@@ -271,9 +271,12 @@ export class SaaWorkletSlot extends TrackerWorkletSlot {
 	}
 
 	_collectChannelLevels() {
-		const audible = this.virtualChannelMixer.hasVirtualChannels()
+		const virtual = this.virtualChannelMixer.hasVirtualChannels();
+		const audible = virtual
 			? new Set(this.virtualChannelMixer.getAudibleVirtualChannelIndices(this.registerState))
 			: null;
+		const envelope0 = this.engine?.envelopeByte(0) ?? 0;
+		const envelope1 = this.engine?.envelopeByte(1) ?? 0;
 		const levels = [];
 		for (let channel = 0; channel < this.registerState.channelCount; channel++) {
 			if (audible && !audible.has(channel)) {
@@ -281,11 +284,14 @@ export class SaaWorkletSlot extends TrackerWorkletSlot {
 				continue;
 			}
 			const source = this.registerState.channels[channel];
-			if (!(source?.tone || source?.noise) || this.state.channelMuted[channel]) {
+			if (!source || this.state.channelMuted[channel]) {
 				levels.push(0);
 				continue;
 			}
-			levels.push(Math.max(source.left, source.right) / 15);
+			const hardwareIndex = virtual
+				? this.virtualChannelMixer.getHardwareChannelIndex(channel)
+				: channel;
+			levels.push(saaChannelMeterLevel(source, hardwareIndex, envelope0, envelope1));
 		}
 		return levels;
 	}
