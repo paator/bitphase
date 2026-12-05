@@ -163,9 +163,12 @@ In AY, paste can also convert between a **note** and the **Env** period when tho
 | Swap channel left / right   | `Mod+Alt+←` / `Mod+Alt+→` |
 | Insert / remove pattern row | `Mod+I` / `Mod+R`         |
 | Apply script...             | `Mod+Shift+S`             |
+| Change instrument…          | `Mod+Shift+I`             |
 | Undo / redo                 | `Mod+Z` / `Mod+Y`         |
 
 **Increment / decrement** is selection-aware: if any notes are selected, only notes move; otherwise numeric fields change. For effects, Bitphase adjusts the parameter (or the table id when the effect uses `T`), not the effect letter or delay.
+
+**Change instrument** asks which instrument to write across the selection. Pitched notes and rows that already have an instrument are updated. Empty rows, note-offs, and releases without an instrument stay as they are. With no selection, it changes the channel row under the cursor. Choose **None** to clear those instruments.
 
 **Channel swap** is a quick way to try a line on another voice or fix a mix-up without retyping.
 

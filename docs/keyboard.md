@@ -33,6 +33,7 @@ Shortcuts are customizable under **Settings → Keyboard**. Defaults below use `
 | Insert pattern row    | `Mod+I`       |
 | Remove pattern row    | `Mod+R`       |
 | Apply script...       | `Mod+Shift+S` |
+| Change instrument…    | `Mod+Shift+I` |
 
 ## Navigation
 

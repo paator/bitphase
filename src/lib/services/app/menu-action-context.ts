@@ -10,6 +10,7 @@ export interface MenuModals {
 	effects: unknown;
 	userScripts: unknown;
 	transpose: unknown;
+	changeInstrument: unknown;
 	wavExportSettings: unknown;
 	progress: unknown;
 }
@@ -22,6 +23,7 @@ export interface PatternEditorRef {
 	playPattern?(): void;
 	hasSelection?(): boolean;
 	applyScript?(result: unknown): void;
+	changeSelectionInstrument?(instrument: number): void;
 }
 
 export interface MenuActionContext {

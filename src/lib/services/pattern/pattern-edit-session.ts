@@ -111,11 +111,13 @@ export function recordPatternReplacement(
 	before: Pattern,
 	after: Pattern,
 	selection: ProjectHistorySelection,
-	bulk = false
+	bulk = false,
+	label?: string
 ): void {
 	const metadata: ProjectHistoryMetadata = {
 		type: bulk ? 'pattern.bulkEdit' : 'pattern.edit',
-		label: bulk ? `Bulk edit pattern ${before.id}` : `Edit pattern ${before.id}`,
+		label:
+			label ?? (bulk ? `Bulk edit pattern ${before.id}` : `Edit pattern ${before.id}`),
 		affectedDomains: ['patterns'],
 		beforeSelection: selection,
 		afterSelection: selection

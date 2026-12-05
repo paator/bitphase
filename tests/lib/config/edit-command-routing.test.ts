@@ -35,6 +35,8 @@ describe('pattern edit command routing', () => {
 		expect(canRunPatternEditCommand('increment-value', 'piano-roll')).toBe(false);
 		expect(canRunPatternEditCommand('copy', 'piano-roll')).toBe(true);
 		expect(canRunPatternEditCommand('apply-script', 'piano-roll')).toBe(false);
+		expect(canRunPatternEditCommand('change-instrument', 'piano-roll')).toBe(false);
+		expect(disabled('change-instrument')).toBe(true);
 		expect(disabled('increment-value')).toBe(true);
 		expect(disabled('copy')).toBe(false);
 	});
@@ -51,5 +53,26 @@ describe('pattern edit command routing', () => {
 
 		expect(runPatternEditCommand).toHaveBeenCalledWith('increment-value');
 		expect(patternEditor.runEditorCommand).not.toHaveBeenCalled();
+	});
+
+	it('changes the instrument on the active pattern selection', async () => {
+		const patternEditor = { changeSelectionInstrument: vi.fn() };
+		const open = vi.fn().mockResolvedValue(4);
+		const handle = createMenuActionHandler({
+			getPatternEditor: () => patternEditor,
+			getCurrentProject: () => ({ songs: [{ chipType: 'ay' }] }),
+			getActiveSongIndex: () => 0,
+			playbackStore: { isPlaying: false },
+			modals: { changeInstrument: 'change-instrument-modal' },
+			open
+		} as unknown as MenuActionContext);
+
+		await handle({ action: 'change-instrument' });
+
+		expect(open).toHaveBeenCalledWith(
+			'change-instrument-modal',
+			expect.objectContaining({ instruments: expect.any(Array) })
+		);
+		expect(patternEditor.changeSelectionInstrument).toHaveBeenCalledWith(4);
 	});
 });

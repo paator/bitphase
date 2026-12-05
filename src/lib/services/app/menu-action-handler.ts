@@ -2,6 +2,7 @@ import { Pattern } from '../../models/song';
 import { undoRedoStore } from '../../stores/undo-redo.svelte';
 import {
 	ACTION_APPLY_SCRIPT,
+	ACTION_CHANGE_INSTRUMENT,
 	ACTION_TRANSPOSE_SONG,
 	ACTION_PLAY_FROM_BEGINNING,
 	ACTION_PLAY_FROM_CURSOR,
@@ -27,6 +28,7 @@ import { projectStore } from '../../stores/project.svelte';
 import { settingsStore } from '../../stores/settings.svelte';
 import { pianoRollConflictStore } from '../../stores/piano-roll-conflicts.svelte';
 import { SongTransposeService } from '../song/song-transpose-service';
+import { filterInstrumentsForChip } from '../instrument/instrument-filter';
 
 async function createNewSongFromMenu(ctx: MenuActionContext, chip: Chip): Promise<void> {
 	ctx.container.audioService.stop();
@@ -189,6 +191,27 @@ export function createMenuActionHandler(ctx: MenuActionContext) {
 				if (result && patternEditor?.applyScript) {
 					patternEditor.applyScript(result);
 				}
+				return;
+			}
+
+			if (data.action === ACTION_CHANGE_INSTRUMENT) {
+				if (ctx.playbackStore.isPlaying) return;
+				if (!canRunPatternEditCommand(data.action, currentPatternEditTarget())) return;
+				const song = ctx.getCurrentProject().songs[ctx.getActiveSongIndex()];
+				const chipType = song?.chipType ?? '';
+				const instruments = filterInstrumentsForChip(projectStore.instruments, chipType).map(
+					(instrument) => ({
+						id: instrument.id,
+						name: instrument.name,
+						color: instrument.color
+					})
+				);
+				const instrument = await ctx.open(ctx.modals.changeInstrument, {
+					instruments,
+					currentInstrumentId: editorStateStore.getCurrentInstrument(chipType)
+				});
+				if (typeof instrument !== 'number') return;
+				patternEditor?.changeSelectionInstrument?.(instrument);
 				return;
 			}
 

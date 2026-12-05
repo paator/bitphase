@@ -110,6 +110,7 @@
 	} from '../../utils/envelope-note-conversion';
 	import { themeService } from '../../services/theme/theme-service';
 	import { settingsStore } from '../../stores/settings.svelte';
+	import { applyInstrumentChange } from '../../services/pattern/change-instrument-service';
 	import { UserScriptsService } from '../../services/user-scripts/user-scripts-service';
 	import type { UserScript } from '../../services/user-scripts/types';
 	import { PatternTemplateParser } from '../../services/pattern/editing/pattern-template-parsing';
@@ -596,7 +597,12 @@
 		draw();
 	}
 
-	function recordPatternEdit(oldPattern: Pattern, newPattern: Pattern, bulk = false): void {
+	function recordPatternEdit(
+		oldPattern: Pattern,
+		newPattern: Pattern,
+		bulk = false,
+		label?: string
+	): void {
 		recordPatternReplacement(
 			projectPatternDocument(),
 			songIndex,
@@ -604,7 +610,8 @@
 			oldPattern,
 			newPattern,
 			historySelection(),
-			bulk
+			bulk,
+			label
 		);
 	}
 
@@ -963,6 +970,40 @@
 		} catch (error) {
 			console.error('Error executing user script:', error);
 		}
+	}
+
+	export function changeSelectionInstrument(instrument: number): void {
+		if (playbackStore.isPlaying || !schema.fields.instrument) return;
+
+		const patternId = patternOrder[currentPatternOrderIndex];
+		const originalPattern = findOrCreatePattern(patternId);
+		if (!originalPattern) return;
+
+		const bounds = hasSelection() ? getSelectionBounds() : null;
+		const channelIndexes = bounds
+			? [...getSelectedChannels(originalPattern, bounds)]
+			: [channelIndexAtCursor(originalPattern)].filter((index) => index >= 0);
+		if (channelIndexes.length === 0) return;
+
+		const minRow = bounds ? bounds.minRow : selectedRow;
+		const maxRow = bounds ? bounds.maxRow : selectedRow;
+		const genericPattern = converter.toGeneric(originalPattern);
+		if (
+			!applyInstrumentChange(genericPattern, {
+				channelIndexes,
+				minRow,
+				maxRow,
+				instrument
+			})
+		) {
+			return;
+		}
+
+		const updatedPattern = converter.fromGeneric(genericPattern);
+		recordPatternEdit(originalPattern, updatedPattern, true, 'Change instrument');
+		updatePatternInArray(updatedPattern);
+		clearAllCaches();
+		draw();
 	}
 
 	function getSelectedChannels(pattern: Pattern, bounds: SelectionBounds): Set<number> {
@@ -2668,6 +2709,24 @@
 		);
 
 		refreshAfterVirtualChannelChange();
+	}
+
+	function channelIndexAtCursor(pattern: Pattern): number {
+		const rowString = getPatternRowData(pattern, selectedRow);
+		const cellPositions = getCellPositions(rowString, selectedRow);
+		const segments = textParser ? textParser.parseRowString(rowString, selectedRow) : undefined;
+		const fieldInfo = PatternFieldDetection.detectFieldAtCursor({
+			pattern,
+			selectedRow,
+			selectedColumn,
+			cellPositions,
+			segments,
+			converter,
+			formatter,
+			schema
+		});
+		if (!fieldInfo || fieldInfo.isGlobal || fieldInfo.channelIndex < 0) return -1;
+		return fieldInfo.channelIndex;
 	}
 
 	function getChannelIndexAtCursor(): number {

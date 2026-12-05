@@ -18,6 +18,7 @@
 	import EffectsModal from './lib/components/Modal/EffectsModal.svelte';
 	import UserScriptsModal from './lib/components/Modal/UserScriptsModal.svelte';
 	import TransposeSongModal from './lib/components/Modal/TransposeSongModal.svelte';
+	import ChangeInstrumentModal from './lib/components/Modal/ChangeInstrumentModal.svelte';
 	import WavExportSettingsModal from './lib/components/Modal/WavExportSettingsModal.svelte';
 	import ProgressModal from './lib/components/Modal/ProgressModal.svelte';
 	import { ProjectService } from './lib/services/project/project-service';
@@ -292,6 +293,7 @@
 			effects: EffectsModal,
 			userScripts: UserScriptsModal,
 			transpose: TransposeSongModal,
+			changeInstrument: ChangeInstrumentModal,
 			wavExportSettings: WavExportSettingsModal,
 			progress: ProgressModal
 		},
