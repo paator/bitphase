@@ -36,6 +36,7 @@ Do not branch on chip type in shared code. Shared code takes a schema, a `Chip`,
 - Tailwind 4 for styling
 - Follow KISS, DRY, and SOLID. Keep very good OOP practices
 - Fix lint and type errors. Do not leave them
+- After code changes, run `pnpm check` and fix every error before finishing. Run `pnpm test:run` when the change can break behavior
 - New tests go in `tests/` mirroring the source path
 - Song, pattern, order, instrument, and table edits go through `projectStore.recordHistory` and `undoRedoStore`. Do not write `projectStore` from a component with no history entry
 - Pattern columns are `ChipField`s painted by `src/lib/ui-rendering/pattern-editor-renderer.ts`. A new column is a schema field, a formatter, and a strategy in `src/lib/services/pattern/editing/`
