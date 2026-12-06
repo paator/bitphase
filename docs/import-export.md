@@ -96,7 +96,7 @@ From the command line you can also run `pnpm btp-to-taym` on a `.btp` file (see 
 
 ### SNDH
 
-Available for a **single** AY song. Used for Atari ST hardware playback. Bitphase builds an SNDH file from a PSG dump plus a fixed header (including a 50 Hz timer tag).
+Available for a **single** AY song. The file is an Atari ST replay. Timer C calls the player at the song's interrupt rate, and the MFP timers A, B, and D run the same timer program TAYM exports: SID voice, sync-buzzer, FM, envelope FM, and digi samples between frames. A song that needs a fourth timer at the same time cannot be exported, because Timer C stays with the replay.
 
 ### VGM
 

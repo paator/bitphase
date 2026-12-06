@@ -263,9 +263,11 @@ class PsgExportService {
 			fm: extractHardwareFmStates(stateToConvert),
 			envFm: extractHardwareEnvFmStates(stateToConvert),
 			sample,
-			samples
+			samples,
+			writeEnvelopeShape: Boolean(stateToConvert.forceEnvelopeShapeWrite)
 		});
 		orderIndices.push(state.timeline.currentPatternOrderIndex);
+		stateToConvert.forceEnvelopeShapeWrite = false;
 		if (mixer.hasVirtualChannels()) {
 			registerState.forceEnvelopeShapeWrite = false;
 		}

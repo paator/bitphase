@@ -51,7 +51,7 @@ User documentation lives in [`docs/`](docs/index.md) (`pnpm docs:dev`).
 - Import FamiTracker (`.ftm`) and 0CC-FamiTracker (`.0cc`) as a 2A03 song, and Dn-FamiTracker (`.dnm`) when the module is NES or NES plus Sunsoft 5B. A Sunsoft 5B module also adds an AY song.
 - Import E-Tracker SAA1099 modules (`.cop`, `.etc`, `.saa`, `.sng`, `.m`) as an SAA song
 - Export WAV for any project, PSG / TAYM / SNDH for AY songs, VGM for AY, NES, and SAA (at most two of each), and NSF when the project has at most one AY song and one NES song (SAA songs are not included in NSF)
-- AY timer effects are rendered in WAV and written into TAYM and VGM. PSG and SNDH stay one register frame per interrupt
+- AY timer effects are rendered in WAV and written into TAYM, VGM, and SNDH. PSG stays one register frame per interrupt. SNDH plays those effects on the Atari ST MFP timers
 - Several AY songs export as a ZIP of PSG or TAYM files
 - Command-line export: `pnpm btp-to-wav`, `pnpm btp-to-psg`, `pnpm btp-to-taym`
 
