@@ -59,6 +59,7 @@ Open **File → Export** and pick a format. Availability:
 | **TAYM (ZIP)** | More than one AY song                              |
 | **VGM**        | AY, NES, and/or SAA, at most 2 of each type (one `.vgm`) |
 | **NSF**        | Only AY and NES songs, at most one of each         |
+| **TAP**        | At least one AY song                               |
 
 A NES-only project exports **WAV**, **VGM**, and **NSF**. PSG, TAYM, and SNDH are AY paths. An AY-only project can also export **NSF** (as Sunsoft 5B).
 
@@ -113,3 +114,18 @@ One `.nsf` for NSF players. The project may contain only AY and NES songs, and a
 | One NES song and one AY song | 2A03 plus Sunsoft 5B. PAL follows the NES song                |
 
 AY periods in a Sunsoft 5B file are retuned to half the NTSC or PAL CPU clock. A Dendy song uses the NTSC clock. Title and artist come from the project. The order-list loop marker is written into the file. A song that plays through to the end halts.
+
+### TAP
+
+Opens **TAP Builder** and writes one ZX Spectrum 128K `.tap`. The tape is a BASIC loader plus the player and the packed tune. Load it on a 128K machine with an AY-3-8912, or in an emulator.
+
+| Option | What it does |
+| ------ | ------------ |
+| **Player** | **AYMax** plays one AY chip from the TAYM stream, including one timer effect at a time (SID voice, sync-buzzer, digi-drums, wavetables). **PSG** packs the 50 Hz register dump with the [psgpacker](https://github.com/jounikor/psgpacker) player. One AY chip, or two chips together as Turbosound. Timer rewrites between frames are not in that tape. |
+| **Border** | Spectrum border colour 0–7. AYMax can instead draw its animated noise border. |
+| **Loop** | On restarts at the order-list loop point. Off holds the last frame. |
+| **Loading screen** | Optional 6912-byte `.scr` (pixel data then attributes), shown while the tune plays. With no screen file, a message is printed by BASIC in the Spectrum font and stays up while the tune plays. |
+
+A song whose interrupt rate is not 50 Hz still exports. The Spectrum plays the tape on its 50 Hz interrupt, so the tempo follows the machine.
+
+AYMax is the [aymax-player](https://github.com/ruguevara/aymax-player) engine. The packed track has to fit the 128K bank map (32KB of packed music, 32KB of samples and wavetables).

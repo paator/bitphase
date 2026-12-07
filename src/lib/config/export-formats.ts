@@ -9,12 +9,15 @@ import { exportToVGM } from '../services/file/vgm/vgm-export';
 import { canExportNsf, exportToNSF } from '../services/file/nes/nsf-export';
 import { exportToWAV } from '../services/file/wav/wav-export';
 import type { WavExportSettings } from '../services/file/wav/wav-export-settings';
+import { canExportTap, exportToTap } from '../services/file/tap/tap-export';
+import type { TapExportSettings } from '../services/file/tap/tap-settings';
 
 export interface ExportRequest {
 	project: Project;
 	onProgress: (progress: number, message: string) => void;
 	abortSignal: AbortSignal;
 	wavSettings?: WavExportSettings;
+	tapSettings?: TapExportSettings;
 }
 
 export interface ExportFormat {
@@ -49,6 +52,11 @@ function runWav(request: ExportRequest): Promise<void> {
 	return exportToWAV(request.project, request.wavSettings, request.onProgress, request.abortSignal);
 }
 
+function runTap(request: ExportRequest): Promise<void> {
+	if (!request.tapSettings) throw new Error('TAP export settings are missing');
+	return exportToTap(request.project, request.tapSettings, request.onProgress, request.abortSignal);
+}
+
 const EXPORT_FORMATS: readonly ExportFormat[] = [
 	{ id: 'wav', label: 'WAV', action: 'export-wav', isAvailable: () => true, run: runWav },
 	{ id: 'psg', label: 'PSG', action: 'export-psg', isAvailable: canExportPsg, run: runPsg },
@@ -69,7 +77,8 @@ const EXPORT_FORMATS: readonly ExportFormat[] = [
 	},
 	{ id: 'sndh', label: 'SNDH', action: 'export-sndh', isAvailable: canExportSndh, run: runSndh },
 	{ id: 'vgm', label: 'VGM', action: 'export-vgm', isAvailable: canExportVgm, run: runVgm },
-	{ id: 'nsf', label: 'NSF', action: 'export-nsf', isAvailable: canExportNsf, run: runNsf }
+	{ id: 'nsf', label: 'NSF', action: 'export-nsf', isAvailable: canExportNsf, run: runNsf },
+	{ id: 'tap', label: 'TAP', action: 'export-tap', isAvailable: canExportTap, run: runTap }
 ];
 
 export function getAvailableExportFormats(config: ChipConfiguration): ExportFormat[] {

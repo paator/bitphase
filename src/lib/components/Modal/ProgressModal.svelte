@@ -5,17 +5,20 @@
 	import { getExportFormatByAction } from '../../config/export-formats';
 	import type { Project } from '../../models/project';
 	import type { WavExportSettings } from '../../services/file/wav/wav-export-settings';
+	import type { TapExportSettings } from '../../services/file/tap/tap-settings';
 
 	let {
 		project,
 		exportType = 'export-wav',
 		wavSettings,
+		tapSettings,
 		resolve,
 		dismiss
 	} = $props<{
 		project: Project;
 		exportType?: string;
 		wavSettings?: WavExportSettings;
+		tapSettings?: TapExportSettings;
 		resolve?: (value?: any) => void;
 		dismiss?: (error?: any) => void;
 	}>();
@@ -43,6 +46,7 @@
 			await format.run({
 				project,
 				wavSettings,
+				tapSettings,
 				abortSignal: abortController.signal,
 				onProgress: (progressValue, messageValue) => {
 					progress = progressValue;

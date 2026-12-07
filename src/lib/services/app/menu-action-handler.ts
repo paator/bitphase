@@ -258,10 +258,16 @@ export function createMenuActionHandler(ctx: MenuActionContext) {
 						? await ctx.open(ctx.modals.wavExportSettings, { project: currentProject })
 						: undefined;
 				if (exportFormat.id === 'wav' && !wavSettings) return;
+				const tapSettings =
+					exportFormat.id === 'tap'
+						? await ctx.open(ctx.modals.tapExport, { project: currentProject })
+						: undefined;
+				if (exportFormat.id === 'tap' && !tapSettings) return;
 				await ctx.open(ctx.modals.progress, {
 					project: currentProject,
 					exportType: exportFormat.action,
-					wavSettings
+					wavSettings,
+					tapSettings
 				});
 				return;
 			}

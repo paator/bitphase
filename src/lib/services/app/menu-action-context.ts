@@ -12,6 +12,7 @@ export interface MenuModals {
 	transpose: unknown;
 	changeInstrument: unknown;
 	wavExportSettings: unknown;
+	tapExport: unknown;
 	progress: unknown;
 }
 

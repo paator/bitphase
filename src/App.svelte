@@ -20,9 +20,9 @@
 	import TransposeSongModal from './lib/components/Modal/TransposeSongModal.svelte';
 	import ChangeInstrumentModal from './lib/components/Modal/ChangeInstrumentModal.svelte';
 	import WavExportSettingsModal from './lib/components/Modal/WavExportSettingsModal.svelte';
+	import TapExportModal from './lib/components/Modal/TapExportModal.svelte';
 	import ProgressModal from './lib/components/Modal/ProgressModal.svelte';
 	import { ProjectService } from './lib/services/project/project-service';
-	import type { Song } from './lib/models/song';
 	import SongView from './lib/components/Song/SongView.svelte';
 	import { playbackStore } from './lib/stores/playback.svelte';
 	import { settingsStore } from './lib/stores/settings.svelte';
@@ -295,6 +295,7 @@
 			transpose: TransposeSongModal,
 			changeInstrument: ChangeInstrumentModal,
 			wavExportSettings: WavExportSettingsModal,
+			tapExport: TapExportModal,
 			progress: ProgressModal
 		},
 		open: open as MenuActionContext['open'],

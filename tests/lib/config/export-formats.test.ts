@@ -12,6 +12,7 @@ describe('export formats', () => {
 		expect(labels).toContain('PSG');
 		expect(labels).toContain('TAYM');
 		expect(labels).toContain('SNDH');
+		expect(labels).toContain('TAP');
 		expect(labels).toContain('VGM');
 		expect(labels).not.toContain('PSG (ZIP)');
 		expect(labels).not.toContain('TAYM (ZIP)');
@@ -34,6 +35,7 @@ describe('export formats', () => {
 	it('shows NSF for one NES, one AY, or both', () => {
 		const single = buildExportMenuItems(buildChipConfiguration(['nes']));
 		expect(single.map((item) => item.label)).toContain('NSF');
+		expect(single.map((item) => item.label)).not.toContain('TAP');
 		expect(single.find((item) => item.label === 'NSF')?.action).toBe('export-nsf');
 		expect(buildExportMenuItems(buildChipConfiguration(['ay'])).map((i) => i.label)).toContain(
 			'NSF'
