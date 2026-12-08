@@ -50,8 +50,9 @@ User documentation lives in [`docs/`](docs/index.md) (`pnpm docs:dev`).
 - Import ProTracker 3 (`.pt3`), Vortex Tracker 2 (`.vt2`), TAYM (`.taym`), and PSG (`.psg`)
 - Import FamiTracker (`.ftm`) and 0CC-FamiTracker (`.0cc`) as a 2A03 song, and Dn-FamiTracker (`.dnm`) when the module is NES or NES plus Sunsoft 5B. A Sunsoft 5B module also adds an AY song.
 - Import E-Tracker SAA1099 modules (`.cop`, `.etc`, `.saa`, `.sng`, `.m`) as an SAA song
-- Export WAV for any project, PSG / TAYM / SNDH for AY songs, VGM for AY, NES, and SAA (at most two of each), and NSF when the project has at most one AY song and one NES song (SAA songs are not included in NSF)
-- AY timer effects are rendered in WAV and written into TAYM and VGM. PSG and SNDH stay one register frame per interrupt
+- Export WAV for any project, PSG / TAYM / SNDH for AY songs, VGM for AY, NES, and SAA (at most two of each), NSF when the project has at most one AY song and one NES song (SAA songs are not included in NSF), and a ZX Spectrum 128K TAP for AY songs
+- A TAP is one tape. The PSG player plays one AY chip, or two together as Turbosound. AYMax plays one AY chip from the TAYM stream. Both restart at the order-list loop point
+- AY timer effects are rendered in WAV and written into TAYM, VGM, and an AYMax TAP. PSG, SNDH, and a PSG TAP stay one register frame per interrupt
 - Several AY songs export as a ZIP of PSG or TAYM files
 - Command-line export: `pnpm btp-to-wav`, `pnpm btp-to-psg`, `pnpm btp-to-taym`
 
@@ -175,7 +176,7 @@ bitphase/
 │       │   ├── app/         # Menu actions and app context
 │       │   ├── audio/       # Playback and AudioWorklet bridge
 │       │   ├── backup/      # Autobackup
-│       │   ├── file/        # Import/export (BTP, PT3, VT2, TAYM, PSG, FTM, DNM, E-Tracker, WAV, VGM, SNDH)
+│       │   ├── file/        # Import/export (BTP, PT3, VT2, TAYM, PSG, FTM, DNM, E-Tracker, WAV, VGM, SNDH, TAP)
 │       │   ├── history/     # Undo/redo diff tracking
 │       │   ├── midi/        # MIDI input
 │       │   ├── modal/
