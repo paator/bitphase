@@ -30,6 +30,8 @@ EMCC_ARGS="\
     --no-entry \
 	"
 
+EMPP_ARGS="${EMCC_ARGS} -fno-exceptions -fno-rtti"
+
 emcc ${EMCC_ARGS} \
 	-Iexternal/chip_output_resampler \
 	external/ayumi/ayumi.c \
@@ -49,9 +51,7 @@ emcc ${EMCC_ARGS} \
     -o public/nes/nes_mmc5.wasm \
     -s EXPORTED_FUNCTIONS='["_nes_mmc5_Init", "_nes_mmc5_Reset", "_nes_mmc5_Tick", "_nes_mmc5_Render", "_nes_mmc5_Write", "_nes_mmc5_SetMask", "_nes_mmc5_SetStereoMix", "_nes_mmc5_TickFrameSequence"]'
 
-em++ ${EMCC_ARGS} \
-	-fno-exceptions \
-	-fno-rtti \
+em++ ${EMPP_ARGS} \
 	external/saasound/SAAAmp.cpp \
 	external/saasound/SAADevice.cpp \
 	external/saasound/SAAEnv.cpp \
@@ -62,3 +62,16 @@ em++ ${EMCC_ARGS} \
 	external/saasound/SAASound.cpp \
     -o public/saa/saasound.wasm \
     -s EXPORTED_FUNCTIONS='["_newSAASND", "_deleteSAASND", "_SAASNDSetSoundParameters", "_SAASNDWriteAddress", "_SAASNDWriteData", "_SAASNDWriteAddressData", "_SAASNDClear", "_SAASNDGetCurrentSoundParameters", "_SAASNDGetCurrentBytesPerSample", "_SAASNDGetBytesPerSample", "_SAASNDGetCurrentSampleRate", "_SAASNDGetSampleRate", "_SAASNDGenerateMany", "_SAASNDSetClockRate", "_SAASNDSetSampleRate", "_SAASNDSetOversample", "_SAASNDSetHighpass", "_SAASNDGenerateManySeparate", "_SAASNDSetOutputMixerBitmask", "_malloc", "_free"]'
+
+em++ ${EMPP_ARGS} \
+ 	-Iexternal/chip_output_resampler \
+ 	-Iexternal/ymfm/src \
+ 	external/chip_output_resampler/chip_output_resampler.c \
+ 	external/ymfm/ymfm_bitphase.cpp \
+	external/ymfm/src/ymfm_adpcm.cpp \
+	external/ymfm/src/ymfm_opl.cpp \
+	external/ymfm/src/ymfm_opm.cpp \
+	external/ymfm/src/ymfm_opn.cpp \
+	external/ymfm/src/ymfm_pcm.cpp \
+    -o public/ymfm/ymfm.wasm \
+    -s EXPORTED_FUNCTIONS='["_ymfm_create", "_ymfm_delete", "_ymfm_get_num_outputs", "_ymfm_get_sample_rate", "_ymfm_set_external_memory", "_ymfm_write", "_ymfm_read", "_ymfm_generate", "_chip_output_resampler_create", "_chip_output_resampler_destroy", "_chip_output_resampler_configure", "_chip_output_resampler_reset", "_chip_output_resampler_samples_for_frame", "_chip_output_resampler_process_frame", "_chip_output_resampler_source", "_chip_output_resampler_output", "_chip_output_resampler_max_source", "_malloc", "_free"]'
