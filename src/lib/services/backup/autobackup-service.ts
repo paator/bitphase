@@ -72,7 +72,7 @@ function writeStore(db: IDBDatabase, key: string, entry: AutobackupEntry): Promi
 	});
 }
 
-let saveInProgress = false;
+let activeSave: Promise<void> | null = null;
 let pendingProject: Project | null = null;
 
 async function writeToDb(project: Project): Promise<void> {
@@ -84,35 +84,36 @@ async function writeToDb(project: Project): Promise<void> {
 	const db = await openDb();
 	return new Promise((resolve, reject) => {
 		const tx = db.transaction(STORE_NAME, 'readwrite');
-		const store = tx.objectStore(STORE_NAME);
-		const request = store.put(entry, KEY_LATEST);
-		request.onerror = () => {
+		tx.objectStore(STORE_NAME).put(entry, KEY_LATEST);
+		tx.onabort = () => {
 			db.close();
-			reject(request.error);
+			reject(tx.error);
 		};
-		request.onsuccess = () => {
+		tx.oncomplete = () => {
 			db.close();
 			resolve();
 		};
 	});
 }
 
-async function runSaveQueue(project: Project): Promise<void> {
-	if (saveInProgress) {
+function runSaveQueue(project: Project): Promise<void> {
+	if (activeSave) {
 		pendingProject = project;
-		return;
+		return activeSave;
 	}
-	saveInProgress = true;
-	try {
-		await writeToDb(project);
-	} finally {
-		saveInProgress = false;
+	activeSave = writeToDb(project).finally(() => {
+		activeSave = null;
 		const next = pendingProject;
 		pendingProject = null;
 		if (next) {
-			void runSaveQueue(next);
+			void runSaveQueue(next).catch(reportSaveError);
 		}
-	}
+	});
+	return activeSave;
+}
+
+function reportSaveError(error: unknown): void {
+	console.error('Failed to back up the project', error);
 }
 
 const AUTOBACKUP_DELAY_MS = 1000;
@@ -127,7 +128,13 @@ function cancelScheduledSave(): void {
 export const autobackupService = {
 	saveAutobackup(project: Project): void {
 		cancelScheduledSave();
-		void runSaveQueue(project);
+		void runSaveQueue(project).catch(reportSaveError);
+	},
+
+	async flushAutobackup(readProject: () => Project): Promise<void> {
+		while (activeSave) await activeSave.catch(() => {});
+		cancelScheduledSave();
+		await runSaveQueue(readProject());
 	},
 
 	async preserveLatestAutobackup(): Promise<void> {
@@ -146,7 +153,7 @@ export const autobackupService = {
 		cancelScheduledSave();
 		scheduledSave = setTimeout(() => {
 			scheduledSave = null;
-			void runSaveQueue(readProject());
+			void runSaveQueue(readProject()).catch(reportSaveError);
 		}, AUTOBACKUP_DELAY_MS);
 	},
 

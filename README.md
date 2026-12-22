@@ -124,6 +124,40 @@ User documentation lives in [`docs/`](docs/index.md) (`pnpm docs:dev`).
 - `pnpm btp-to-psg` - export a `.btp` project to PSG from the command line
 - `pnpm btp-to-taym` - export a `.btp` project to TAYM from the command line
 
+## Desktop development and releases
+
+Install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) and
+Emscripten, then run `pnpm install --frozen-lockfile` and `pnpm desktop:dev`.
+`pnpm desktop:build --bundles app,dmg` bundles for macOS and
+`pnpm desktop:build --bundles nsis` bundles for Windows. These local builds
+use the bundled frontend and native MIDI. The release build supplies the update
+feed and verification key.
+
+The [desktop release workflow](.github/workflows/desktop-release.yml) uses
+`desktop-vMAJOR.MINOR.PATCH` tags to build Apple Silicon, Intel macOS, Windows
+ARM64, and Windows x64 installers. It uploads installers, signed updater
+bundles, and `latest.json` directly to a draft GitHub Release, then publishes
+the release once all four updater targets are present. The repo hosting the feed
+must be public for unauthenticated downloads. Keep the latest GitHub Release
+pointed at a desktop version so the app can find `latest.json`.
+
+Configure the repository settings before pushing the first desktop tag.
+
+- Generate a Tauri update signing key with `pnpm exec tauri signer generate -w <path-outside-repo>`.
+  Store the public key contents as the `TAURI_SIGNING_PUBLIC_KEY` repository
+  variable and the private key contents as the `TAURI_SIGNING_PRIVATE_KEY`
+  secret. Add `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if the key has a password.
+  Keep a secure backup of the private key for future updates.
+- For Developer ID signing and notarization, add `APPLE_CERTIFICATE` (the
+  base64-encoded Developer ID Application .p12), `APPLE_CERTIFICATE_PASSWORD`,
+  `APPLE_ID`, `APPLE_PASSWORD` (an app-specific password), and `APPLE_TEAM_ID`
+  as repository secrets.
+
+Test a release by installing the previous version and using
+**Bitphase → Check for Updates…** to download and install the new one. On macOS,
+verify MIDI note entry in the installed app using a device selected in
+**Settings → Keyboard**.
+
 ## Project Structure
 
 ```

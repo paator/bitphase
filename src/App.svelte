@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isTauri } from '@tauri-apps/api/core';
 	import MenuBar from './lib/components/Menu/MenuBar.svelte';
 	import './app.css';
 	import { buildMenuItems } from './lib/config/app-menu';
@@ -51,26 +52,18 @@
 	import type { MenuActionContext } from './lib/services/app/menu-action-context';
 	import type { ChipProcessor } from './lib/chips/base/processor';
 	import { projectStore } from './lib/stores/project.svelte';
-	import AlphaNoticeModal from './lib/components/Modal/AlphaNoticeModal.svelte';
-	import { alphaNoticeStore } from './lib/stores/alpha-notice.svelte';
 	import HistoryFeedback from './lib/components/History/HistoryFeedback.svelte';
 	import { undoRedoStore } from './lib/stores/undo-redo.svelte';
 
 	runAppBootstrap();
 
-	let alphaNoticeShownThisSession = $state(false);
-
-	$effect(() => {
-		if (!projectStore.initialized || alphaNoticeShownThisSession) return;
-		if (alphaNoticeStore.hasSeen) return;
-		alphaNoticeShownThisSession = true;
-		open(AlphaNoticeModal, {});
-	});
+	const desktop = isTauri();
+	let desktopUpdateStatus = $state('');
 
 	let lastAppliedThemeId = $state<string | null>(null);
 
 	$effect(() => {
-		if (!('serviceWorker' in navigator)) return;
+		if (desktop || !('serviceWorker' in navigator)) return;
 		const register = () => {
 			void navigator.serviceWorker.register('/sw.js');
 		};
@@ -98,6 +91,25 @@
 	});
 
 	const projectService = new ProjectService(container.audioService);
+
+	$effect(() => {
+		if (!desktop) return;
+		const subscription = import('./lib/services/desktop/updates').then(({ listenForDesktopUpdates }) =>
+			listenForDesktopUpdates(
+				async () => {
+					container.audioService.stop();
+					if (projectStore.initialized) {
+						await autobackupService.flushAutobackup(() => projectStore.getCurrentProject());
+					}
+				},
+				(status) => (desktopUpdateStatus = status)
+			)
+		);
+		void subscription.catch((error) => console.error('Could not register the update menu', error));
+		return () => {
+			void subscription.then((unlisten) => unlisten(), () => {});
+		};
+	});
 
 	onDestroy(() => {
 		void container.audioService.dispose();
@@ -374,6 +386,11 @@
 <main
 	class="flex h-screen flex-col gap-1 overflow-hidden bg-[var(--color-app-surface-secondary)] font-sans text-xs text-[var(--color-app-text-primary)]">
 	<MenuBar {menuItems} onAction={handleMenuAction} />
+	{#if desktopUpdateStatus}
+		<p role="status" class="px-2 py-1 text-[var(--color-app-text-secondary)]">
+			{desktopUpdateStatus}
+		</p>
+	{/if}
 	<div class="flex-1 overflow-hidden">
 		{#if projectStore.initialized}
 			<SongView

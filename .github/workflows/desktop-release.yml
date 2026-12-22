@@ -1,0 +1,160 @@
+name: Publish Bitphase Desktop
+
+on:
+  push:
+    tags: ['desktop-v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      # Each build adds its platform to the same draft's latest.json.
+      max-parallel: 1
+      matrix:
+        include:
+          - runner: macos-15
+            target: aarch64-apple-darwin
+            bundles: app,dmg
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+            bundles: app,dmg
+          - runner: windows-2022
+            target: aarch64-pc-windows-msvc
+            bundles: nsis
+          - runner: windows-2022
+            target: x86_64-pc-windows-msvc
+            bundles: nsis
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '3.1.45'
+
+      - name: Install Rust and target
+        run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
+
+      - name: Select stable Rust
+        run: rustup override set stable
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Configure release version and updater
+        shell: bash
+        env:
+          UPDATER_PUBLIC_KEY: ${{ vars.TAURI_SIGNING_PUBLIC_KEY }}
+          UPDATER_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          import { writeFileSync } from 'node:fs';
+
+          const version = process.env.GITHUB_REF_NAME.replace(/^desktop-v/, '');
+          if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) {
+            throw new Error('Use a desktop-vMAJOR.MINOR.PATCH tag.');
+          }
+          const pubkey = process.env.UPDATER_PUBLIC_KEY?.trim();
+          if (!pubkey || !process.env.UPDATER_PRIVATE_KEY) {
+            throw new Error('Configure the TAURI_SIGNING_PUBLIC_KEY variable and TAURI_SIGNING_PRIVATE_KEY secret.');
+          }
+
+          writeFileSync('src-tauri/tauri.release.json', JSON.stringify({
+            version,
+            bundle: { createUpdaterArtifacts: true },
+            plugins: {
+              updater: {
+                pubkey,
+                endpoints: [
+                  `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/latest/download/latest.json`
+                ]
+              }
+            }
+          }));
+          JS
+
+      - name: Verify Apple signing and notarization settings
+        if: runner.os == 'macOS'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          : "${APPLE_CERTIFICATE:?Set the APPLE_CERTIFICATE secret}"
+          : "${APPLE_CERTIFICATE_PASSWORD:?Set the APPLE_CERTIFICATE_PASSWORD secret}"
+          : "${APPLE_ID:?Set the APPLE_ID secret}"
+          : "${APPLE_PASSWORD:?Set the APPLE_PASSWORD secret}"
+          : "${APPLE_TEAM_ID:?Set the APPLE_TEAM_ID secret}"
+
+      - name: Build and attach to GitHub Release
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
+          APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
+          APPLE_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Bitphase Desktop ${{ github.ref_name }}
+          releaseDraft: true
+          uploadUpdaterJson: true
+          uploadWorkflowArtifacts: false
+          tauriScript: pnpm exec tauri
+          args: --config src-tauri/tauri.release.json --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Validate updater manifest and publish
+        run: |
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern latest.json
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets > release-assets.json
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+
+          const { version, platforms } = JSON.parse(readFileSync('latest.json', 'utf8'));
+          const { assets } = JSON.parse(readFileSync('release-assets.json', 'utf8'));
+          const releaseUrl = `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/${process.env.GITHUB_REF_NAME}/`;
+          if (`desktop-v${version}` !== process.env.GITHUB_REF_NAME) {
+            throw new Error('Updater version does not match the release tag.');
+          }
+          for (const target of ['darwin-aarch64', 'darwin-x86_64', 'windows-aarch64', 'windows-x86_64']) {
+            const item = platforms?.[target];
+            if (!item?.signature || !item.url?.startsWith(releaseUrl)) {
+              throw new Error(`Missing or invalid signed update for ${target}`);
+            }
+            const assetName = decodeURIComponent(item.url.slice(releaseUrl.length));
+            if (!assets.some((asset) => asset.name === assetName)) {
+              throw new Error(`Missing release asset ${assetName} for ${target}`);
+            }
+          }
+          JS
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest

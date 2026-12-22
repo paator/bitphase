@@ -1,4 +1,8 @@
 <script lang="ts">
+	import { getVersion } from '@tauri-apps/api/app';
+	import { isTauri } from '@tauri-apps/api/core';
+	import { onMount } from 'svelte';
+	import { version as webVersion } from '../../../../package.json';
 	import Button from '../Button/Button.svelte';
 	import { ModalPanel } from '../ModalPanel';
 	import ContributorsModal from './ContributorsModal.svelte';
@@ -8,9 +12,20 @@
 		resolve?: (value?: unknown) => void;
 	}>();
 
-	const version = '0.1.0';
+	const desktop = isTauri();
+	let version = $state(desktop ? '…' : webVersion);
 	const commitHash = import.meta.env.VITE_COMMIT_HASH || 'dev';
 	const buildDate = import.meta.env.VITE_BUILD_DATE || new Date().toISOString().split('T')[0];
+
+	onMount(async () => {
+		if (!desktop) return;
+		try {
+			version = await getVersion();
+		} catch (error) {
+			console.error('Could not read the desktop version', error);
+			version = 'Unavailable';
+		}
+	});
 
 	function handleClose() {
 		resolve?.();

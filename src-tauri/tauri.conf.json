@@ -1,0 +1,35 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Bitphase",
+  "version": "0.1.0",
+  "identifier": "app.bitphase.desktop",
+  "build": {
+    "beforeDevCommand": "pnpm desktop:frontend:dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm desktop:frontend:build",
+    "frontendDist": "../dist-desktop"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Bitphase",
+        "width": 1280,
+        "height": 800,
+        "useHttpsScheme": true
+      }
+    ]
+  },
+  "bundle": {
+    "active": true,
+    "icon": ["icons/icon.icns", "icons/icon.ico", "icons/128x128.png"],
+    "macOS": {
+      "minimumSystemVersion": "13.0"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": ""
+    }
+  }
+}

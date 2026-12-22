@@ -4,7 +4,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
 import Icons from 'unplugin-icons/vite';
 import { execSync } from 'child_process';
-import { createReadStream, existsSync, readFileSync, writeFileSync } from 'fs';
+import { createReadStream, existsSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { isAbsolute, join, relative, resolve } from 'path';
 
 function getGitCommitHash() {
@@ -19,7 +19,7 @@ function getBuildDate() {
 	return new Date().toISOString().split('T')[0];
 }
 
-function serviceWorkerCacheVersion() {
+function serviceWorkerAssets(desktop: boolean) {
 	let outDir = 'dist';
 	return {
 		name: 'sw-cache-version',
@@ -29,6 +29,11 @@ function serviceWorkerCacheVersion() {
 		},
 		closeBundle() {
 			const swPath = join(outDir, 'sw.js');
+			if (desktop) {
+				rmSync(swPath, { force: true });
+				rmSync(join(outDir, 'manifest.json'), { force: true });
+				return;
+			}
 			const content = readFileSync(swPath, 'utf-8');
 			writeFileSync(swPath, content.replace('__BUILD_VERSION__', getGitCommitHash()));
 		}
@@ -80,7 +85,7 @@ function servePublicModuleImportsInDev() {
 }
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
 	base: '/',
 	assetsInclude: ['**/*.wasm'],
 	build: {
@@ -93,16 +98,22 @@ export default defineConfig({
 		}
 	},
 	plugins: [
+		{
+			name: 'desktop-html',
+			transformIndexHtml(html) {
+				return mode === 'desktop' ? html.replace(/<link rel="manifest"[^>]*>/, '') : html;
+			}
+		},
 		svelte(),
 		tailwindcss(),
 		Icons({
 			compiler: 'svelte'
 		}),
-		serviceWorkerCacheVersion(),
+		serviceWorkerAssets(mode === 'desktop'),
 		servePublicModuleImportsInDev()
 	],
 	define: {
 		'import.meta.env.VITE_COMMIT_HASH': JSON.stringify(getGitCommitHash()),
 		'import.meta.env.VITE_BUILD_DATE': JSON.stringify(getBuildDate())
 	}
-});
+}));

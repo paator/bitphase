@@ -1,3 +1,6 @@
+import { invoke, isTauri } from '@tauri-apps/api/core';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+
 const NOTE_ON_STATUS_MIN = 0x90;
 const NOTE_ON_STATUS_MAX = 0x9f;
 const NOTE_OFF_STATUS_MIN = 0x80;
@@ -10,14 +13,22 @@ export interface MidiInputInfo {
 	name: string;
 }
 
+interface NativeMidiMessage {
+	id: string;
+	data: number[];
+}
+
 export class MidiService {
 	private access: MIDIAccess | null = null;
+	private nativeInputs: MidiInputInfo[] = [];
+	private nativeUnlisten: UnlistenFn | null = null;
+	private accessRequest: Promise<boolean> | null = null;
 	private selectedInputId: string | null = null;
 	private listeners = new Set<MidiNoteListener>();
-	private boundHandler = (event: MIDIMessageEvent) => this.handleMessage(event);
+	private boundHandler = (event: MIDIMessageEvent) => this.handleMessage(event.data);
 
 	static isSupported(): boolean {
-		return typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator;
+		return isTauri() || (typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator);
 	}
 
 	isSupported(): boolean {
@@ -25,14 +36,32 @@ export class MidiService {
 	}
 
 	hasAccess(): boolean {
-		return this.access !== null;
+		return this.access !== null || this.nativeUnlisten !== null;
 	}
 
 	async requestAccess(): Promise<boolean> {
+		this.accessRequest ??= this.openAccess().finally(() => {
+			this.accessRequest = null;
+		});
+		return this.accessRequest;
+	}
+
+	private async openAccess(): Promise<boolean> {
 		if (!MidiService.isSupported()) {
 			return false;
 		}
 		try {
+			if (isTauri()) {
+				this.nativeInputs = await invoke<MidiInputInfo[]>('list_midi_inputs');
+				this.nativeUnlisten ??= await listen<NativeMidiMessage>(
+					'midi-note-message',
+					({ payload }) => {
+						if (payload.id === this.selectedInputId) this.handleMessage(payload.data);
+					}
+				);
+				await this.selectNativeInput(this.selectedInputId);
+				return true;
+			}
 			this.access = await navigator.requestMIDIAccess();
 			this.attachSelectedInput();
 			this.access.onstatechange = () => this.attachSelectedInput();
@@ -43,6 +72,7 @@ export class MidiService {
 	}
 
 	getInputs(): MidiInputInfo[] {
+		if (isTauri()) return this.nativeInputs;
 		if (!this.access) return [];
 		return Array.from(this.access.inputs.values()).map((input) => ({
 			id: input.id,
@@ -52,6 +82,12 @@ export class MidiService {
 
 	setSelectedInputId(id: string | null): void {
 		this.selectedInputId = id;
+		if (this.nativeUnlisten) {
+			void this.selectNativeInput(id).catch((error) =>
+				console.error('MIDI selection failed', error)
+			);
+			return;
+		}
 		this.attachSelectedInput();
 	}
 
@@ -67,6 +103,14 @@ export class MidiService {
 	}
 
 	dispose(): void {
+		if (this.nativeUnlisten) {
+			this.nativeUnlisten();
+			this.nativeUnlisten = null;
+			this.nativeInputs = [];
+			void this.selectNativeInput(null).catch((error) =>
+				console.error('MIDI disconnect failed', error)
+			);
+		}
 		this.detachAllInputs();
 		if (this.access) {
 			this.access.onstatechange = null;
@@ -74,6 +118,10 @@ export class MidiService {
 		this.access = null;
 		this.selectedInputId = null;
 		this.listeners.clear();
+	}
+
+	private selectNativeInput(id: string | null): Promise<void> {
+		return invoke('select_midi_input', { id });
 	}
 
 	private attachSelectedInput(): void {
@@ -92,8 +140,7 @@ export class MidiService {
 		}
 	}
 
-	private handleMessage(event: MIDIMessageEvent): void {
-		const data = event.data;
+	private handleMessage(data: ArrayLike<number> | null): void {
 		if (!data || data.length < 3 || this.listeners.size === 0) return;
 		const status = data[0];
 		const midiNote = data[1];

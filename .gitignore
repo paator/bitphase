@@ -17,3 +17,7 @@ docs/.vitepress/dist
 *.wasm
 /pa_ay_ts
 
+/dist-desktop
+/src-tauri/target
+/src-tauri/gen
+/src-tauri/tauri.release.json
