@@ -148,10 +148,12 @@ Configure the repository settings before pushing the first desktop tag.
   variable and the private key contents as the `TAURI_SIGNING_PRIVATE_KEY`
   secret. Add `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if the key has a password.
   Keep a secure backup of the private key for future updates.
-- For Developer ID signing and notarization, add `APPLE_CERTIFICATE` (the
+- Apple credentials are optional. With all five Apple secrets absent, macOS
+  builds use ad-hoc signing and users may see a Gatekeeper warning on first launch.
+  Developer ID signing and notarization require `APPLE_CERTIFICATE` (the
   base64-encoded Developer ID Application .p12), `APPLE_CERTIFICATE_PASSWORD`,
   `APPLE_ID`, `APPLE_PASSWORD` (an app-specific password), and `APPLE_TEAM_ID`
-  as repository secrets.
+  in the repository settings.
 
 Test a release by installing the previous version and using
 **Bitphase → Check for Updates…** to download and install the new one. On macOS,

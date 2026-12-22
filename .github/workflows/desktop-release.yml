@@ -60,11 +60,16 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Configure release version and updater
+      - name: Configure release version and signing
         shell: bash
         env:
           UPDATER_PUBLIC_KEY: ${{ vars.TAURI_SIGNING_PUBLIC_KEY }}
           UPDATER_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           node --input-type=module <<'JS'
           import { writeFileSync } from 'node:fs';
@@ -78,9 +83,23 @@ jobs:
             throw new Error('Configure the TAURI_SIGNING_PUBLIC_KEY variable and TAURI_SIGNING_PRIVATE_KEY secret.');
           }
 
+          const bundle = { createUpdaterArtifacts: true };
+          if (process.env.RUNNER_OS === 'macOS') {
+            const appleSecrets = [
+              'APPLE_CERTIFICATE', 'APPLE_CERTIFICATE_PASSWORD', 'APPLE_ID', 'APPLE_PASSWORD', 'APPLE_TEAM_ID'
+            ];
+            const missing = appleSecrets.filter((name) => !process.env[name]);
+            if (missing.length === appleSecrets.length) {
+              bundle.macOS = { signingIdentity: '-' };
+              console.log('Using ad-hoc macOS signing without notarization.');
+            } else if (missing.length > 0) {
+              throw new Error(`Incomplete Apple signing configuration. Missing secrets: ${missing.join(', ')}`);
+            }
+          }
+
           writeFileSync('src-tauri/tauri.release.json', JSON.stringify({
             version,
-            bundle: { createUpdaterArtifacts: true },
+            bundle,
             plugins: {
               updater: {
                 pubkey,
@@ -91,21 +110,6 @@ jobs:
             }
           }));
           JS
-
-      - name: Verify Apple signing and notarization settings
-        if: runner.os == 'macOS'
-        env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          : "${APPLE_CERTIFICATE:?Set the APPLE_CERTIFICATE secret}"
-          : "${APPLE_CERTIFICATE_PASSWORD:?Set the APPLE_CERTIFICATE_PASSWORD secret}"
-          : "${APPLE_ID:?Set the APPLE_ID secret}"
-          : "${APPLE_PASSWORD:?Set the APPLE_PASSWORD secret}"
-          : "${APPLE_TEAM_ID:?Set the APPLE_TEAM_ID secret}"
 
       - name: Build and attach to GitHub Release
         uses: tauri-apps/tauri-action@v1
