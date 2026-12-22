@@ -7,6 +7,7 @@
 	import { userScriptsStore } from '../../stores/user-scripts.svelte';
 	import ScriptEditorModal from './ScriptEditorModal.svelte';
 	import { open } from '../../services/modal/modal-service';
+	import { downloadFile } from '../../utils/file-download';
 
 	let {
 		resolve,
@@ -91,12 +92,7 @@
 		if (!selectedScript) return;
 		const json = userScriptsStore.exportScript(selectedScript);
 		const blob = new Blob([json], { type: 'application/json' });
-		const url = URL.createObjectURL(blob);
-		const a = document.createElement('a');
-		a.href = url;
-		a.download = `${selectedScript.id}.json`;
-		a.click();
-		URL.revokeObjectURL(url);
+		downloadFile(blob, `${selectedScript.id}.json`);
 	}
 
 	function handleImportScript() {

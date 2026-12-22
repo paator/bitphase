@@ -5,7 +5,7 @@ mod midi;
 
 #[cfg(target_os = "macos")]
 use tauri::menu::{Menu, MenuItem, Submenu};
-use tauri::Manager;
+use tauri::{Manager, WebviewWindowBuilder};
 
 #[cfg(target_os = "macos")]
 const QUIT: &str = "quit-bitphase";
@@ -17,6 +17,11 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             app.manage(midi::MidiSelection::start(app.handle().clone())?);
+            let main_window =
+                WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?;
+            #[cfg(target_os = "macos")]
+            let main_window = main_window.on_download(|_webview, _event| true);
+            main_window.build()?;
             Ok(())
         });
 

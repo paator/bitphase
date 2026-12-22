@@ -1,3 +1,4 @@
+import type { Project } from '../../models/project';
 import { Pattern } from '../../models/song';
 import { undoRedoStore } from '../../stores/undo-redo.svelte';
 import {
@@ -28,6 +29,7 @@ import { historyFeedbackStore } from '../../stores/history-feedback.svelte';
 import { projectStore } from '../../stores/project.svelte';
 import { settingsStore } from '../../stores/settings.svelte';
 import { pianoRollConflictStore } from '../../stores/piano-roll-conflicts.svelte';
+import { UnsavedChanges } from './unsaved-changes';
 import { hasInexactLoop } from '../playback/project-sequences';
 import { SongTransposeService } from '../song/song-transpose-service';
 import { instrumentIdLabel } from '../../utils/instrument-id';
@@ -63,6 +65,32 @@ async function createNewSongFromMenu(ctx: MenuActionContext, chip: Chip): Promis
 }
 
 export function createMenuActionHandler(ctx: MenuActionContext) {
+	const unsavedChanges = new UnsavedChanges();
+
+	async function confirmReplacingProject(): Promise<boolean> {
+		if (!unsavedChanges.existIn(ctx.getCurrentProject())) return true;
+		const confirmed = await ctx.open(ctx.modals.confirm, {
+			message:
+				'The current project has changes that are not saved to a file. Replace it and lose them?'
+		});
+		return confirmed === true;
+	}
+
+	function replaceProject(project: Project): void {
+		pianoRollConflictStore.clear();
+		ctx.applyProject(project);
+		ctx.resetPatternEditor();
+		unsavedChanges.markSaved(unsavedChanges.snapshot(ctx.getCurrentProject()));
+	}
+
+	async function openLoadedProject(project: Project): Promise<void> {
+		if (!(await confirmReplacingProject())) return;
+		ctx.container.audioService.stop();
+		await ctx.projectService.restoreChipProcessorsForSongs(project.songs);
+		ctx.syncChipProcessors();
+		replaceProject(project);
+	}
+
 	return async function handleMenuAction(data: { action: string; songIndex?: number }) {
 		try {
 			const patternEditor = ctx.getPatternEditor();
@@ -121,12 +149,10 @@ export function createMenuActionHandler(ctx: MenuActionContext) {
 			}
 
 			if (data.action === 'new-project') {
+				if (!(await confirmReplacingProject())) return;
 				ctx.container.audioService.stop();
 				await ctx.clearAutobackup();
-				const newProject = await ctx.projectService.resetProject();
-				pianoRollConflictStore.clear();
-				ctx.applyProject(newProject);
-				ctx.resetPatternEditor();
+				replaceProject(await ctx.projectService.resetProject());
 				return;
 			}
 
@@ -269,7 +295,10 @@ export function createMenuActionHandler(ctx: MenuActionContext) {
 					});
 					if (!confirmed) return;
 				}
-				await ctx.handleFileExport(data.action, ctx.getCurrentProject());
+				const project = ctx.getCurrentProject();
+				const snapshot = unsavedChanges.snapshot(project);
+				await ctx.handleFileExport(data.action, project);
+				if (data.action === 'save') unsavedChanges.markSaved(snapshot);
 				return;
 			}
 
@@ -304,26 +333,12 @@ export function createMenuActionHandler(ctx: MenuActionContext) {
 			if (data.action.startsWith('open-demo:')) {
 				const path = data.action.slice('open-demo:'.length);
 				const project = await loadDemoProject(path);
-				if (project) {
-					ctx.container.audioService.stop();
-					await ctx.projectService.restoreChipProcessorsForSongs(project.songs);
-					ctx.syncChipProcessors();
-					pianoRollConflictStore.clear();
-					ctx.applyProject(project);
-					ctx.resetPatternEditor();
-				}
+				if (project) await openLoadedProject(project);
 				return;
 			}
 
 			const importedProject = await ctx.handleFileImport(data.action);
-			if (importedProject) {
-				ctx.container.audioService.stop();
-				await ctx.projectService.restoreChipProcessorsForSongs(importedProject.songs);
-				ctx.syncChipProcessors();
-				pianoRollConflictStore.clear();
-				ctx.applyProject(importedProject);
-				ctx.resetPatternEditor();
-			}
+			if (importedProject) await openLoadedProject(importedProject);
 		} catch (error) {
 			console.error('Failed to handle menu action:', error);
 		}

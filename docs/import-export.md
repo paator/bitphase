@@ -11,7 +11,9 @@ Bitphase can open projects, import classic AY modules, and export audio or hardw
 
 `.btp` is Bitphase's own project format: the full project serialized as JSON, then gzip-compressed. It keeps songs, patterns, order, instruments, tables, and settings together.
 
-Save always downloads a file named from the project title (browsers do not overwrite a path on disk the way a desktop app would). There is no separate **Save As** in the menu.
+Save always downloads a file named from the project title (browsers do not overwrite a path on disk the way a desktop app would). There is no separate **Save As** in the menu. The Mac app puts saved and exported files in your **Downloads** folder.
+
+Starting a new project, or opening, importing, or loading a demo over one, asks first when the current project has changes that are not saved to a file.
 
 ## Import modules
 

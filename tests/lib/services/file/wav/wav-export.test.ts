@@ -275,4 +275,59 @@ describe('wav export loop behavior', () => {
 		expect(names).toEqual(['stems_song1_fake-chip_A.wav', 'stems_song1_fake-chip_B.wav']);
 		expect(channelCounts).toEqual([2, 2]);
 	});
+
+	it.each([
+		{ bitDepth: 16 as const, bytesPerSample: 2 },
+		{ bitDepth: 24 as const, bytesPerSample: 3 },
+		{ bitDepth: 32 as const, bytesPerSample: 4 }
+	])(
+		'writes metadata after the samples in $bitDepth-bit files',
+		async ({ bitDepth, bytesPerSample }) => {
+			const song = new Song();
+			song.chipType = 'fake-chip';
+			song.patterns = [new Pattern(0, 1)];
+			const samples = Array.from({ length: 64 }, () => 0.5);
+			const fakeChip = {
+				type: 'fake-chip',
+				name: 'Fake',
+				audioSlotKind: 'fake',
+				schema: {} as Chip['schema'],
+				createRenderer: () => ({
+					render: async () => [new Float32Array(samples), new Float32Array(samples)]
+				})
+			} as unknown as Chip;
+
+			const exportFile = async (title: string) => {
+				let wav = new ArrayBuffer(0);
+				await exportToWAV(
+					new Project('Test', '', [song], 0, [0]),
+					{
+						sampleRate: 44100,
+						bitDepth,
+						loops: 1,
+						channelMode: 'mixed',
+						stereo: true,
+						title
+					},
+					undefined,
+					undefined,
+					{
+						onOutput: async (buffer) => {
+							wav = buffer as ArrayBuffer;
+						},
+						getChip: () => fakeChip
+					}
+				);
+				return new Uint8Array(wav);
+			};
+
+			const plain = await exportFile('');
+			const tagged = await exportFile('Kizuna');
+			const dataEnd = 44 + samples.length * 2 * bytesPerSample;
+
+			expect(plain.length).toBe(dataEnd);
+			expect(tagged.slice(44, dataEnd)).toEqual(plain.slice(44));
+			expect(new TextDecoder().decode(tagged.slice(dataEnd, dataEnd + 4))).toBe('LIST');
+		}
+	);
 });

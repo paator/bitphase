@@ -1,3 +1,5 @@
+const DOWNLOAD_URL_LIFETIME_MS = 60_000;
+
 export function downloadFile(blob: Blob, filename: string): void {
 	const url = URL.createObjectURL(blob);
 	const link = document.createElement('a');
@@ -6,7 +8,7 @@ export function downloadFile(blob: Blob, filename: string): void {
 	document.body.appendChild(link);
 	link.click();
 	document.body.removeChild(link);
-	URL.revokeObjectURL(url);
+	setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_LIFETIME_MS);
 }
 
 export function downloadJson(filename: string, data: unknown): void {

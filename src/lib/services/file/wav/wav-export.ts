@@ -174,6 +174,7 @@ function encodeWAV(
 				output[i * numChannels + channel] = Math.max(-1, Math.min(1, samples[channel][i]));
 			}
 		}
+		offset += output.byteLength;
 	} else if (bitDepth === 24) {
 		for (let i = 0; i < length; i++) {
 			for (let channel = 0; channel < numChannels; channel++) {
