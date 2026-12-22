@@ -141,25 +141,37 @@ jobs:
       - name: Validate updater manifest and publish
         run: |
           gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern latest.json
-          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets > release-assets.json
+          release_id=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -er --arg tag "$GITHUB_REF_NAME" '[.[][] | select(.tag_name == $tag and .draft)][0].id')
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100" |
+            jq 'add' > release-assets.json
           node --input-type=module <<'JS'
-          import { readFileSync } from 'node:fs';
+          import { readFileSync, writeFileSync } from 'node:fs';
 
-          const { version, platforms } = JSON.parse(readFileSync('latest.json', 'utf8'));
-          const { assets } = JSON.parse(readFileSync('release-assets.json', 'utf8'));
-          const releaseUrl = `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/${process.env.GITHUB_REF_NAME}/`;
-          if (`desktop-v${version}` !== process.env.GITHUB_REF_NAME) {
+          const manifest = JSON.parse(readFileSync('latest.json', 'utf8'));
+          const assets = JSON.parse(readFileSync('release-assets.json', 'utf8'));
+          if (`desktop-v${manifest.version}` !== process.env.GITHUB_REF_NAME) {
             throw new Error('Updater version does not match the release tag.');
           }
           for (const target of ['darwin-aarch64', 'darwin-x86_64', 'windows-aarch64', 'windows-x86_64']) {
-            const item = platforms?.[target];
-            if (!item?.signature || !item.url?.startsWith(releaseUrl)) {
-              throw new Error(`Missing or invalid signed update for ${target}`);
-            }
-            const assetName = decodeURIComponent(item.url.slice(releaseUrl.length));
-            if (!assets.some((asset) => asset.name === assetName)) {
-              throw new Error(`Missing release asset ${assetName} for ${target}`);
+            if (!manifest.platforms?.[target]) {
+              throw new Error(`Missing updater entry for ${target}`);
             }
           }
+          for (const [target, item] of Object.entries(manifest.platforms)) {
+            if (typeof item?.signature !== 'string' || !item.signature.trim() || !item.url) {
+              throw new Error(`Missing signature or download URL for ${target}`);
+            }
+            const asset = assets.find(({ url, browser_download_url }) =>
+              item.url === url || item.url === browser_download_url
+            );
+            if (!asset?.browser_download_url) {
+              throw new Error(`Updater URL for ${target} does not match an asset in this release`);
+            }
+            // Tauri Action emits REST asset URLs. Use the public download URL for installed apps.
+            item.url = asset.browser_download_url;
+          }
+          writeFileSync('latest.json', JSON.stringify(manifest, null, 2) + '\n');
           JS
+          gh release upload "$GITHUB_REF_NAME" latest.json --repo "$GITHUB_REPOSITORY" --clobber
           gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
