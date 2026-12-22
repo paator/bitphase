@@ -3,7 +3,8 @@
 <div align="center">
   <img src="public/logo.svg" alt="Logo" width="200"/>
   <br /><br />
-  <img width="3020" height="1972" alt="bitphase app_" src="https://github.com/user-attachments/assets/e64270d0-891a-46e3-829f-c264b8e74d36" />
+  <img width="1395" height="932" alt="image" src="https://github.com/user-attachments/assets/c5d423ff-d31d-4211-81a9-0f21d9282698" />
+
 </div>
 
 [Bitphase](https://bitphase.app/)
