@@ -72,7 +72,8 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           node --input-type=module <<'JS'
-          import { writeFileSync } from 'node:fs';
+          import { randomUUID } from 'node:crypto';
+          import { appendFileSync, writeFileSync } from 'node:fs';
 
           const version = process.env.GITHUB_REF_NAME.replace(/^desktop-v/, '');
           if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) {
@@ -94,6 +95,11 @@ jobs:
               console.log('Using ad-hoc macOS signing without notarization.');
             } else if (missing.length > 0) {
               throw new Error(`Incomplete Apple signing configuration. Missing secrets: ${missing.join(', ')}`);
+            } else {
+              // Tauri tries to import APPLE_CERTIFICATE even when its value is empty.
+              const delimiter = randomUUID();
+              const env = appleSecrets.map((name) => `${name}<<${delimiter}\n${process.env[name]}\n${delimiter}\n`).join('');
+              appendFileSync(process.env.GITHUB_ENV, env);
             }
           }
 
@@ -117,11 +123,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          APPLE_CERTIFICATE: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE || '' }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
-          APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
-          APPLE_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_PASSWORD || '' }}
-          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Bitphase Desktop ${{ github.ref_name }}
