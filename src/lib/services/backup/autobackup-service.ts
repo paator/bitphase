@@ -75,6 +75,22 @@ function writeStore(db: IDBDatabase, key: string, entry: AutobackupEntry): Promi
 let activeSave: Promise<void> | null = null;
 let pendingProject: Project | null = null;
 
+async function readProject(entry: AutobackupEntry): Promise<Project> {
+	const blob = new Blob([entry.data], { type: 'application/gzip' });
+	const text = await FileImportService.decompressData(blob);
+	return FileImportService.reconstructFromJsonAsync(text);
+}
+
+async function readPreservedEntry(): Promise<AutobackupEntry | null> {
+	const db = await openDb();
+	try {
+		const entry = await readStore(db, KEY_PRESERVED);
+		return hasBackupData(entry) ? entry : null;
+	} finally {
+		db.close();
+	}
+}
+
 async function writeToDb(project: Project): Promise<void> {
 	const serialized = FileExportService.serializeProject(project);
 	const blob = await FileExportService.compressData(serialized);
@@ -165,14 +181,19 @@ export const autobackupService = {
 				? undefined
 				: await readStore(db, KEY_PRESERVED);
 			const entry = resolveAutobackupEntry(latest, preserved);
-			if (!entry) return null;
-
-			const blob = new Blob([entry.data], { type: 'application/gzip' });
-			const text = await FileImportService.decompressData(blob);
-			return await FileImportService.reconstructFromJsonAsync(text);
+			return entry ? await readProject(entry) : null;
 		} finally {
 			db.close();
 		}
+	},
+
+	async hasPreservedAutobackup(): Promise<boolean> {
+		return (await readPreservedEntry()) !== null;
+	},
+
+	async getPreservedAutobackup(): Promise<Project | null> {
+		const entry = await readPreservedEntry();
+		return entry ? readProject(entry) : null;
 	},
 
 	async clearAutobackup(): Promise<void> {

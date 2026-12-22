@@ -22,7 +22,11 @@ import { editorStateStore } from '../../stores/editor-state.svelte';
 import { loadDemoProject } from '../../config/demo-songs';
 import type { Chip } from '../../chips/types';
 import { getChipByType } from '../../chips/registry';
-import { ACTION_CHECK_FOR_UPDATES, chipTypeFromNewSongAction } from '../../config/app-menu';
+import {
+	ACTION_CHECK_FOR_UPDATES,
+	ACTION_RECOVER_SESSION,
+	chipTypeFromNewSongAction
+} from '../../config/app-menu';
 import { getExportFormatByAction } from '../../config/export-formats';
 import type { MenuActionContext } from './menu-action-context';
 import { historyFeedbackStore } from '../../stores/history-feedback.svelte';
@@ -64,6 +68,14 @@ async function createNewSongFromMenu(ctx: MenuActionContext, chip: Chip): Promis
 	ctx.resetPatternEditor();
 }
 
+function describeFileFailure(action: string, error: unknown): string {
+	if (action === 'import-module') {
+		const reason = error instanceof Error ? error.message.replace(/\.?$/, '.') : '';
+		return `This module could not be imported. ${reason}`.trim();
+	}
+	return 'This file could not be read. It may be damaged, or it may not be a Bitphase project.';
+}
+
 export function createMenuActionHandler(ctx: MenuActionContext) {
 	const unsavedChanges = new UnsavedChanges();
 
@@ -76,19 +88,65 @@ export function createMenuActionHandler(ctx: MenuActionContext) {
 		return confirmed === true;
 	}
 
-	function replaceProject(project: Project): void {
+	function replaceProject(project: Project, savedToFile = true): void {
 		pianoRollConflictStore.clear();
 		ctx.applyProject(project);
 		ctx.resetPatternEditor();
-		unsavedChanges.markSaved(unsavedChanges.snapshot(ctx.getCurrentProject()));
+		if (savedToFile) {
+			unsavedChanges.markSaved(unsavedChanges.snapshot(ctx.getCurrentProject()));
+		} else {
+			unsavedChanges.markUnsaved();
+		}
 	}
 
-	async function openLoadedProject(project: Project): Promise<void> {
-		if (!(await confirmReplacingProject())) return;
+	async function reportOpenFailure(message: string, error: unknown): Promise<void> {
+		console.error('Failed to open a project:', error);
+		await ctx
+			.open(ctx.modals.message, {
+				title: 'Could not open',
+				message: `${message} Your current project has not been changed.`
+			})
+			.catch(() => undefined);
+	}
+
+	async function restoreCurrentAudio(): Promise<void> {
+		const { songs, tables, instruments } = ctx.getCurrentProject();
+		await ctx.projectService.restoreChipProcessorsForSongs(songs);
+		ctx.container.audioService.updateTables(tables);
+		ctx.container.audioService.updateInstruments(instruments);
+	}
+
+	async function prepareAudio(project: Project): Promise<boolean> {
+		try {
+			await ctx.projectService.restoreChipProcessorsForSongs(project.songs);
+			return true;
+		} catch (error) {
+			await restoreCurrentAudio().catch((restoreError) =>
+				console.error('Failed to restore the current audio setup:', restoreError)
+			);
+			await reportOpenFailure('The sound for this project could not be loaded.', error);
+			return false;
+		} finally {
+			ctx.syncChipProcessors();
+		}
+	}
+
+	async function loadProject(
+		load: () => Promise<Project | null>,
+		describeFailure: (error: unknown) => string
+	): Promise<Project | null> {
+		try {
+			return await load();
+		} catch (error) {
+			await reportOpenFailure(describeFailure(error), error);
+			return null;
+		}
+	}
+
+	async function openLoadedProject(project: Project | null, savedToFile = true): Promise<void> {
+		if (!project || !(await confirmReplacingProject())) return;
 		ctx.container.audioService.stop();
-		await ctx.projectService.restoreChipProcessorsForSongs(project.songs);
-		ctx.syncChipProcessors();
-		replaceProject(project);
+		if (await prepareAudio(project)) replaceProject(project, savedToFile);
 	}
 
 	return async function handleMenuAction(data: { action: string; songIndex?: number }) {
@@ -332,13 +390,32 @@ export function createMenuActionHandler(ctx: MenuActionContext) {
 
 			if (data.action.startsWith('open-demo:')) {
 				const path = data.action.slice('open-demo:'.length);
-				const project = await loadDemoProject(path);
-				if (project) await openLoadedProject(project);
+				await openLoadedProject(
+					await loadProject(
+						() => loadDemoProject(path),
+						() => 'This demo song could not be loaded.'
+					)
+				);
 				return;
 			}
 
-			const importedProject = await ctx.handleFileImport(data.action);
-			if (importedProject) await openLoadedProject(importedProject);
+			if (data.action === ACTION_RECOVER_SESSION) {
+				await openLoadedProject(
+					await loadProject(
+						ctx.readPreservedBackup,
+						() => 'The previous session could not be read. Its backup is still kept.'
+					),
+					false
+				);
+				return;
+			}
+
+			await openLoadedProject(
+				await loadProject(
+					() => ctx.handleFileImport(data.action),
+					(error) => describeFileFailure(data.action, error)
+				)
+			);
 		} catch (error) {
 			console.error('Failed to handle menu action:', error);
 		}

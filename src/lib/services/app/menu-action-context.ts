@@ -5,6 +5,7 @@ import type { ProjectService } from '../project/project-service';
 
 export interface MenuModals {
 	confirm: unknown;
+	message: unknown;
 	settings: unknown;
 	about: unknown;
 	effects: unknown;
@@ -43,6 +44,7 @@ export interface MenuActionContext {
 	open: (component: unknown, props?: Record<string, unknown>) => Promise<unknown>;
 	handleFileImport: (action: string) => Promise<Project | null>;
 	handleFileExport: (action: string, project: Project) => Promise<void>;
+	readPreservedBackup: () => Promise<Project | null>;
 	clearAutobackup: () => Promise<void>;
 	resetPatternEditor: () => void;
 	syncChipProcessors: () => void;

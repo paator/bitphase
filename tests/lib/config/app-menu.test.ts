@@ -35,3 +35,15 @@ describe('update check', () => {
 		expect(helpLabels(false)).not.toContain('Check for Updates…');
 	});
 });
+
+describe('session recovery', () => {
+	const fileLabels = (hasRecoverableSession: boolean) =>
+		buildMenuItems({ ay: 1 }, false, false, hasRecoverableSession)
+			.find(({ label }) => label === 'File')!
+			.items!.map(({ label }) => label);
+
+	it('is offered only when an earlier session was kept', () => {
+		expect(fileLabels(true)).toContain('Recover Previous Session');
+		expect(fileLabels(false)).not.toContain('Recover Previous Session');
+	});
+});

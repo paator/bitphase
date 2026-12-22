@@ -45,9 +45,9 @@ export function getDemoMenuItems(): MenuItem[] {
 
 export async function loadDemoProject(path: string): Promise<Project | null> {
 	const url = btpGlob[path];
-	if (typeof url !== 'string') return null;
+	if (typeof url !== 'string') throw new Error(`Unknown demo song: ${path}`);
 	const response = await fetch(url);
-	if (!response.ok) return null;
+	if (!response.ok) throw new Error(`Failed to load ${url}: ${response.status}`);
 	const blob = await response.blob();
 	const text = await FileImportService.decompressData(blob);
 	return FileImportService.reconstructFromJsonAsync(text);

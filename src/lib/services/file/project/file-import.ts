@@ -80,7 +80,8 @@ function numberRecord(value: unknown): Record<number, number> {
 }
 
 function reconstructProject(data: FileRecord, getChip: (chipType: string) => Chip | null): Project {
-	const songRecords = recordList(data.songs) ?? [];
+	const songRecords = recordList(data.songs);
+	if (!songRecords) throw new Error('Project file has no song list');
 	const songs = songRecords.map((songData) => reconstructSong(songData, getChip));
 	const tables = recordList(data.tables)?.map((tableData) => reconstructTable(tableData)) ?? [];
 

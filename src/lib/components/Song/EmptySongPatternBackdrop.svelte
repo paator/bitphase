@@ -206,7 +206,7 @@
 		let cancelled = false;
 
 		(async () => {
-			const project = await loadEmptyStateDemoProject();
+			const project = await loadEmptyStateDemoProject().catch(() => null);
 			if (cancelled || !project?.songs[0]) return;
 
 			const demoSong = project.songs[0];

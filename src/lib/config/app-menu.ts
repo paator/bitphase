@@ -16,6 +16,7 @@ export type NewSongOption = {
 };
 
 export const ACTION_CHECK_FOR_UPDATES = 'check-for-updates';
+export const ACTION_RECOVER_SESSION = 'recover-session';
 
 const NEW_SONG_ACTION_PREFIX = 'new-song-';
 
@@ -43,7 +44,8 @@ export const newSongMenuItems: MenuItem[] = newSongOptions.map((option) => ({
 export function buildMenuItems(
 	chipConfig: ChipConfiguration,
 	experimentalFeatures = false,
-	desktop = false
+	desktop = false,
+	hasRecoverableSession = false
 ): MenuItem[] {
 	return [
 		{
@@ -64,6 +66,15 @@ export function buildMenuItems(
 				},
 				{ label: 'Open', type: 'normal', action: 'open' },
 				{ label: 'Import Module', type: 'normal', action: 'import-module' },
+				...(hasRecoverableSession
+					? [
+							{
+								label: 'Recover Previous Session',
+								type: 'normal' as const,
+								action: ACTION_RECOVER_SESSION
+							}
+						]
+					: []),
 				{ label: 'Save', type: 'normal', action: 'save' },
 				{
 					label: 'Export',

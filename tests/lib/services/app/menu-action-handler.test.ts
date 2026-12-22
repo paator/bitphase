@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Project } from '@/lib/models/project';
 import type { MenuActionContext } from '@/lib/services/app/menu-action-context';
 import { createMenuActionHandler } from '@/lib/services/app/menu-action-handler';
@@ -13,6 +13,11 @@ function setup(current: Project, answer: boolean | undefined = false) {
 	const state = { project: current };
 	const open = vi.fn(async () => answer);
 	const stop = vi.fn();
+	const updateTables = vi.fn();
+	const updateInstruments = vi.fn();
+	const syncChipProcessors = vi.fn();
+	const restoreChipProcessorsForSongs = vi.fn(async (_songs: unknown) => undefined);
+	const readPreservedBackup = vi.fn(async (): Promise<Project | null> => new Project('Earlier'));
 	const clearAutobackup = vi.fn(async () => undefined);
 	const handleFileImport = vi.fn(async (): Promise<Project | null> => new Project('Imported'));
 	const handleFileExport = vi.fn(async () => undefined);
@@ -22,18 +27,19 @@ function setup(current: Project, answer: boolean | undefined = false) {
 		applyProject: (project: Project) => {
 			state.project = project;
 		},
-		container: { audioService: { stop } },
+		container: { audioService: { stop, updateTables, updateInstruments } },
 		projectService: {
 			resetProject: async () => new Project(),
-			restoreChipProcessorsForSongs: async () => undefined
+			restoreChipProcessorsForSongs
 		},
-		modals: { confirm: 'confirm' },
+		modals: { confirm: 'confirm', message: 'message' },
 		open,
 		handleFileImport,
 		handleFileExport,
 		clearAutobackup,
+		readPreservedBackup,
 		resetPatternEditor: vi.fn(),
-		syncChipProcessors: vi.fn()
+		syncChipProcessors
 	} as unknown as MenuActionContext;
 	return {
 		state,
@@ -42,6 +48,11 @@ function setup(current: Project, answer: boolean | undefined = false) {
 		clearAutobackup,
 		handleFileImport,
 		handleFileExport,
+		updateTables,
+		updateInstruments,
+		syncChipProcessors,
+		restoreChipProcessorsForSongs,
+		readPreservedBackup,
 		run: createMenuActionHandler(context)
 	};
 }
@@ -51,7 +62,13 @@ describe('replacing the current project', () => {
 		vi.mocked(loadDemoProject).mockResolvedValue(new Project('Demo'));
 	});
 
-	const actions = ['new-project', 'open', 'import-module', 'open-demo:song.btp'];
+	const actions = [
+		'new-project',
+		'open',
+		'import-module',
+		'open-demo:song.btp',
+		'recover-session'
+	];
 
 	it.each(actions)('keeps unsaved work when %s is cancelled', async (action) => {
 		const work = new Project('Work');
@@ -125,5 +142,86 @@ describe('replacing the current project', () => {
 
 		expect(session.open).toHaveBeenCalledOnce();
 		log.mockRestore();
+	});
+});
+
+describe('opening a project that fails', () => {
+	beforeEach(() => {
+		vi.spyOn(console, 'error').mockImplementation(() => undefined);
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	function expectOnlyMessage(session: ReturnType<typeof setup>, text: string) {
+		expect(session.open).toHaveBeenCalledOnce();
+		expect(session.open).toHaveBeenCalledWith('message', {
+			title: 'Could not open',
+			message: expect.stringContaining(text)
+		});
+	}
+
+	it.each([
+		{ action: 'open', text: 'This file could not be read' },
+		{ action: 'import-module', text: 'Unknown format. Your current project' }
+	])('explains a file that cannot be read on $action', async ({ action, text }) => {
+		const work = new Project('Work');
+		const session = setup(work);
+		session.handleFileImport.mockRejectedValue(new Error('Unknown format'));
+
+		await session.run({ action });
+
+		expectOnlyMessage(session, text);
+		expect(session.state.project).toBe(work);
+		expect(session.stop).not.toHaveBeenCalled();
+	});
+
+	it('explains a demo that cannot be loaded', async () => {
+		vi.mocked(loadDemoProject).mockRejectedValue(new Error('404'));
+		const session = setup(new Project('Work'));
+
+		await session.run({ action: 'open-demo:song.btp' });
+
+		expectOnlyMessage(session, 'This demo song could not be loaded');
+	});
+
+	it('explains an earlier session that cannot be read', async () => {
+		const session = setup(new Project('Work'));
+		session.readPreservedBackup.mockRejectedValue(new Error('corrupt'));
+
+		await session.run({ action: 'recover-session' });
+
+		expectOnlyMessage(session, 'Its backup is still kept');
+	});
+
+	it('brings back the current audio when the new audio fails', async () => {
+		const work = new Project('Work');
+		const session = setup(work, true);
+		session.restoreChipProcessorsForSongs.mockRejectedValueOnce(new Error('missing wasm'));
+
+		await session.run({ action: 'open' });
+
+		expect(session.restoreChipProcessorsForSongs).toHaveBeenCalledTimes(2);
+		expect(session.restoreChipProcessorsForSongs).toHaveBeenLastCalledWith(work.songs);
+		expect(session.updateTables).toHaveBeenCalledWith(work.tables);
+		expect(session.updateInstruments).toHaveBeenCalledWith(work.instruments);
+		expect(session.syncChipProcessors).toHaveBeenCalled();
+		expect(session.state.project).toBe(work);
+		expect(session.open).toHaveBeenLastCalledWith('message', expect.anything());
+	});
+});
+
+describe('recovering the previous session', () => {
+	it('opens the kept backup and still treats it as unsaved', async () => {
+		const session = setup(new Project());
+
+		await session.run({ action: 'recover-session' });
+		expect(session.state.project.name).toBe('Earlier');
+		expect(session.open).not.toHaveBeenCalled();
+
+		await session.run({ action: 'new-project' });
+		expect(session.open).toHaveBeenCalledOnce();
+		expect(session.state.project.name).toBe('Earlier');
 	});
 });

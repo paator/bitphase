@@ -15,6 +15,8 @@ Save always downloads a file named from the project title (browsers do not overw
 
 Starting a new project, or opening, importing, or loading a demo over one, asks first when the current project has changes that are not saved to a file.
 
+If Bitphase could not restore your last session and you started a new project instead, **File → Recover Previous Session** opens the backup it kept.
+
 ## Import modules
 
 **File → Import Module** opens a picker for:

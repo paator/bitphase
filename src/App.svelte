@@ -14,6 +14,7 @@
 	import { bindAudioUi } from './lib/services/audio/audio-ui-binding';
 	import { syncProjectChipSettingsToAudio } from './lib/services/audio/project-chip-settings-sync';
 	import ConfirmModal from './lib/components/Modal/ConfirmModal.svelte';
+	import MessageModal from './lib/components/Modal/MessageModal.svelte';
 	import SettingsModal from './lib/components/Settings/SettingsModal.svelte';
 	import AboutModal from './lib/components/Modal/AboutModal.svelte';
 	import EffectsModal from './lib/components/Modal/EffectsModal.svelte';
@@ -157,6 +158,7 @@
 	let startupFailure = $state<string | null>(null);
 	let startupBusy = $state(false);
 	let startupToken = 0;
+	let hasRecoverableSession = $state(false);
 
 	const menuItems = $derived.by(() => {
 		undoRedoStore.nextUndoLabel;
@@ -167,7 +169,8 @@
 		return buildMenuItems(
 			buildChipConfiguration(chipTypes),
 			settingsStore.experimentalFeatures,
-			desktop
+			desktop,
+			projectStore.initialized && hasRecoverableSession
 		);
 	});
 
@@ -232,6 +235,14 @@
 		if (projectStore.initialized) return;
 		startupAttempt;
 		void loadInitialSession();
+	});
+
+	$effect(() => {
+		if (!projectStore.initialized) return;
+		void autobackupService.hasPreservedAutobackup().then(
+			(available) => (hasRecoverableSession = available),
+			(error) => console.error('Failed to look for an earlier session', error)
+		);
 	});
 
 	$effect(() => {
@@ -312,6 +323,7 @@
 		playbackStore,
 		modals: {
 			confirm: ConfirmModal,
+			message: MessageModal,
 			settings: SettingsModal,
 			about: AboutModal,
 			effects: EffectsModal,
@@ -325,6 +337,7 @@
 		open: open as MenuActionContext['open'],
 		handleFileImport,
 		handleFileExport,
+		readPreservedBackup: () => autobackupService.getPreservedAutobackup(),
 		clearAutobackup: () => autobackupService.clearAutobackup(),
 		resetPatternEditor: () => {
 			activeSongIndex = 0;

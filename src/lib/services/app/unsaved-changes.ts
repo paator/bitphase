@@ -13,6 +13,10 @@ export class UnsavedChanges {
 		this.saved = snapshot;
 	}
 
+	markUnsaved(): void {
+		this.saved = this.blank;
+	}
+
 	existIn(project: Project): boolean {
 		const current = this.snapshot(project);
 		return current !== this.saved && current !== this.blank;
