@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { patternFieldName, patternFieldTooltip } from '@/lib/chips/base/column-tooltip';
 import { AY_CHIP_SCHEMA } from '@/lib/chips/ay/schema';
 import { Table } from '@/lib/models/project';
-import { Effect, Note, NoteName } from '@/lib/models/song';
+import { Effect, EffectType, Note, NoteName, Song } from '@/lib/models/song';
+import { AY_CHIP } from '@/lib/chips/ay/core';
+import { patternEditingChip } from '@/lib/chips/ay/pt3-pattern-editing';
+import { PT3_MODE_SETTING } from '@/lib/chips/ay/song-settings';
 
 describe('pattern field tooltips', () => {
 	it('names a field from its schema key', () => {
@@ -45,6 +48,26 @@ describe('pattern field tooltips', () => {
 		expect(fromTable.detail).toContain('Bass');
 		expect(fromTable.detail).toContain('0 3 7');
 		expect(fromTable.detail).toContain('loop 2');
+	});
+
+	it('uses PT3 command letters and names in PT3 mode', () => {
+		const song = new Song(AY_CHIP_SCHEMA);
+		song.chipType = 'ay';
+		song.setSetting(PT3_MODE_SETTING, true);
+		const { schema, hints } = patternEditingChip(AY_CHIP, song);
+		const tooltip = (effect: Effect) => patternFieldTooltip(schema, 'effect', effect, hints);
+		expect(tooltip(new Effect(EffectType.Speed, 0, 5))).toMatchObject({
+			value: 'B.05',
+			detail: 'B.XY: Speed (XY: ticks)'
+		});
+		expect(tooltip(new Effect(EffectType.Portamento, 1, 0x20)).value).toBe('3120');
+		expect(tooltip(new Effect(EffectType.EnvelopeSlideUp, 1, 2)).value).toBe('9102');
+		expect(tooltip(new Effect(EffectType.EnvelopeSlideDown, 1, 2)).value).toBe('A102');
+		expect(patternFieldTooltip(schema, 'table', 1, hints)).toMatchObject({
+			label: 'Ornament',
+			value: '1'
+		});
+		expect(patternFieldTooltip(schema, 'effect', null, hints).value).toBe('....');
 	});
 
 	it('shows the instrument name', () => {

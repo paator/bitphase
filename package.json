@@ -18,8 +18,9 @@
     "btp-to-psg": "tsx cli/btp-to-psg.ts",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build",
+    "desktop:docs:build": "vitepress build docs --outDir dist-desktop/docs",
     "desktop:frontend:dev": "pnpm build:wasm && vite --mode desktop --port 1420 --strictPort",
-    "desktop:frontend:build": "pnpm build:wasm && vite build --mode desktop --outDir dist-desktop"
+    "desktop:frontend:build": "pnpm build:wasm && vite build --mode desktop --outDir dist-desktop && pnpm desktop:docs:build"
   },
   "devDependencies": {
     "@iconify/json": "^2.2.380",

@@ -59,15 +59,23 @@ Gradually increases pitch. Same shape as slide down (`2XYZ` / `2XTY`).
 
 ### P - Portamento
 
-Smoothly slides from the previous note to the current note (`PXYZ` / `PXTY`).
+Smoothly slides from the previous note to the current note (`PXYZ` / `PXTY`). After **OFF**, it slides from the last note that played. The first note of a channel has nothing to slide from, so it starts at its own pitch.
 
 **Example:** `P30F` - delay 3, speed `0F`.
 
 ### 4 - Instrument position
 
-Sets the starting row within the instrument (`4.XY`).
+Starts the instrument from tick `XY` (`4.XY`, hex `00`-`FF`), as if the note had already played for that many ticks. It works on a row with a note or on its own.
 
-**Example:** `4.05` - start instrument from row 5.
+**Example:** `4.05` - start the instrument from tick 5.
+
+Every macro moves to the same tick, using its own length and loop. With `4.05`, an 8-step volume macro starts from step 5. A 3-step tone macro that loops from its first step has already looped once, so it starts from step 2. Steps count from 0. If all macros have the same length, the tick is the instrument row.
+
+- Accumulated tone, noise, and envelope values and the amplitude slide do not skip ahead. On a new note they start from zero.
+- Steps after a release point still wait for a release note.
+- The table does not move. Use `5.XY` for that.
+- On an AY instrument with a sample, `4.XY` sets the position inside the sample.
+- In PT3 compatibility mode, a tick past the last instrument row plays one silent tick and then continues from the loop, as in Vortex Tracker. With the mode off, the tick wraps around the loop.
 
 ### 5 - Table position
 
@@ -80,6 +88,10 @@ Sets the starting position within the table (`5.XY`).
 Alternates between playing and muting (`6.XY` / `6.TY`).
 
 **Example:** `6.24` - on duration 2, off duration 4.
+
+On/off and tone slides (`1`, `2`, `P`) in the same effect column replace each other, as in Vortex Tracker. `6.XY` stops a slide from that column and returns to the note's pitch. A slide stops on/off from that column and leaves the channel on or off, whichever it was at that moment. Put them in different effect columns to run both together.
+
+A new `6.XY` starts its on duration without turning the channel on first. An on duration of `0` changes nothing on its own, so the channel does not start muted.
 
 ### 7 - Note delay
 

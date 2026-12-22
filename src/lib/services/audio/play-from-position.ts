@@ -176,9 +176,10 @@ export function collectPlaybackCarry(
 				| undefined;
 			const channelRows: Array<Record<string, unknown> | undefined> = [];
 			for (let ch = 0; ch < pattern.channels.length; ch++) {
-				channelRows.push(
-					pattern.channels[ch]?.rows?.[rowIndex] as Record<string, unknown> | undefined
-				);
+				const row = pattern.channels[ch]?.rows?.[rowIndex] as
+					| Record<string, unknown>
+					| undefined;
+				channelRows.push(row && (schema.resolveChannelRow?.(row) ?? row));
 			}
 			const globalStickyRow =
 				trackGlobalSticky && patternRow

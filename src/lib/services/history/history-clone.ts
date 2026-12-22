@@ -47,6 +47,9 @@ export class HistoryClone {
 	static song(song: Song): Song {
 		const cloned = new Song(song.getSchema());
 		cloned.patterns = song.patterns.map((pattern) => this.pattern(pattern));
+		cloned.title = song.title;
+		cloned.author = song.author;
+		cloned.sequence = this.value(song.sequence);
 		cloned.tuningTable = [...song.tuningTable];
 		cloned.defaultPatternLength = song.defaultPatternLength;
 		cloned.chipType = song.chipType;
@@ -114,7 +117,15 @@ export class HistoryClone {
 	}
 
 	static table(table: Table): Table {
-		return new Table(table.id, [...table.rows], table.loop, table.name, table.additive);
+		const cloned = new Table(
+			table.id,
+			[...table.rows],
+			table.loop,
+			table.name,
+			table.additive
+		);
+		if (table.songIndex !== undefined) cloned.songIndex = table.songIndex;
+		return cloned;
 	}
 
 	static instrument(instrument: Instrument): Instrument {

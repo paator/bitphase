@@ -24,7 +24,7 @@ describe('effect status descriptions', () => {
 			'7.XY: Note Delay (XY: ticks)'
 		);
 		expect(describeGeneralEffect({ effect: 4, delay: 0, parameter: 5 })).toBe(
-			'4.XY: Instrument Position (XY: row)'
+			'4.XY: Instrument Position (XY: tick)'
 		);
 		expect(describeGeneralEffect({ effect: 5, delay: 0, parameter: 3 })).toBe(
 			'5.XY: Table Position (XY: row)'

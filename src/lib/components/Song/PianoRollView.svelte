@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { patternEditingChip } from '../../chips/ay/pt3-pattern-editing';
 	import { getContext, tick } from 'svelte';
 	import { CSS_VAR_MAP, type ThemeColorKey } from '../../config/theme-colors';
 	import type { ChipProcessor } from '../../chips/base/processor';
@@ -131,6 +132,7 @@
 		instrumentColorsById,
 		patternRowInstrumentId
 	} from '../../ui-rendering/instrument-pattern-colors';
+	import { itemsForSong } from '../../utils/song-bank';
 	import { filterInstrumentsForChip } from '../../services/instrument/instrument-filter';
 	import { editorStateStore } from '../../stores/editor-state.svelte';
 	import { playbackStore } from '../../stores/playback.svelte';
@@ -341,7 +343,13 @@
 			channels[0] ??
 			null
 	);
-	const chip = $derived(selected ? (chipProcessors[selected.songIndex]?.chip ?? null) : null);
+	const chip = $derived.by(() => {
+		if (!selected) return null;
+		const selectedChip = chipProcessors[selected.songIndex]?.chip;
+		return selectedChip
+			? patternEditingChip(selectedChip, projectStore.songs[selected.songIndex])
+			: null;
+	});
 	const converter = $derived(chip ? chip.createConverter() : null);
 	const fieldKeys = $derived(chip ? pianoRollFieldKeys(chip.schema) : null);
 	const blankRow = $derived(chip && converter ? blankChannelRow(converter, chip.schema) : null);
@@ -360,7 +368,7 @@
 	});
 	const timeline = $derived(
 		buildPianoTimeline(
-			projectStore.patternOrder,
+			projectStore.orderForSong(selected?.songIndex ?? 0).patternOrder,
 			(patternId) => patternById.get(patternId)?.length
 		)
 	);
@@ -391,6 +399,7 @@
 	);
 	const laneCodec = $derived(
 		pianoLaneCodec(activeLane, {
+			excludedEffectCommands: chip?.schema.excludedEffectCommands,
 			envelopeAsNote: editorStateStore.envelopeAsNote,
 			tuningTable
 		})
@@ -424,7 +433,13 @@
 		return span.startRow + Math.min(Math.max(0, selectedRow), Math.max(0, span.length - 1));
 	});
 	const instrumentColorMap = $derived(
-		instrumentColorsById(filterInstrumentsForChip(projectStore.instruments, chip?.type ?? ''))
+		instrumentColorsById(
+			filterInstrumentsForChip(
+				projectStore.instruments,
+				chip?.type ?? '',
+				selected?.songIndex
+			)
+		)
 	);
 	const hiddenBlocks = $derived.by((): PianoNoteSpot[] => {
 		if (drag?.kind === 'resize') return [{ startRow: drag.startRow, pitchIndex: drag.pitch }];
@@ -779,7 +794,7 @@
 			const item = patternById.get(span.patternId);
 			key += `${span.orderIndex}.${span.startRow}.${span.length}.${item ? patternToken(item) : 0}:`;
 		}
-		for (const table of projectStore.tables) {
+		for (const table of itemsForSong(projectStore.tables, selected.songIndex)) {
 			key += `${table.id}.${table.additive ? 1 : 0}.${table.rows.join(',')}|`;
 		}
 		return key + `conflicts.${pianoRollConflictStore.revision}`;
@@ -887,7 +902,9 @@
 	}
 
 	function ornamentTable(id: number) {
-		const table = projectStore.tables.find((item) => item.id === id);
+		const table = itemsForSong(projectStore.tables, selected?.songIndex).find(
+			(item) => item.id === id
+		);
 		return table ? { rows: table.rows, additive: table.additive } : null;
 	}
 
@@ -1217,7 +1234,11 @@
 			converter,
 			formatter: chip.createFormatter(),
 			schema: chip.schema,
-			instruments: filterInstrumentsForChip(projectStore.instruments, chip.type),
+			instruments: filterInstrumentsForChip(
+				projectStore.instruments,
+				chip.type,
+				selected?.songIndex
+			),
 			tuningTable
 		};
 	}

@@ -27,8 +27,10 @@ export interface PatternCell {
 	orderIndexColor?: string;
 	isLoopMarker?: boolean;
 	isMissingPattern?: boolean;
+	isDimmed?: boolean;
 }
 
+const DIMMED_TEXT_ALPHA = 0.5;
 const CONTRAST_DARK = '#1a1a1a';
 const CONTRAST_LIGHT = '#f5f5f5';
 
@@ -168,9 +170,12 @@ export class PatternOrderRenderer extends BaseCanvasRenderer {
 				: this.orderColors.orderText;
 		}
 
+		this.save();
+		if (cell.isDimmed) this.ctx.globalAlpha *= DIMMED_TEXT_ALPHA;
 		this.setTextAlign('center');
 		this.setTextBaseline('middle');
 		this.fillText(patternText, this.padding + this.cellWidth / 2, cell.y, textColor);
+		this.restore();
 	}
 
 	private drawCellEditingIndicator(cell: PatternCell, cellY: number): void {
@@ -210,7 +215,7 @@ export class PatternOrderRenderer extends BaseCanvasRenderer {
 	}
 
 	private drawCellSelectionIndicator(cell: PatternCell): void {
-		if (!cell.isSelected) return;
+		if (!cell.isSelected || this.padding === 0) return;
 
 		this.save();
 		this.setTextAlign('left');
@@ -227,7 +232,10 @@ export class PatternOrderRenderer extends BaseCanvasRenderer {
 		const markerColor = cell.orderIndexColor
 			? getContrastingTextColor(cell.orderIndexColor)
 			: this.orderColors.orderText;
+		this.save();
+		if (cell.isDimmed) this.ctx.globalAlpha *= DIMMED_TEXT_ALPHA;
 		this.fillRect(this.padding + 1, cellY + 1, 3, this.cellHeight - 2, markerColor);
+		this.restore();
 	}
 
 	drawDropIndicator(y: number): void {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { itemsForSong } from '../../utils/song-bank';
 	import type { Pattern } from '../../models/song';
 	import type { Chip } from '../../chips/types';
 	import type { Table } from '../../models/project';
@@ -31,12 +32,16 @@
 
 	const TIMELINE_SONG_INDEX = 0;
 
-	const patternLists = $derived(projectStore.patterns);
-	const patternOrder = $derived(projectStore.patternOrder);
-	const activePatterns = $derived(patternLists[songIndex] ?? []);
+	const patternLists = $derived(
+		projectStore.independentOrders
+			? [projectStore.patterns[songIndex] ?? []]
+			: projectStore.patterns
+	);
+	const patternOrder = $derived(projectStore.orderForSong(songIndex).patternOrder);
+	const activePatterns = $derived(projectStore.patterns[songIndex] ?? []);
 	const timelinePatterns = $derived(patternLists[TIMELINE_SONG_INDEX] ?? []);
-	const tables = $derived(projectStore.tables ?? []);
-	const speed = $derived(projectStore.getInitialSpeed());
+	const tables = $derived(itemsForSong(projectStore.tables ?? [], songIndex));
+	const speed = $derived(projectStore.orderForSong(songIndex).initialSpeed);
 	const interruptFrequency = $derived(projectStore.getInterruptFrequency());
 	const tempo = $derived(projectStore.getTempo());
 	const pattern = $derived(

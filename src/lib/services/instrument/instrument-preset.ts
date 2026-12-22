@@ -88,6 +88,8 @@ export function applyInstrumentPreset(
 	if (index < 0) return null;
 
 	const updated = [...instruments];
-	updated[index] = instrumentFromPreset(payload, id, chipType);
+	updated[index] = Object.assign(instrumentFromPreset(payload, id, chipType), {
+		songIndex: instruments[index].songIndex
+	});
 	return updated;
 }

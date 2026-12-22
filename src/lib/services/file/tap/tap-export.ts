@@ -1,4 +1,5 @@
 import type { Project } from '../../../models/project';
+import { projectForSong } from '../../playback/project-sequences';
 import { downloadFile, sanitizeFilename } from '../../../utils/file-download';
 import {
 	captureSharedAyRegisterFrames,
@@ -67,6 +68,7 @@ function psgTap(project: Project, captures: SongCaptureResult[], settings: TapEx
 
 function psgLoopFrame(project: Project, capture: SongCaptureResult): number {
 	return (
+		capture.loopFrame ??
 		resolveLoopFrame(
 			capture.orderIndices,
 			project.loopPointId,
@@ -88,12 +90,13 @@ function alignRegisterFrames(groups: number[][][]): number[][][] {
 }
 
 function tapForSong(
-	project: Project,
+	sourceProject: Project,
 	songIndex: number,
 	capture: SongCaptureResult,
 	settings: TapExportSettings,
 	name: string
 ): Uint8Array {
+	const project = projectForSong(sourceProject, songIndex);
 	const song = project.songs[songIndex];
 	const loopFrame = resolveLoopFrame(
 		capture.orderIndices,

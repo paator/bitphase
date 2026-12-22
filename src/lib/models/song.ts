@@ -36,6 +36,8 @@ enum EffectType {
 	OnOff = 6,
 	NoteDelay = 7,
 	VolumeSlide = 8,
+	EnvelopeSlideUp = 9,
+	EnvelopeSlideDown = 10,
 	Speed = 'S'.charCodeAt(0),
 	SongEnd = 'Q'.charCodeAt(0),
 	Vibrato = 'V'.charCodeAt(0),
@@ -55,6 +57,7 @@ class Note {
 
 class Instrument {
 	id: string;
+	songIndex?: number;
 	chipType: string;
 	name: string = '';
 	color?: string;
@@ -178,8 +181,18 @@ class Pattern {
 	}
 }
 
+export interface SongSequence {
+	patternOrder: number[];
+	loopPointId: number;
+	initialSpeed: number;
+	patternOrderColors: Record<number, string>;
+}
+
 class Song implements ChipSettingsTarget {
 	public patterns: Pattern[];
+	public title?: string;
+	public author?: string;
+	public sequence?: SongSequence;
 	public tuningTable: number[];
 	public defaultPatternLength: number;
 	public chipType?: string;

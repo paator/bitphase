@@ -60,10 +60,11 @@ export interface ChipProcessor
 		row: number,
 		patternOrderIndex?: number,
 		speed?: number | null,
-		carry?: PlaybackCarryState | null
+		carry?: PlaybackCarryState | null,
+		loopTicks?: number
 	): void;
 	stop(): void;
-	updateOrder(order: number[], loopPointId: number): void;
+	updateOrder(order: number[], loopPointId: number, independent?: boolean): void;
 	sendInitPattern(pattern: Pattern, patternOrderIndex: number): void;
 	sendRequestedPattern(pattern: Pattern, patternOrderIndex: number): void;
 	sendInitTables(tables: Table[]): void;

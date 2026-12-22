@@ -100,7 +100,8 @@ export function encodeCapturedVgm(project: Project, captured: VgmProjectCapture)
 	const patternOrder = project.patternOrder || [0];
 	const loopFrameIndex = captured.songEnded
 		? null
-		: findLoopFrameIndex(captured.orderIndices, project.loopPointId, patternOrder.length);
+		: (captured.loopFrame ??
+			findLoopFrameIndex(captured.orderIndices, project.loopPointId, patternOrder.length));
 
 	const commands: number[] = [];
 	let totalSamples = 0;

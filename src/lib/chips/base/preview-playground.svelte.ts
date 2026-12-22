@@ -74,7 +74,10 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 	function currentPreviewProcessors() {
 		const chip = options.getChip();
 		return audioService.chipProcessors.filter(
-			(p) => p.chip === chip && p.isAudioNodeAvailable()
+			(p, index) =>
+				p.chip === chip &&
+				p.isAudioNodeAvailable() &&
+				(!projectStore.hasSongBanks || index === projectStore.activeSongIndex)
 		);
 	}
 
@@ -87,7 +90,7 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 		const instrumentId = options.getInstrumentId();
 		const normalizedId = instrumentId.toUpperCase().padStart(2, '0');
 		if (!instrumentId) return undefined;
-		return filterInstrumentsForChip(projectStore.instruments, chip.type).find(
+		return filterInstrumentsForChip(projectStore.bankInstruments, chip.type).find(
 			(instrument) => instrument.id.toUpperCase().padStart(2, '0') === normalizedId
 		);
 	}
@@ -244,14 +247,19 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 		}
 		hadActiveNotes = true;
 		const chipIndices = audioService.chipProcessors
-			.map((p, i) => (p.chip === chip ? i : -1))
+			.map((p, i) =>
+				p.chip === chip &&
+				(!projectStore.hasSongBanks || i === projectStore.activeSongIndex)
+					? i
+					: -1
+			)
 			.filter((i) => i >= 0);
 		if (chipIndices.length > 0) {
 			audioService.setPreviewActiveForChips(chipIndices);
 		}
 		const normalizedId = instrumentId.toUpperCase().padStart(2, '0');
 		const currentInstrument = instrumentId
-			? filterInstrumentsForChip(projectStore.instruments, chip.type).find(
+			? filterInstrumentsForChip(projectStore.bankInstruments, chip.type).find(
 					(i) => i.id.toUpperCase().padStart(2, '0') === normalizedId
 				)
 			: undefined;

@@ -139,7 +139,7 @@ export class WorkletSlotBase {
 		this._afterPlaybackPositionSet(state.timeline.currentRow);
 	}
 
-	handlePlayFromRow({ row, patternOrderIndex, speed, carry }) {
+	handlePlayFromRow({ row, patternOrderIndex, speed, carry, loopTicks }) {
 		if (!this._isReadyForPlayback()) {
 			console.warn('Play aborted: worklet slot not ready');
 			return;
@@ -163,6 +163,9 @@ export class WorkletSlotBase {
 			});
 		}
 		state.timeline.currentRow = row;
+		if (loopTicks > 0) {
+			state.timeline.setLoopRegion(state.timeline.currentPatternOrderIndex, row, loopTicks);
+		}
 
 		this.timelinePattern.postPositionUpdate();
 		this._runCatchUpRows(state.timeline.currentRow);
@@ -206,8 +209,8 @@ export class WorkletSlotBase {
 		this.timelinePattern.resetPendingForPlaybackStart();
 		this._prepareOutputForPlay();
 		const state = this._slotState();
-		state.reset({ resetTimeline: this.chipIndex === 0 });
-		if (this.chipIndex === 0) {
+		state.reset({ resetTimeline: this.chipIndex === 0 || state.timeline.independent });
+		if (this.chipIndex === 0 || state.timeline.independent) {
 			state.timeline.tickAccumulator = 1.0;
 		}
 		this._preparePatternWorkersForPlay();
@@ -217,7 +220,7 @@ export class WorkletSlotBase {
 		this.paused = true;
 		this._onTransportStop();
 		const state = this._slotState();
-		state.reset({ resetTimeline: this.chipIndex === 0 });
+		state.reset({ resetTimeline: this.chipIndex === 0 || state.timeline.independent });
 		state.currentPattern = null;
 		this.timelinePattern.resetForStop();
 		this._afterTransportStop();

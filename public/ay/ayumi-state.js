@@ -61,6 +61,7 @@ class AyumiState extends TrackerState {
 		this.aymFrequency = DEFAULT_AYM_FREQUENCY;
 		this.isYM = 0;
 		this.isST = 0;
+		this.pt3Mode = false;
 		this.wasmBuffer = null;
 
 		this.instruments = [];

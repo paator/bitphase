@@ -85,6 +85,12 @@ const CHIP_EFFECT = 'E'.charCodeAt(0);
 const MIXER_SUBCOMMAND = 6;
 const MIXER_FOLLOW_INSTRUMENT = 8;
 
+const PT3_PAST_SAMPLE_END = -1;
+
+function pt3SampleLength(instrument) {
+	return instrument?.macros?.volume?.values.length ?? 1;
+}
+
 class AYAudioDriver {
 	constructor(channelCount = 3) {
 		this.channelMixerState = [];
@@ -263,27 +269,68 @@ class AYAudioDriver {
 		else channel.volume &= 15;
 	}
 
+	resolveInstrumentPosition(state, channelIndex, position) {
+		if (!state.pt3Mode) return position;
+		const { instrument } = getChannelInstrument(state, channelIndex);
+		return position < pt3SampleLength(instrument) ? position : PT3_PAST_SAMPLE_END;
+	}
+
+	resolvePatternTable(state, row) {
+		if (!state.pt3Mode || row.table > 0) return row.table;
+		return row.envelopeShape > 0 ? -1 : 0;
+	}
+
+	_startsPt3Envelope(state, channelIndex, row) {
+		return (
+			state.pt3Mode &&
+			!state.channelMuted[channelIndex] &&
+			!row?.holdPlayback &&
+			isPatternEnvelopeShapeSet(row?.envelopeShape)
+		);
+	}
+
 	processPatternRow(state, pattern, rowIndex, patternRow, registerState) {
-		if (
-			patternRow.noiseValue === null ||
-			patternRow.noiseValue === undefined ||
-			patternRow.noiseValue === 0
-		) {
-			state.noiseBaseValue = state.noisePreviousValue;
-		} else if (patternRow.noiseValue === -1) {
-			state.noiseBaseValue = 0;
+		const noise = patternRow.noiseValue;
+		if (state.pt3Mode) {
+			state.noiseBaseValue = noise > 0 ? noise : 0;
 			state.noisePreviousValue = 0;
+		} else if (noise == null || noise === 0) {
+			state.noiseBaseValue = state.noisePreviousValue;
 		} else {
-			state.noiseBaseValue = patternRow.noiseValue;
-			state.noisePreviousValue = patternRow.noiseValue;
+			state.noiseBaseValue = noise === -1 ? 0 : noise;
+			state.noisePreviousValue = state.noiseBaseValue;
 		}
 
 		state.noiseAddValue = 0;
 		state.envelopeAddValue = 0;
 
+		const legacySlide =
+			state.pt3Mode &&
+			(patternRow.envelopeEffect?.effect === EffectAlgorithms.SLIDE_UP ||
+				patternRow.envelopeEffect?.effect === EffectAlgorithms.SLIDE_DOWN);
+		const columnSlide = legacySlide ? patternRow.envelopeEffect : null;
+		let envelopeSlide = columnSlide;
+		const channelPatternRow = legacySlide
+			? { ...patternRow, envelopeEffect: null }
+			: patternRow;
 		for (let channelIndex = 0; channelIndex < pattern.channels.length; channelIndex++) {
 			const channel = pattern.channels[channelIndex];
 			const row = channel.rows[rowIndex];
+			if (this._startsPt3Envelope(state, channelIndex, row)) envelopeSlide = columnSlide;
+			for (const effect of row?.effects ?? []) {
+				if (
+					effect?.effect === EffectAlgorithms.ENVELOPE_SLIDE_UP ||
+					effect?.effect === EffectAlgorithms.ENVELOPE_SLIDE_DOWN
+				) {
+					envelopeSlide = {
+						...effect,
+						effect:
+							effect.effect === EffectAlgorithms.ENVELOPE_SLIDE_UP
+								? EffectAlgorithms.SLIDE_UP
+								: EffectAlgorithms.SLIDE_DOWN
+					};
+				}
+			}
 			if (state.channelMuted[channelIndex]) {
 				this._storeSourceMask(state, channelIndex, row);
 				registerState.channels[channelIndex].volume = 0;
@@ -296,10 +343,13 @@ class AYAudioDriver {
 			}
 			if (row?.holdPlayback) {
 				this._storeSourceMask(state, channelIndex, row);
-				this._processEnvelope(state, channelIndex, row, patternRow, registerState);
+				this._processEnvelope(state, channelIndex, row, channelPatternRow, registerState);
 				continue;
 			}
-			this.applyChannelRow(state, channelIndex, row, registerState, patternRow);
+			this.applyChannelRow(state, channelIndex, row, registerState, channelPatternRow);
+		}
+		if (envelopeSlide) {
+			this._processEnvelopeEffects(state, 0, null, { envelopeEffect: envelopeSlide });
 		}
 	}
 
@@ -414,7 +464,12 @@ class AYAudioDriver {
 		}
 	}
 
+	_ignoresInstrument(state, row) {
+		return state.pt3Mode && !row.restoresPlayback && !row.note?.name;
+	}
+
 	_processInstrument(state, channelIndex, row) {
+		if (this._ignoresInstrument(state, row)) return;
 		const assignment = assignPatternRowInstrument(state, channelIndex, row);
 		if (!assignment.changed) return;
 		if (!assignment.assigned) return;
@@ -555,14 +610,14 @@ class AYAudioDriver {
 		}
 
 		if (row?.holdPlayback) {
-			this._applySharedPatternEnvelope(state, patternRow, registerState);
+			if (!state.pt3Mode) this._applySharedPatternEnvelope(state, patternRow, registerState);
 			this._processEnvelopeEffects(state, channelIndex, row, patternRow);
 			return;
 		}
 
-		const applyValue = mode?.value !== false;
-		const applyEffects = mode?.effects !== false;
 		const shapeSet = isPatternEnvelopeShapeSet(row.envelopeShape);
+		const applyValue = mode?.value !== false && (!state.pt3Mode || shapeSet);
+		const applyEffects = mode?.effects !== false;
 		const rawShape = typeof row.envelopeShape === 'number' ? row.envelopeShape : 0;
 		if (state.channelPatternEnvelopeShapes) {
 			state.channelPatternEnvelopeShapes[channelIndex] = rawShape;
@@ -754,7 +809,7 @@ class AYAudioDriver {
 		const param = hasTableIndex ? this._getEnvelopeEffectTableValue(state) : effect.parameter;
 		const slideState = EffectAlgorithms.initSlide(direction * param, effect.delay);
 		state.envelopeSlideDelay = slideState.delay;
-		state.envelopeSlideDelayCounter = slideState.counter;
+		state.envelopeSlideDelayCounter = state.pt3Mode ? slideState.delay : slideState.counter;
 		state.envelopeSlideDelta = slideState.step;
 	}
 
@@ -1060,10 +1115,24 @@ class AYAudioDriver {
 	applyInstrumentEnvelopeShapes(state, registerState) {
 		const count = state.channelInstruments?.length ?? 0;
 		for (let channelIndex = 0; channelIndex < count; channelIndex++) {
+			if (!state.channelSoundEnabled[channelIndex]) continue;
 			const shape = this.instrumentEnvelopeShape(state, channelIndex);
 			if (shape == null) continue;
 			this.applyInstrumentEnvelopeShape(state, registerState, channelIndex, shape);
 		}
+	}
+
+	_silenceChannel(registerState, channelIndex) {
+		registerState.channels[channelIndex].volume = 0;
+		registerState.channels[channelIndex].mixer.tone = false;
+		registerState.channels[channelIndex].mixer.noise = false;
+		registerState.channels[channelIndex].mixer.envelope = false;
+		disableAllChannelTimerEffects(
+			ensureChannelTimerEffects(registerState.channels[channelIndex])
+		);
+		this.channelMixerState[channelIndex].tone = false;
+		this.channelMixerState[channelIndex].noise = false;
+		this.channelMixerState[channelIndex].envelope = false;
 	}
 
 	processInstruments(state, registerState) {
@@ -1073,10 +1142,6 @@ class AYAudioDriver {
 			this.processAutoEnvelope(state, registerState);
 		}
 		this.processEnvelopeArpeggio(state);
-		this.processEnvelopeEffectTable(state);
-		this.processEnvelopeSlide(state);
-		this.processEnvelopePortamento(state);
-		this.processEnvelopeVibrato(state);
 
 		for (let channelIndex = 0; channelIndex < state.channelInstruments.length; channelIndex++) {
 			const isMuted = state.channelMuted[channelIndex];
@@ -1116,6 +1181,17 @@ class AYAudioDriver {
 				this.channelMixerState[channelIndex].noise = false;
 				this.channelMixerState[channelIndex].envelope = false;
 				state.channelEnvelopeEnabled[channelIndex] = false;
+				continue;
+			}
+
+			if (!isSoundEnabled) {
+				this._silenceChannel(registerState, channelIndex);
+				continue;
+			}
+
+			if (state.instrumentPositions[channelIndex] === PT3_PAST_SAMPLE_END) {
+				this._silenceChannel(registerState, channelIndex);
+				state.instrumentPositions[channelIndex] = pt3SampleLength(instrument);
 				continue;
 			}
 
@@ -1218,193 +1294,173 @@ class AYAudioDriver {
 				envelopeDisabledByOnOff
 			);
 
-			if (!isSoundEnabled) {
-				registerState.channels[channelIndex].volume = 0;
-				registerState.channels[channelIndex].mixer.tone = false;
-				registerState.channels[channelIndex].mixer.noise = false;
-				registerState.channels[channelIndex].mixer.envelope = false;
-				disableAllChannelTimerEffects(
-					ensureChannelTimerEffects(registerState.channels[channelIndex])
+			registerState.channels[channelIndex].mixer.tone = instrumentRow.tone;
+			registerState.channels[channelIndex].mixer.noise = instrumentRow.noise;
+			this.channelMixerState[channelIndex].tone = instrumentRow.tone;
+			this.channelMixerState[channelIndex].noise = instrumentRow.noise;
+
+			const ayFields = normalizeAyInstrumentFields(instrument);
+			const timerRow = sampleAyTimerRow(
+				instrument,
+				state.instrumentPositions[channelIndex],
+				channelInstrumentReleaseTick(state, channelIndex)
+			) ?? {
+				sid: false,
+				syncbuzzer: false,
+				fm: false,
+				envFm: false
+			};
+			const sidActive = timerRow.sid && !instrumentRow.envelope;
+			const syncbuzzerActive =
+				timerRow.syncbuzzer &&
+				instrumentRow.envelope &&
+				state.channelEnvelopeEnabled[channelIndex] &&
+				!envelopeDisabledByOnOff;
+			const fmActive = timerRow.fm && instrumentRow.tone;
+			const envFmActive =
+				timerRow.envFm &&
+				instrumentRow.envelope &&
+				state.channelEnvelopeEnabled[channelIndex] &&
+				!envelopeDisabledByOnOff;
+			const timerEffectPeriod = computeTimerEffectPeriod(finalTone, timerRow);
+			registerState.channels[channelIndex].timerPeriodDetune = {
+				semitone: effectiveRowToneDetune(timerRow),
+				detune: effectiveRowDetune(timerRow)
+			};
+			const sidPwmSupported = sidActive && rowSupportsSidTimerPwm(timerRow);
+			const syncbuzzerPwmSupported =
+				syncbuzzerActive && rowSupportsSyncbuzzerTimerPwm(timerRow);
+			const fmPwmSupported = fmActive && rowSupportsFmTimerPwm(timerRow);
+			const envFmPwmSupported = envFmActive && rowSupportsEnvFmTimerPwm(timerRow);
+			const pwmSupported =
+				sidPwmSupported || syncbuzzerPwmSupported || fmPwmSupported || envFmPwmSupported;
+			const pwmSweepSpeed = pwmSupported
+				? resolveChannelTimerPwmSweep(
+						state,
+						channelIndex,
+						effectiveRowTimerPwmSweep(ayFields, timerRow)
+					)
+				: 0;
+			const maxPwmDuty = pwmSupported
+				? resolveChannelTimerPwmDuty(
+						state,
+						channelIndex,
+						effectiveRowTimerPwmDuty(ayFields, timerRow)
+					)
+				: DEFAULT_AY_TIMER_PWM_DUTY;
+			const minPwmDuty = pwmSupported
+				? resolveChannelTimerPwmSweepMin(
+						state,
+						channelIndex,
+						effectiveRowTimerPwmSweepMin(ayFields, timerRow),
+						maxPwmDuty
+					)
+				: maxPwmDuty;
+			let effectivePwmDuty = maxPwmDuty;
+			if (pwmSweepSpeed !== 0) {
+				const advanced = advanceTimerPwmSweep(
+					state.channelTimerPwmSweep[channelIndex],
+					pwmSweepSpeed,
+					minPwmDuty,
+					maxPwmDuty,
+					resolveChannelTimerPwmSweepStartPhase(
+						state,
+						channelIndex,
+						ayFields.timerPwmSweepStartPhase
+					),
+					resolveChannelTimerPwmSweepShape(
+						state,
+						channelIndex,
+						ayFields.timerPwmSweepShape
+					)
 				);
-				this.channelMixerState[channelIndex].tone = false;
-				this.channelMixerState[channelIndex].noise = false;
-				this.channelMixerState[channelIndex].envelope = false;
+				state.channelTimerPwmSweep[channelIndex] = advanced.phase;
+				effectivePwmDuty = advanced.duty;
+			}
+			const timerPwmPeriods = computeTimerPwmPeriods(timerEffectPeriod, effectivePwmDuty);
+			const syncbuzzerWaveform = resolveSyncbuzzerWaveform(
+				timerRow,
+				this.patternEnvelopeShapeForSyncbuzzer(state, channelIndex),
+				instrumentRow.envelopeShape | 0
+			);
+			const syncbuzzerUsesPwm = syncbuzzerPwmSupported && syncbuzzerWaveform.length === 2;
+
+			if (
+				instrumentRow.envelope &&
+				state.channelEnvelopeEnabled[channelIndex] &&
+				!envelopeDisabledByOnOff
+			) {
+				registerState.channels[channelIndex].mixer.envelope = true;
+				this.channelMixerState[channelIndex].envelope = true;
+				if (instrumentRow.retriggerEnvelope && !syncbuzzerActive) {
+					registerState.forceEnvelopeShapeWrite = true;
+				}
 			} else {
-				registerState.channels[channelIndex].mixer.tone = instrumentRow.tone;
-				registerState.channels[channelIndex].mixer.noise = instrumentRow.noise;
-				this.channelMixerState[channelIndex].tone = instrumentRow.tone;
-				this.channelMixerState[channelIndex].noise = instrumentRow.noise;
+				registerState.channels[channelIndex].mixer.envelope = false;
+				this.channelMixerState[channelIndex].envelope = false;
+			}
 
-				const ayFields = normalizeAyInstrumentFields(instrument);
-				const timerRow = sampleAyTimerRow(
-					instrument,
-					state.instrumentPositions[channelIndex],
-					channelInstrumentReleaseTick(state, channelIndex)
-				) ?? {
-					sid: false,
-					syncbuzzer: false,
-					fm: false,
-					envFm: false
-				};
-				const sidActive = timerRow.sid && !instrumentRow.envelope;
-				const syncbuzzerActive =
-					timerRow.syncbuzzer &&
-					instrumentRow.envelope &&
-					state.channelEnvelopeEnabled[channelIndex] &&
-					!envelopeDisabledByOnOff;
-				const fmActive = timerRow.fm && instrumentRow.tone;
-				const envFmActive =
-					timerRow.envFm &&
-					instrumentRow.envelope &&
-					state.channelEnvelopeEnabled[channelIndex] &&
-					!envelopeDisabledByOnOff;
-				const timerEffectPeriod = computeTimerEffectPeriod(finalTone, timerRow);
-				registerState.channels[channelIndex].timerPeriodDetune = {
-					semitone: effectiveRowToneDetune(timerRow),
-					detune: effectiveRowDetune(timerRow)
-				};
-				const sidPwmSupported = sidActive && rowSupportsSidTimerPwm(timerRow);
-				const syncbuzzerPwmSupported =
-					syncbuzzerActive && rowSupportsSyncbuzzerTimerPwm(timerRow);
-				const fmPwmSupported = fmActive && rowSupportsFmTimerPwm(timerRow);
-				const envFmPwmSupported = envFmActive && rowSupportsEnvFmTimerPwm(timerRow);
-				const pwmSupported =
-					sidPwmSupported ||
-					syncbuzzerPwmSupported ||
-					fmPwmSupported ||
-					envFmPwmSupported;
-				const pwmSweepSpeed = pwmSupported
-					? resolveChannelTimerPwmSweep(
-							state,
-							channelIndex,
-							effectiveRowTimerPwmSweep(ayFields, timerRow)
-						)
-					: 0;
-				const maxPwmDuty = pwmSupported
-					? resolveChannelTimerPwmDuty(
-							state,
-							channelIndex,
-							effectiveRowTimerPwmDuty(ayFields, timerRow)
-						)
-					: DEFAULT_AY_TIMER_PWM_DUTY;
-				const minPwmDuty = pwmSupported
-					? resolveChannelTimerPwmSweepMin(
-							state,
-							channelIndex,
-							effectiveRowTimerPwmSweepMin(ayFields, timerRow),
-							maxPwmDuty
-						)
-					: maxPwmDuty;
-				let effectivePwmDuty = maxPwmDuty;
-				if (pwmSweepSpeed !== 0) {
-					const advanced = advanceTimerPwmSweep(
-						state.channelTimerPwmSweep[channelIndex],
-						pwmSweepSpeed,
-						minPwmDuty,
-						maxPwmDuty,
-						resolveChannelTimerPwmSweepStartPhase(
-							state,
-							channelIndex,
-							ayFields.timerPwmSweepStartPhase
-						),
-						resolveChannelTimerPwmSweepShape(
-							state,
-							channelIndex,
-							ayFields.timerPwmSweepShape
-						)
-					);
-					state.channelTimerPwmSweep[channelIndex] = advanced.phase;
-					effectivePwmDuty = advanced.duty;
-				}
-				const timerPwmPeriods = computeTimerPwmPeriods(timerEffectPeriod, effectivePwmDuty);
-				const syncbuzzerWaveform = resolveSyncbuzzerWaveform(
-					timerRow,
-					this.patternEnvelopeShapeForSyncbuzzer(state, channelIndex),
-					instrumentRow.envelopeShape | 0
-				);
-				const syncbuzzerUsesPwm = syncbuzzerPwmSupported && syncbuzzerWaveform.length === 2;
+			registerState.channels[channelIndex].volume = finalVolume;
+			this._applySourceMask(state, registerState, channelIndex);
 
-				if (
-					instrumentRow.envelope &&
-					state.channelEnvelopeEnabled[channelIndex] &&
-					!envelopeDisabledByOnOff
-				) {
-					registerState.channels[channelIndex].mixer.envelope = true;
-					this.channelMixerState[channelIndex].envelope = true;
-					if (instrumentRow.retriggerEnvelope && !syncbuzzerActive) {
-						registerState.forceEnvelopeShapeWrite = true;
-					}
-				} else {
-					registerState.channels[channelIndex].mixer.envelope = false;
-					this.channelMixerState[channelIndex].envelope = false;
-				}
-
-				registerState.channels[channelIndex].volume = finalVolume;
-				this._applySourceMask(state, registerState, channelIndex);
-
-				const sidBaseVolume = getAySidBaseVolume(finalVolume);
-				const timerEffectReset = state.channelTimerEffectReset?.[channelIndex] ?? false;
-				const channelTimerEffects = ensureChannelTimerEffects(
-					registerState.channels[channelIndex]
-				);
-				disableAllChannelTimerEffects(channelTimerEffects);
-				if (syncbuzzerActive) {
-					channelTimerEffects.syncbuzzer = createEnvelopeShapeTimerEffect({
-						enabled: true,
-						pwm: syncbuzzerUsesPwm,
-						period: syncbuzzerUsesPwm ? timerPwmPeriods.highPeriod : timerEffectPeriod,
-						periodLow: syncbuzzerUsesPwm
-							? timerPwmPeriods.lowPeriod
-							: timerEffectPeriod,
-						waveform: syncbuzzerWaveform,
-						waveformLoop: effectiveRowTimerWaveformLoop(timerRow),
-						resetPhase: timerEffectReset
-					});
-				}
-				if (sidActive) {
-					channelTimerEffects.sid = createVolumeTimerEffect({
-						enabled: true,
-						pwm: sidPwmSupported,
-						pwmByDutyIndex: sidPwmSupported,
-						period: sidPwmSupported ? timerPwmPeriods.highPeriod : timerEffectPeriod,
-						periodLow: sidPwmSupported ? timerPwmPeriods.lowPeriod : timerEffectPeriod,
-						baseVolume: sidBaseVolume,
-						waveform: effectiveRowTimerWaveform(timerRow),
-						waveformLoop: effectiveRowTimerWaveformLoop(timerRow),
-						resetPhase: timerEffectReset
-					});
-				}
-				if (fmActive) {
-					channelTimerEffects.fm = createToneTimerEffect({
-						enabled: true,
-						pwm: fmPwmSupported,
-						period: fmPwmSupported ? timerPwmPeriods.highPeriod : timerEffectPeriod,
-						periodLow: fmPwmSupported ? timerPwmPeriods.lowPeriod : timerEffectPeriod,
-						baseTonePeriod: finalTone,
-						fmOffsetMode: resolveAyFmOffsetMode(timerRow),
-						waveform: effectiveRowFmWaveform(timerRow),
-						waveformLoop: effectiveRowFmWaveformLoop(timerRow),
-						resetPhase: timerEffectReset
-					});
-				}
-				if (envFmActive) {
-					channelTimerEffects.envFm = createEnvelopePeriodTimerEffect({
-						enabled: true,
-						pwm: envFmPwmSupported,
-						period: envFmPwmSupported ? timerPwmPeriods.highPeriod : timerEffectPeriod,
-						periodLow: envFmPwmSupported
-							? timerPwmPeriods.lowPeriod
-							: timerEffectPeriod,
-						baseEnvelopePeriod: Math.max(1, registerState.envelopePeriod & 0xffff),
-						fmOffsetMode: resolveAyEnvFmOffsetMode(timerRow),
-						waveform: effectiveRowEnvFmWaveform(timerRow),
-						waveformLoop: effectiveRowEnvFmWaveformLoop(timerRow),
-						resetPhase: timerEffectReset
-					});
-				}
-				if (state.channelTimerEffectReset) {
-					state.channelTimerEffectReset[channelIndex] = false;
-				}
+			const sidBaseVolume = getAySidBaseVolume(finalVolume);
+			const timerEffectReset = state.channelTimerEffectReset?.[channelIndex] ?? false;
+			const channelTimerEffects = ensureChannelTimerEffects(
+				registerState.channels[channelIndex]
+			);
+			disableAllChannelTimerEffects(channelTimerEffects);
+			if (syncbuzzerActive) {
+				channelTimerEffects.syncbuzzer = createEnvelopeShapeTimerEffect({
+					enabled: true,
+					pwm: syncbuzzerUsesPwm,
+					period: syncbuzzerUsesPwm ? timerPwmPeriods.highPeriod : timerEffectPeriod,
+					periodLow: syncbuzzerUsesPwm ? timerPwmPeriods.lowPeriod : timerEffectPeriod,
+					waveform: syncbuzzerWaveform,
+					waveformLoop: effectiveRowTimerWaveformLoop(timerRow),
+					resetPhase: timerEffectReset
+				});
+			}
+			if (sidActive) {
+				channelTimerEffects.sid = createVolumeTimerEffect({
+					enabled: true,
+					pwm: sidPwmSupported,
+					pwmByDutyIndex: sidPwmSupported,
+					period: sidPwmSupported ? timerPwmPeriods.highPeriod : timerEffectPeriod,
+					periodLow: sidPwmSupported ? timerPwmPeriods.lowPeriod : timerEffectPeriod,
+					baseVolume: sidBaseVolume,
+					waveform: effectiveRowTimerWaveform(timerRow),
+					waveformLoop: effectiveRowTimerWaveformLoop(timerRow),
+					resetPhase: timerEffectReset
+				});
+			}
+			if (fmActive) {
+				channelTimerEffects.fm = createToneTimerEffect({
+					enabled: true,
+					pwm: fmPwmSupported,
+					period: fmPwmSupported ? timerPwmPeriods.highPeriod : timerEffectPeriod,
+					periodLow: fmPwmSupported ? timerPwmPeriods.lowPeriod : timerEffectPeriod,
+					baseTonePeriod: finalTone,
+					fmOffsetMode: resolveAyFmOffsetMode(timerRow),
+					waveform: effectiveRowFmWaveform(timerRow),
+					waveformLoop: effectiveRowFmWaveformLoop(timerRow),
+					resetPhase: timerEffectReset
+				});
+			}
+			if (envFmActive) {
+				channelTimerEffects.envFm = createEnvelopePeriodTimerEffect({
+					enabled: true,
+					pwm: envFmPwmSupported,
+					period: envFmPwmSupported ? timerPwmPeriods.highPeriod : timerEffectPeriod,
+					periodLow: envFmPwmSupported ? timerPwmPeriods.lowPeriod : timerEffectPeriod,
+					baseEnvelopePeriod: Math.max(1, registerState.envelopePeriod & 0xffff),
+					fmOffsetMode: resolveAyEnvFmOffsetMode(timerRow),
+					waveform: effectiveRowEnvFmWaveform(timerRow),
+					waveformLoop: effectiveRowEnvFmWaveformLoop(timerRow),
+					resetPhase: timerEffectReset
+				});
+			}
+			if (state.channelTimerEffectReset) {
+				state.channelTimerEffectReset[channelIndex] = false;
 			}
 
 			this.advanceChannelInstrumentRows(
@@ -1434,6 +1490,10 @@ class AYAudioDriver {
 		registerState.noise = (state.noiseBaseValue + state.noiseAddValue) & 0x1f;
 
 		this.updateEnvelopeWithSlide(state, registerState);
+		this.processEnvelopeVibrato(state);
+		this.processEnvelopeSlide(state);
+		this.processEnvelopePortamento(state);
+		this.processEnvelopeEffectTable(state);
 		advanceAyTimerPwmTables(state);
 		advanceAyMixerTables(state, MIXER_FOLLOW_INSTRUMENT);
 		advanceAyAutoEnvelopeTable(state);

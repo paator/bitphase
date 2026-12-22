@@ -1,4 +1,4 @@
-import type { Song, Instrument, Pattern } from '../models/song';
+import type { Song, Instrument, Pattern, SongSequence } from '../models/song';
 import {
 	DEFAULT_PATTERN_LENGTH,
 	Instrument as InstrumentModel,
@@ -15,6 +15,46 @@ import { undoRedoStore } from './undo-redo.svelte';
 import type { ProjectDiff, ProjectHistoryEntry, ProjectHistoryMetadata } from '../models/history';
 import { HistoryClone } from '../services/history/history-clone';
 import { ProjectDiffService } from '../services/history/project-diff-service';
+import {
+	canJoinPt3Banks,
+	canSplitPt3Banks,
+	fillEmptyPt3Banks,
+	hasPt3Banks,
+	joinPt3Banks,
+	splitPt3Banks
+} from '../chips/ay/pt3-banks';
+import {
+	clearInstrumentsWithoutNotes,
+	writeNotesForPt3Instruments
+} from '../chips/ay/pt3-instruments';
+import { renameDefaultItems } from '../chips/ay/pt3-names';
+import {
+	hasSongBanks,
+	itemsForSong,
+	removeSongBank,
+	replaceSongBank,
+	shareSongBank
+} from '../utils/song-bank';
+import {
+	MAX_PT3_SONGS,
+	PT3_BANK_ISSUE,
+	getPt3CompatibilityIssues,
+	isPt3Song
+} from '../chips/ay/pt3-compatibility';
+import {
+	normalizePt3PatternCommandNumbers,
+	restoreAyEnvelopeSlides
+} from '../chips/ay/pt3-effect-commands';
+import { writeExplicitZeroNoise, writeHeldNoiseForPt3 } from '../chips/ay/pt3-noise';
+import { writeExplicitTableOff, writeHeldTablesForPt3 } from '../chips/ay/pt3-tables';
+import { fitSingleEffectColumn, movePt3EnvelopeSlides } from '../chips/ay/pt3-pattern-editing';
+import {
+	copySharedSpeedCommands,
+	joinTurboSoundOrders,
+	type JoinedTurboSoundOrder
+} from '../chips/ay/pt3-turbosound-orders';
+import { PT3_MODE_SETTING } from '../chips/ay/song-settings';
+import { historyFeedbackStore } from './history-feedback.svelte';
 import { ProjectHistoryEntryFactory } from '../services/history/project-history-entry-factory';
 
 class ProjectStore {
@@ -35,8 +75,364 @@ class ProjectStore {
 	});
 	initialized = $state(false);
 
-	recordHistory(metadata: ProjectHistoryMetadata, diffs: ProjectDiff[]): ProjectHistoryEntry | null {
-		if (undoRedoStore.isApplying) return null;
+	activeSongIndex = $state(0);
+
+	get hasSongBanks(): boolean {
+		return hasSongBanks(this.instruments) || hasSongBanks(this.tables);
+	}
+
+	private get activeBank(): number {
+		return this.activeSongIndex < this.songs.length ? this.activeSongIndex : 0;
+	}
+
+	get bankSongs(): Song[] {
+		return this.hasSongBanks
+			? this.songs.slice(this.activeBank, this.activeBank + 1)
+			: this.songs;
+	}
+
+	get bankInstruments(): Instrument[] {
+		return this.hasSongBanks
+			? itemsForSong(this.instruments, this.activeBank)
+			: this.instruments;
+	}
+
+	set bankInstruments(instruments: Instrument[]) {
+		this.instruments = this.hasSongBanks
+			? replaceSongBank(this.instruments, this.activeBank, instruments)
+			: instruments;
+	}
+
+	get bankTables(): Table[] {
+		return this.hasSongBanks ? itemsForSong(this.tables, this.activeBank) : this.tables;
+	}
+
+	set bankTables(tables: Table[]) {
+		this.tables = this.hasSongBanks
+			? replaceSongBank(this.tables, this.activeBank, tables)
+			: tables;
+	}
+
+	private splitBanks(): void {
+		if (!this.pt3Mode || this.songs.length < 2) return;
+		const banks = hasPt3Banks(this) ? this : splitPt3Banks(this, this.patterns);
+		if (banks) Object.assign(this, fillEmptyPt3Banks(banks, this.songs.length));
+	}
+
+	private joinBanks(): void {
+		if (!this.hasSongBanks) return;
+		const shared = joinPt3Banks(this, this.patterns);
+		if (shared) Object.assign(this, shared);
+	}
+
+	get pt3Mode(): boolean {
+		return this.songs.some(isPt3Song);
+	}
+
+	get independentOrders(): boolean {
+		return this.songs.some((song) => song.sequence !== undefined);
+	}
+
+	orderForSong(index: number): SongSequence {
+		return (
+			this.songs[index]?.sequence ?? {
+				patternOrder: this.patternOrder,
+				loopPointId: this.loopPointId,
+				patternOrderColors: this.patternOrderColors,
+				initialSpeed: this.getInitialSpeed()
+			}
+		);
+	}
+
+	setSongOrderField<K extends keyof SongSequence>(
+		index: number,
+		key: K,
+		value: SongSequence[K]
+	): void {
+		const song = this.songs[index];
+		if (!song?.sequence) {
+			Object.assign(key === 'initialSpeed' ? this.settings : this, { [key]: value });
+			return;
+		}
+		song.sequence = { ...song.sequence, [key]: value };
+		this.touchSongs();
+	}
+
+	songInfo(index: number): { title: string; author: string } {
+		const song = index > 0 ? this.songs[index] : undefined;
+		return {
+			title: song?.title ?? String(this.settings.title ?? ''),
+			author: song?.author ?? String(this.settings.author ?? '')
+		};
+	}
+
+	setSongInfo(index: number, key: 'title' | 'author', value: string): void {
+		const song = index > 0 ? this.songs[index] : undefined;
+		const before = song ? song[key] : this.settings[key];
+		if (before === value) return;
+		if (song) {
+			song[key] = value;
+			this.touchSongs();
+		} else {
+			this.settings[key] = value;
+		}
+		this.recordCoalescedHistory(
+			`songInfo:${index}:${key}`,
+			{
+				type: 'settings.update',
+				label: song ? `Update AY ${index + 1} ${key}` : `Update ${key}`,
+				affectedDomains: [song ? 'songs' : 'settings']
+			},
+			[this.createSetDiff(song ? ['songs', index, key] : ['settings', key], before, value)]
+		);
+	}
+
+	private enableIndependentOrders(): void {
+		if (this.songs.length < 2) return;
+		if (!this.independentOrders) {
+			copySharedSpeedCommands(this.patterns, this.orderForSong(0));
+		}
+		const { patternOrder, loopPointId, patternOrderColors, initialSpeed } =
+			this.orderForSong(0);
+		for (const song of this.songs) {
+			song.sequence ??= {
+				patternOrder: [...patternOrder],
+				loopPointId,
+				patternOrderColors: { ...patternOrderColors },
+				initialSpeed
+			};
+		}
+	}
+
+	private joinIndependentOrders(): JoinedTurboSoundOrder | null {
+		return joinTurboSoundOrders(
+			this.songs.map((_, index) => ({
+				patterns: this.patterns[index] ?? [],
+				sequence: this.orderForSong(index)
+			}))
+		);
+	}
+
+	private applySharedOrder({ sequence, patterns }: JoinedTurboSoundOrder): void {
+		for (const song of this.songs) song.sequence = undefined;
+		this.patternOrder = [...sequence.patternOrder];
+		this.loopPointId = sequence.loopPointId;
+		this.patternOrderColors = { ...sequence.patternOrderColors };
+		this.settings = { ...this.settings, initialSpeed: sequence.initialSpeed };
+		this.patterns = patterns;
+		this.bindPatternsToSongs();
+	}
+
+	pt3ActivationIssues(): string[] {
+		const issues = getPt3CompatibilityIssues({
+			...this.pt3State(),
+			settings: this.pt3ActivationSettings()
+		});
+		if (issues.length > 0) return issues;
+		if (this.songs.length > 1 && !canSplitPt3Banks(this, this.patterns)) {
+			return [PT3_BANK_ISSUE];
+		}
+		return this.effectColumnIssues();
+	}
+
+	private effectColumnIssues(): string[] {
+		const drafts = this.cloneForHistory(this.patterns);
+		for (const patterns of drafts) {
+			patterns.forEach(normalizePt3PatternCommandNumbers);
+			movePt3EnvelopeSlides(patterns);
+		}
+		if (drafts.length > 1 && !this.independentOrders) {
+			copySharedSpeedCommands(drafts, this.orderForSong(0));
+		}
+		return drafts.flatMap((patterns, index) => {
+			const blocked = fitSingleEffectColumn(patterns);
+			return blocked
+				? `AY ${index + 1}, pattern ${String(blocked.id).padStart(2, '0')}: use one effect per channel on each row, and leave a free cell for speed changes and envelope slides.`
+				: [];
+		});
+	}
+
+	private fitPt3EffectColumns(): void {
+		for (const [index, song] of this.songs.entries()) {
+			if (isPt3Song(song)) fitSingleEffectColumn(this.patterns[index] ?? []);
+		}
+	}
+
+	private addsEffectColumn(diffs: ProjectDiff[]): boolean {
+		const columns = (value: unknown) =>
+			Math.max(
+				1,
+				...([value].flat() as (Pattern | undefined)[]).flatMap(
+					(pattern) =>
+						pattern?.channels.map((channel) => channel.effectColumnCount ?? 1) ?? []
+				)
+			);
+		return diffs.some(
+			(diff) =>
+				diff.kind === 'set' &&
+				diff.path[0] === 'patterns' &&
+				diff.path.length > 1 &&
+				diff.path.length <= 3 &&
+				columns(diff.after) > columns(diff.before)
+		);
+	}
+
+	setPt3Mode(enabled: boolean): boolean {
+		const song = this.songs.find((item) => item.chipType === 'ay');
+		if (!song || this.pt3Mode === enabled) return false;
+		if (enabled && this.pt3ActivationIssues().length > 0) return false;
+		const joinsOrders = !enabled && this.independentOrders;
+		if (joinsOrders && !this.joinIndependentOrders()) {
+			historyFeedbackStore.show(
+				'These AY orders do not fit in one shared order. Simplify them before turning off PT3 mode.',
+				'blocked'
+			);
+			return false;
+		}
+		if (!enabled && this.hasSongBanks && !canJoinPt3Banks(this, this.patterns)) {
+			historyFeedbackStore.show(
+				'These AYs use more than 35 different ornaments. Remove some before turning off PT3 mode.',
+				'blocked'
+			);
+			return false;
+		}
+		const beforeInstruments = this.cloneForHistory(this.instruments);
+		const beforeTables = this.cloneForHistory(this.tables);
+		const before = this.cloneForHistory(this.songs);
+		const beforeSettings = this.settings;
+		const beforePatterns = this.cloneForHistory(this.patterns);
+		const { patternOrder, loopPointId, patternOrderColors } = this;
+		if (enabled) this.settings = this.pt3ActivationSettings();
+		const convertNoise = enabled ? writeHeldNoiseForPt3 : writeExplicitZeroNoise;
+		const convertInstruments = enabled
+			? writeNotesForPt3Instruments
+			: clearInstrumentsWithoutNotes;
+		const convertTables = enabled ? writeHeldTablesForPt3 : writeExplicitTableOff;
+		for (const [index, aySong] of this.songs.entries()) {
+			if (aySong.chipType !== 'ay') continue;
+			convertNoise(this.patterns[index] ?? [], this.orderForSong(index));
+			convertTables(this.patterns[index] ?? [], this.orderForSong(index));
+			convertInstruments(this.patterns[index] ?? []);
+		}
+		if (!enabled) this.joinBanks();
+		this.instruments = this.cloneForHistory(this.instruments);
+		this.tables = this.cloneForHistory(this.tables);
+		renameDefaultItems(this, enabled);
+		const joined = joinsOrders ? this.joinIndependentOrders() : null;
+		if (joined) this.applySharedOrder(joined);
+		for (const [index, aySong] of this.songs.entries()) {
+			if (aySong.chipType !== 'ay') continue;
+			const patterns = this.patterns[index] ?? [];
+			for (const pattern of patterns) {
+				normalizePt3PatternCommandNumbers(pattern);
+				if (!enabled) restoreAyEnvelopeSlides(pattern);
+			}
+			if (enabled) movePt3EnvelopeSlides(patterns);
+			aySong.setSetting(PT3_MODE_SETTING, enabled);
+		}
+		if (enabled) {
+			this.splitBanks();
+			this.enableIndependentOrders();
+			this.fitPt3EffectColumns();
+		}
+		this.patterns = [...this.patterns];
+		this.touchSongs();
+		const entry = this.recordHistory(
+			{
+				type: 'chipSettings.update',
+				label: enabled
+					? 'Turn on PT3 compatibility mode'
+					: 'Turn off PT3 compatibility mode',
+				affectedDomains: [
+					'chipSettings',
+					'songs',
+					'settings',
+					'patterns',
+					'patternOrder',
+					'instruments',
+					'tables'
+				]
+			},
+			[
+				this.createSetDiff(['songs'], before, this.songs),
+				this.createSetDiff(['settings'], beforeSettings, this.settings),
+				this.createSetDiff(['instruments'], beforeInstruments, this.instruments),
+				this.createSetDiff(['tables'], beforeTables, this.tables),
+				this.createSetDiff(['patternOrder'], patternOrder, this.patternOrder),
+				this.createSetDiff(['loopPointId'], loopPointId, this.loopPointId),
+				this.createSetDiff(
+					['patternOrderColors'],
+					patternOrderColors,
+					this.patternOrderColors
+				),
+				...this.diffPatterns(beforePatterns)
+			]
+		);
+		return entry !== null;
+	}
+
+	private pt3ActivationSettings(): Record<string, unknown> {
+		const isOneTickPerInterrupt = this.getTempo() * 24 === this.getInterruptFrequency() * 60;
+		return isOneTickPerInterrupt ? { ...this.settings, tempo: 0 } : this.settings;
+	}
+
+	private pt3State() {
+		return {
+			songs: this.songs,
+			patterns: this.patterns,
+			patternOrder: this.patternOrder,
+			tables: this.tables,
+			instruments: this.instruments,
+			settings: this.settings
+		};
+	}
+
+	private pt3StateWith(diffs: ProjectDiff[]) {
+		const draft = this.pt3State();
+		draft.patterns = this.patterns.map((patterns) => [...patterns]);
+		draft.settings = { ...this.settings };
+		if (diffs.some((diff) => diff.path[0] === 'songs')) {
+			draft.songs = this.cloneForHistory(this.songs);
+		}
+		ProjectDiffService.applyAll(draft, diffs);
+		return draft;
+	}
+
+	private newPt3Issue(diffs: ProjectDiff[], state: 'applied' | 'pending'): string | undefined {
+		const isPending = state === 'pending';
+		const after = getPt3CompatibilityIssues(
+			isPending ? this.pt3StateWith(diffs) : this.pt3State()
+		);
+		if (after.length === 0) return undefined;
+		const before = new Set(
+			getPt3CompatibilityIssues(
+				isPending ? this.pt3State() : this.pt3StateWith(ProjectDiffService.invertAll(diffs))
+			)
+		);
+		return after.find((issue) => !before.has(issue));
+	}
+
+	private acceptsPt3Edit(diffs: ProjectDiff[], state: 'applied' | 'pending'): boolean {
+		if (!this.pt3Mode) return true;
+		const issue = this.addsEffectColumn(diffs)
+			? 'Use one effect per channel in PT3 mode.'
+			: this.newPt3Issue(diffs, state);
+		if (!issue) return true;
+		if (state === 'applied') {
+			ProjectDiffService.applyAll(this, ProjectDiffService.invertAll(diffs));
+			this.bindPatternsToSongs();
+			this.touchSongs();
+		}
+		historyFeedbackStore.show(issue, 'blocked');
+		return false;
+	}
+
+	recordHistory(
+		metadata: ProjectHistoryMetadata,
+		diffs: ProjectDiff[],
+		state: 'applied' | 'pending' = 'applied'
+	): ProjectHistoryEntry | null {
+		if (undoRedoStore.isApplying || !this.acceptsPt3Edit(diffs, state)) return null;
 		const entry = ProjectHistoryEntryFactory.create(metadata, diffs);
 		if (entry) undoRedoStore.pushProjectEntry(entry);
 		return entry ?? null;
@@ -45,10 +441,12 @@ class ProjectStore {
 	recordCoalescedHistory(
 		key: string,
 		metadata: ProjectHistoryMetadata,
-		diffs: ProjectDiff[]
-	): void {
-		if (undoRedoStore.isApplying) return;
+		diffs: ProjectDiff[],
+		state: 'applied' | 'pending' = 'applied'
+	): boolean {
+		if (undoRedoStore.isApplying || !this.acceptsPt3Edit(diffs, state)) return false;
 		undoRedoStore.recordCoalescedProjectEntry(key, metadata, diffs);
+		return true;
 	}
 
 	applyHistoryEntry(entry: ProjectHistoryEntry, direction: 'undo' | 'redo'): void {
@@ -93,7 +491,9 @@ class ProjectStore {
 					after: next
 				};
 				if (ProjectDiffService.isNoOp(candidate)) continue;
-				diffs.push(this.createSetDiff(['patterns', songIndex, patternIndex], previous, next));
+				diffs.push(
+					this.createSetDiff(['patterns', songIndex, patternIndex], previous, next)
+				);
 			}
 		}
 		return diffs;
@@ -145,7 +545,10 @@ class ProjectStore {
 				firstSong && firstSong.interruptFrequency > 0 ? firstSong.interruptFrequency : 50,
 			defaultPatternLength: firstSong?.defaultPatternLength ?? DEFAULT_PATTERN_LENGTH
 		};
-		this.patterns = project.songs.map((song) => song.patterns);
+		this.patterns = project.songs.map((song) => {
+			if (isPt3Song(song)) movePt3EnvelopeSlides(song.patterns);
+			return song.patterns;
+		});
 		this.songs = project.songs;
 		this.patternOrder = project.patternOrder;
 		const maxLoop = Math.max(0, project.patternOrder.length - 1);
@@ -153,6 +556,12 @@ class ProjectStore {
 		this.patternOrderColors = project.patternOrderColors ?? {};
 		this.tables = project.tables;
 		this.instruments = project.instruments;
+		if (this.pt3Mode) renameDefaultItems(this, true);
+		this.splitBanks();
+		if (this.pt3Mode && this.songs.length > 1) this.enableIndependentOrders();
+		else for (const song of this.songs) song.sequence = undefined;
+		this.fitPt3EffectColumns();
+		this.touchSongs();
 	}
 
 	getCurrentProject(): Project {
@@ -173,13 +582,61 @@ class ProjectStore {
 	}
 
 	removeSong(index: number): void {
+		if (!this.songs[index]) return;
+		const wasPt3Mode = this.pt3Mode;
+		undoRedoStore.clear();
+		if (this.independentOrders) this.keepSongInfoWithout(index);
 		this.songs = this.songs.filter((_, i) => i !== index);
 		this.patterns = this.patterns.filter((_, i) => i !== index);
+		if (this.hasSongBanks) {
+			this.instruments = removeSongBank(this.instruments, index);
+			this.tables = removeSongBank(this.tables, index);
+		}
+		if (this.songs.length === 1) this.shareOnlySongData();
 		this.instruments = filterInstrumentsForActiveChipTypes(this.songs, this.instruments);
+		if (wasPt3Mode && !this.pt3Mode) renameDefaultItems(this, false);
 		channelMuteStore.removeChip(index);
 	}
 
+	private keepSongInfoWithout(removedIndex: number): void {
+		const [leader, ...others] = this.songs
+			.map((song, index) => ({ song, info: this.songInfo(index) }))
+			.filter((_, index) => index !== removedIndex);
+		if (!leader) return;
+		const { title, author } = leader.info;
+		this.settings = { ...this.settings, title, author };
+		leader.song.title = undefined;
+		leader.song.author = undefined;
+		for (const { song, info } of others) {
+			song.title = info.title === title ? undefined : info.title;
+			song.author = info.author === author ? undefined : info.author;
+		}
+	}
+
+	private shareOnlySongData(): void {
+		const [song] = this.songs;
+		if (song.sequence) {
+			const { patternOrder, loopPointId, patternOrderColors, initialSpeed } = song.sequence;
+			song.sequence = undefined;
+			this.patternOrder = patternOrder;
+			this.loopPointId = loopPointId;
+			this.patternOrderColors = patternOrderColors;
+			this.settings = { ...this.settings, initialSpeed };
+		}
+		if (this.hasSongBanks) {
+			this.instruments = shareSongBank(this.instruments);
+			this.tables = shareSongBank(this.tables);
+		}
+	}
+
+	canAddSong(chipType: string | undefined): boolean {
+		return !this.pt3Mode || (chipType === 'ay' && this.songs.length < MAX_PT3_SONGS);
+	}
+
 	addSong(song: Song): void {
+		if (!this.canAddSong(song.chipType)) return;
+		undoRedoStore.clear();
+		if (this.pt3Mode) song.setSetting(PT3_MODE_SETTING, true);
 		if (this.songs.length > 0 && this.songs[0].interruptFrequency > 0) {
 			song.interruptFrequency = this.songs[0].interruptFrequency;
 		}
@@ -199,6 +656,11 @@ class ProjectStore {
 		const nextIndex = this.songs.length;
 		this.songs = [...this.songs, song];
 		this.patterns = [...this.patterns.slice(0, nextIndex), song.patterns];
+		if (this.pt3Mode) {
+			this.splitBanks();
+			this.enableIndependentOrders();
+			this.fitPt3EffectColumns();
+		}
 		this.ensureDefaultInstrumentForChip(song.chipType);
 	}
 

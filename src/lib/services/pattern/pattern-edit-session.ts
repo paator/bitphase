@@ -3,7 +3,7 @@ import {
 	MAX_CHANNEL_EFFECT_COLUMNS,
 	MIN_CHANNEL_EFFECT_COLUMNS,
 	resolveChannelEffectColumnCount,
-	schemaHasChannelEffects
+	allowsEffectColumnChanges
 } from '../../chips/base/channel-effect-columns';
 import type {
 	ProjectDiff,
@@ -27,7 +27,7 @@ export interface PatternDocument {
 	songPatterns(): Pattern[][];
 	replaceSongPatterns(songIndex: number, patterns: Pattern[]): void;
 	record(metadata: ProjectHistoryMetadata, diffs: ProjectDiff[]): ProjectHistoryEntry | null;
-	recordCoalesced(key: string, metadata: ProjectHistoryMetadata, diffs: ProjectDiff[]): void;
+	recordCoalesced(key: string, metadata: ProjectHistoryMetadata, diffs: ProjectDiff[]): boolean | void;
 	setDiff(path: ProjectHistoryPath, before: unknown, after: unknown): ProjectDiff;
 	virtualChannelLayout(songIndex: number): VirtualChannelLayoutSnapshot;
 	applyVirtualChannelLayout(songIndex: number, layout: VirtualChannelLayoutSnapshot): void;
@@ -43,9 +43,9 @@ export function projectPatternDocument(): PatternDocument {
 	return {
 		songPatterns: () => projectStore.patterns,
 		replaceSongPatterns: (songIndex, patterns) => projectStore.updatePatterns(songIndex, patterns),
-		record: (metadata, diffs) => projectStore.recordHistory(metadata, diffs),
+		record: (metadata, diffs) => projectStore.recordHistory(metadata, diffs, 'pending'),
 		recordCoalesced: (key, metadata, diffs) =>
-			projectStore.recordCoalescedHistory(key, metadata, diffs),
+			projectStore.recordCoalescedHistory(key, metadata, diffs, 'pending'),
 		setDiff: (path, before, after) => projectStore.createSetDiff(path, before, after),
 		virtualChannelLayout(songIndex) {
 			const song = projectStore.songs[songIndex];
@@ -113,7 +113,7 @@ export function recordPatternReplacement(
 	selection: ProjectHistorySelection,
 	bulk = false,
 	label?: string
-): void {
+): boolean {
 	const metadata: ProjectHistoryMetadata = {
 		type: bulk ? 'pattern.bulkEdit' : 'pattern.edit',
 		label:
@@ -124,14 +124,13 @@ export function recordPatternReplacement(
 	};
 	const diffs = [document.setDiff(patternHistoryPath(songIndex, patterns, before), before, after)];
 	if (bulk) {
-		document.record(metadata, diffs);
-		return;
+		return document.record(metadata, diffs) !== null;
 	}
-	document.recordCoalesced(
+	return document.recordCoalesced(
 		`pattern.edit:${songIndex}:${before.id}:${selection.row ?? -1}:${selection.column ?? -1}`,
 		metadata,
 		diffs
-	);
+	) !== false;
 }
 
 export function commitPatternReplacements(
@@ -151,6 +150,7 @@ export function commitPatternReplacements(
 	}
 	if (diffs.length === 0) return null;
 	const entry = document.record(metadata, diffs);
+	if (!entry) return null;
 	document.replaceSongPatterns(songIndex, patterns);
 	return entry;
 }
@@ -193,7 +193,7 @@ export function changeEffectColumnCount(
 		selection: ProjectHistorySelection;
 	}
 ): Pattern[] | null {
-	if (!input.schema || !schemaHasChannelEffects(input.schema)) return null;
+	if (!input.schema || !allowsEffectColumnChanges(input.schema)) return null;
 	const channel = input.pattern.channels[input.channelIndex];
 	if (!channel) return null;
 	const currentCount = resolveChannelEffectColumnCount(channel);
@@ -231,12 +231,14 @@ function shiftPatternRowAcrossSongs(
 	rowIndex: number,
 	schemaForSong: (songIndex: number) => ChipSchema | undefined,
 	selection: ProjectHistorySelection,
-	mode: 'insert' | 'remove'
+	mode: 'insert' | 'remove',
+	keepSongIndex?: number
 ): boolean {
 	const beforePatterns = document.songPatterns().map((songPatterns) => [...songPatterns]);
 	const nextPatterns = beforePatterns.map((songPatterns) => [...songPatterns]);
 	const changedSongs: number[] = [];
 	for (let songIndex = 0; songIndex < beforePatterns.length; songIndex++) {
+		if (keepSongIndex !== undefined && songIndex !== keepSongIndex) continue;
 		const songPatterns = nextPatterns[songIndex] ?? [];
 		const pattern = songPatterns.find((item) => item.id === patternId);
 		if (!pattern) continue;
@@ -274,7 +276,8 @@ export function insertPatternRowAcrossSongs(
 	patternId: number,
 	rowIndex: number,
 	schemaForSong: (songIndex: number) => ChipSchema | undefined,
-	selection: ProjectHistorySelection
+	selection: ProjectHistorySelection,
+	keepSongIndex?: number
 ): boolean {
 	return shiftPatternRowAcrossSongs(
 		document,
@@ -282,7 +285,8 @@ export function insertPatternRowAcrossSongs(
 		rowIndex,
 		schemaForSong,
 		selection,
-		'insert'
+		'insert',
+		keepSongIndex
 	);
 }
 
@@ -291,7 +295,8 @@ export function removePatternRowAcrossSongs(
 	patternId: number,
 	rowIndex: number,
 	schemaForSong: (songIndex: number) => ChipSchema | undefined,
-	selection: ProjectHistorySelection
+	selection: ProjectHistorySelection,
+	keepSongIndex?: number
 ): boolean {
 	return shiftPatternRowAcrossSongs(
 		document,
@@ -299,7 +304,8 @@ export function removePatternRowAcrossSongs(
 		rowIndex,
 		schemaForSong,
 		selection,
-		'remove'
+		'remove',
+		keepSongIndex
 	);
 }
 

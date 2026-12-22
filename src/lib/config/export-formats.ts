@@ -1,6 +1,7 @@
 import type { MenuItem } from '../components/Menu/types';
 import type { Project } from '../models/project';
 import type { ChipConfiguration } from '../services/file/chip-configuration';
+import { canExportPt3, exportToPt3 } from '../services/file/modules/pt3-export';
 import { canExportPsg, canExportPsgZip, exportToPSG } from '../services/file/ay/psg-export';
 import { canExportSndh, exportToSNDH } from '../services/file/ay/sndh-export';
 import { canExportTaym, canExportTaymZip, exportToTaym } from '../services/file/taym/taym-export';
@@ -25,6 +26,7 @@ export interface ExportFormat {
 	label: string;
 	action: string;
 	isAvailable: (config: ChipConfiguration) => boolean;
+	storesLoop?: boolean;
 	run: (request: ExportRequest) => Promise<void>;
 }
 
@@ -59,8 +61,15 @@ function runTap(request: ExportRequest): Promise<void> {
 
 const EXPORT_FORMATS: readonly ExportFormat[] = [
 	{ id: 'wav', label: 'WAV', action: 'export-wav', isAvailable: () => true, run: runWav },
+	{
+		id: 'pt3',
+		label: 'PT3',
+		action: 'export-pt3',
+		isAvailable: canExportPt3,
+		run: ({ project, onProgress, abortSignal }) => exportToPt3(project, onProgress, abortSignal)
+	},
 	{ id: 'psg', label: 'PSG', action: 'export-psg', isAvailable: canExportPsg, run: runPsg },
-	{ id: 'taym', label: 'TAYM', action: 'export-taym', isAvailable: canExportTaym, run: runTaym },
+	{ id: 'taym', label: 'TAYM', action: 'export-taym', isAvailable: canExportTaym, storesLoop: true, run: runTaym },
 	{
 		id: 'psg-zip',
 		label: 'PSG (ZIP)',
@@ -73,12 +82,13 @@ const EXPORT_FORMATS: readonly ExportFormat[] = [
 		label: 'TAYM (ZIP)',
 		action: 'export-taym-zip',
 		isAvailable: canExportTaymZip,
+		storesLoop: true,
 		run: runTaym
 	},
 	{ id: 'sndh', label: 'SNDH', action: 'export-sndh', isAvailable: canExportSndh, run: runSndh },
-	{ id: 'vgm', label: 'VGM', action: 'export-vgm', isAvailable: canExportVgm, run: runVgm },
+	{ id: 'vgm', label: 'VGM', action: 'export-vgm', isAvailable: canExportVgm, storesLoop: true, run: runVgm },
 	{ id: 'nsf', label: 'NSF', action: 'export-nsf', isAvailable: canExportNsf, run: runNsf },
-	{ id: 'tap', label: 'TAP', action: 'export-tap', isAvailable: canExportTap, run: runTap }
+	{ id: 'tap', label: 'TAP', action: 'export-tap', isAvailable: canExportTap, storesLoop: true, run: runTap }
 ];
 
 export function getAvailableExportFormats(config: ChipConfiguration): ExportFormat[] {

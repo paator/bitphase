@@ -21,29 +21,42 @@ import { editorStateStore } from '../../stores/editor-state.svelte';
 import { loadDemoProject } from '../../config/demo-songs';
 import type { Chip } from '../../chips/types';
 import { getChipByType } from '../../chips/registry';
-import { chipTypeFromNewSongAction } from '../../config/app-menu';
+import { ACTION_CHECK_FOR_UPDATES, chipTypeFromNewSongAction } from '../../config/app-menu';
 import { getExportFormatByAction } from '../../config/export-formats';
 import type { MenuActionContext } from './menu-action-context';
+import { historyFeedbackStore } from '../../stores/history-feedback.svelte';
 import { projectStore } from '../../stores/project.svelte';
 import { settingsStore } from '../../stores/settings.svelte';
 import { pianoRollConflictStore } from '../../stores/piano-roll-conflicts.svelte';
+import { hasInexactLoop } from '../playback/project-sequences';
 import { SongTransposeService } from '../song/song-transpose-service';
+import { instrumentIdLabel } from '../../utils/instrument-id';
 import { filterInstrumentsForChip } from '../instrument/instrument-filter';
 
 async function createNewSongFromMenu(ctx: MenuActionContext, chip: Chip): Promise<void> {
+	if (!projectStore.canAddSong(chip.type)) {
+		historyFeedbackStore.show('PT3 mode allows up to three AY songs.', 'blocked');
+		return;
+	}
 	ctx.container.audioService.stop();
 	const project = ctx.getCurrentProject();
 	const newSong = await ctx.projectService.createNewSong(chip, project.songs);
 	newSong.defaultPatternLength = projectStore.getDefaultPatternLength();
-	if (project.patternOrder.length > 0) {
+	const { patternOrder } = projectStore.orderForSong(0);
+	if (patternOrder.length > 0) {
 		const refPatterns = project.songs[0]?.patterns ?? [];
 		const schema = chip.schema;
-		const uniquePatternIds = [...new Set(project.patternOrder)];
+		const uniquePatternIds = [...new Set(patternOrder)];
 		newSong.patterns = uniquePatternIds.map((id) => {
 			const refPattern = refPatterns.find((p) => p.id === id);
 			const length = refPattern?.length ?? newSong.defaultPatternLength;
 			return new Pattern(id, length, schema);
 		});
+	}
+	if (!projectStore.canAddSong(chip.type)) {
+		ctx.container.audioService.removeChipProcessor(project.songs.length);
+		ctx.syncChipProcessors();
+		return;
 	}
 	ctx.addSong(newSong);
 	ctx.resetPatternEditor();
@@ -121,13 +134,17 @@ export function createMenuActionHandler(ctx: MenuActionContext) {
 				const index = data.songIndex;
 				if (index < 0 || index >= ctx.getSongsLength()) return;
 				const confirmed = await ctx.open(ctx.modals.confirm, {
-					message: `Remove song (${index + 1})? This cannot be undone.`
+					message: projectStore.hasSongBanks
+						? `Remove AY ${index + 1} with its patterns, instruments, and ornaments? This cannot be undone.`
+						: `Remove song (${index + 1})? This cannot be undone.`
 				});
 				if (!confirmed) return;
 				ctx.container.audioService.stop();
 				ctx.removeSong(index);
+				const activeIndex = ctx.getActiveSongIndex();
+				const nextIndex = index < activeIndex ? activeIndex - 1 : activeIndex;
 				ctx.setActiveSongIndex(
-					Math.min(ctx.getActiveSongIndex(), Math.max(0, ctx.getSongsLength() - 1))
+					Math.min(nextIndex, Math.max(0, ctx.getSongsLength() - 1))
 				);
 				ctx.resetPatternEditor();
 				return;
@@ -165,7 +182,12 @@ export function createMenuActionHandler(ctx: MenuActionContext) {
 			}
 
 			if (data.action === 'documentation') {
-				window.open('/docs/', '_blank', 'noopener,noreferrer');
+				await ctx.openDocumentation();
+				return;
+			}
+
+			if (data.action === ACTION_CHECK_FOR_UPDATES) {
+				await ctx.checkForUpdates();
 				return;
 			}
 
@@ -199,9 +221,10 @@ export function createMenuActionHandler(ctx: MenuActionContext) {
 				if (!canRunPatternEditCommand(data.action, currentPatternEditTarget())) return;
 				const song = ctx.getCurrentProject().songs[ctx.getActiveSongIndex()];
 				const chipType = song?.chipType ?? '';
-				const instruments = filterInstrumentsForChip(projectStore.instruments, chipType).map(
+				const instruments = filterInstrumentsForChip(projectStore.bankInstruments, chipType).map(
 					(instrument) => ({
 						id: instrument.id,
+						label: instrumentIdLabel(instrument.id, projectStore.pt3Mode),
 						name: instrument.name,
 						color: instrument.color
 					})
@@ -269,6 +292,12 @@ export function createMenuActionHandler(ctx: MenuActionContext) {
 					wavSettings,
 					tapSettings
 				});
+				if (exportFormat.storesLoop && hasInexactLoop(currentProject)) {
+					historyFeedbackStore.show(
+						'The AY orders have different lengths and don’t line up again soon enough, so some AYs jump when the file loops.',
+						'notice'
+					);
+				}
 				return;
 			}
 

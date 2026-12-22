@@ -3,6 +3,7 @@ import { createAudioSlot } from './audio-slot-registry.js';
 import {
 	leaderPatternLengthFromSlots,
 	runSharedTimelineQuantum,
+	synchronizeIndependentTimelines,
 	sortPlaySlotsForQuantum
 } from '../tracker/shared-playback-orchestrator.js';
 import './builtin-audio-slots.js';
@@ -13,6 +14,7 @@ class BitphaseAudioProcessor extends AudioWorkletProcessor {
 		this.slots = [];
 		this.sharedTimeline = null;
 		this._songEndAnnounced = false;
+		this.startedSlots = new Set();
 		this.port.onmessage = (event) => this.onPortMessage(event);
 	}
 
@@ -31,6 +33,7 @@ class BitphaseAudioProcessor extends AudioWorkletProcessor {
 		const data = event.data ?? {};
 		if (data.type === 'dispose_mixer') {
 			this.slots = [];
+			this.startedSlots.clear();
 			this.sharedTimeline = null;
 			return;
 		}
@@ -61,8 +64,32 @@ class BitphaseAudioProcessor extends AudioWorkletProcessor {
 
 		const slot = this.slots[chipIndex];
 		if (!slot) return;
+		if (data.type === 'update_order' && data.independent !== undefined) {
+			this.setIndependentTimeline(slot, data.independent);
+		}
+		if (data.type === 'stop') this.startedSlots.delete(slot);
+		else if (typeof data.type === 'string' && data.type.startsWith('play')) {
+			this.startedSlots.add(slot);
+		}
 		const { chipIndex: _ci, slotKind: _sk, ...payload } = data;
 		slot.handleMessage(payload);
+	}
+
+	setIndependentTimeline(slot, independent) {
+		const state = slot.state;
+		if (!state || state.timeline.independent === independent) return;
+		if (independent) {
+			state.timeline = Object.assign(new SongTimeline(), state.timeline, {
+				independent: true
+			});
+			return;
+		}
+		if (!this.sharedTimeline) return;
+		Object.assign(this.sharedTimeline, state.timeline, {
+			independent: false,
+			loopRegion: null
+		});
+		state.timeline = this.sharedTimeline;
 	}
 
 	process(_inputs, outputs, _parameters) {
@@ -90,16 +117,34 @@ class BitphaseAudioProcessor extends AudioWorkletProcessor {
 		const outputSlots = anyPreview
 			? []
 			: active.filter((s) => s.shouldAccumulateStereoOutput());
-		const quantumSlots = sortPlaySlotsForQuantum(playSlots);
-		const leaderLen = leaderPatternLengthFromSlots(slots.filter(Boolean));
+		const independentSlots = slots.filter((s) => s?.state?.timeline?.independent);
+		const lanesHeld = synchronizeIndependentTimelines(independentSlots, this.startedSlots);
+		const groups = new Map();
+		for (const slot of slots.filter(Boolean)) {
+			const timeline = slot.state?.timeline ?? tl;
+			const group = groups.get(timeline) ?? { timeline, slots: [], playing: [] };
+			group.slots.push(slot);
+			if (playSlots.includes(slot) && !(timeline.independent && lanesHeld)) {
+				group.playing.push(slot);
+			}
+			groups.set(timeline, group);
+		}
+		const timelines = [...groups.values()].map(({ timeline, slots, playing }) => ({
+			timeline,
+			slots,
+			playing: sortPlaySlotsForQuantum(playing),
+			leaderLength: leaderPatternLengthFromSlots(slots)
+		}));
 		let playbackHalted = false;
 
-		const timelineActive = !anyPreview && playSlots.length > 0;
 		for (let i = 0; i < numSamples; i++) {
-			if (timelineActive || (!anyPreview && tl.songEnded)) {
-				tl.tickAccumulator += tl.tickStep;
-			} else if (!anyPreview && tl.tickAccumulator > 1) {
-				tl.tickAccumulator = 1;
+			for (const { timeline, playing } of timelines) {
+				if (timeline.independent && lanesHeld) continue;
+				if (playing.length > 0 || (!anyPreview && timeline.songEnded)) {
+					timeline.tickAccumulator += timeline.tickStep;
+				} else if (!anyPreview && timeline.tickAccumulator > 1) {
+					timeline.tickAccumulator = 1;
+				}
 			}
 			const mix = { l: 0, r: 0 };
 
@@ -110,17 +155,33 @@ class BitphaseAudioProcessor extends AudioWorkletProcessor {
 						s.accumulateStereoOutput(i, mix);
 					}
 				}
-			} else if (!playbackHalted && tl.songEnded && tl.tickAccumulator >= 1.0) {
+			} else if (
+				!playbackHalted &&
+				timelines.length > 0 &&
+				timelines.every(
+					({ timeline }) => timeline.songEnded && timeline.tickAccumulator >= 1.0
+				)
+			) {
 				playbackHalted = true;
 				this.announceSongEnd(slots);
-			} else if (!playbackHalted && playSlots.length > 0 && tl.tickAccumulator >= 1.0) {
-				this._songEndAnnounced = false;
-				runSharedTimelineQuantum(quantumSlots, slots.filter(Boolean), tl, leaderLen);
-				tl.tickAccumulator -= 1.0;
+			} else if (!playbackHalted) {
+				for (const { timeline, slots: laneSlots, playing, leaderLength } of timelines) {
+					if (
+						timeline.songEnded ||
+						playing.length === 0 ||
+						timeline.tickAccumulator < 1.0
+					)
+						continue;
+					this._songEndAnnounced = false;
+					runSharedTimelineQuantum(playing, laneSlots, timeline, leaderLength);
+					timeline.tickAccumulator -= 1.0;
+				}
 			}
 
 			if (!anyPreview && !playbackHalted) {
 				for (const s of outputSlots) {
+					const timeline = s.state?.timeline;
+					if (timeline?.independent && timeline.songEnded) continue;
 					s.accumulateStereoOutput(i, mix);
 				}
 			}

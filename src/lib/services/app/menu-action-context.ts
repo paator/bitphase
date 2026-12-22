@@ -47,5 +47,7 @@ export interface MenuActionContext {
 	resetPatternEditor: () => void;
 	syncChipProcessors: () => void;
 	toggleExpandPanel: () => void;
+	checkForUpdates: () => Promise<void>;
+	openDocumentation: () => Promise<void>;
 	runPatternEditCommand: (action: string) => void;
 }

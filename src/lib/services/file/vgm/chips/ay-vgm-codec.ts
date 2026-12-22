@@ -1,3 +1,4 @@
+import { itemsForSong } from '../../../../utils/song-bank';
 import type { Song } from '../../../../models/song';
 import {
 	convertRegisterStateToAYRegisters,
@@ -12,7 +13,7 @@ import {
 } from '../../ay/ay-export-utils';
 import type { PsgExportModules, SongCaptureResult } from '../../ay/psg-export';
 import type { VgmHeaderChip } from '../vgm-encoder';
-import { ayIsYmChip, ayStMixing } from '../../../../chips/ay/song-settings';
+import { PT3_MODE_SETTING, ayIsYmChip, ayStMixing } from '../../../../chips/ay/song-settings';
 import {
 	appendAyWrite,
 	resolveVgmAyType,
@@ -225,9 +226,10 @@ export class AyVgmCodec extends PatternFollowingVgmCodec<
 			? new modules.AyumiState(layout.totalChannelCount, sharedTimeline)
 			: new modules.AyumiState(layout.totalChannelCount);
 
+		state.pt3Mode = song.getSetting(PT3_MODE_SETTING) === true;
 		state.setTuningTable(song.tuningTable);
 		state.setInstruments(lane.instruments);
-		state.setTables(project.tables);
+		state.setTables(itemsForSong(project.tables, lane.songIndex));
 		if (typeof state.setChipVariant === 'function') {
 			state.setChipVariant(isYm ? 'YM' : 'AY');
 		}

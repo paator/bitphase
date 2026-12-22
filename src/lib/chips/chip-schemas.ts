@@ -5,9 +5,15 @@ import { NES_CHIP_SCHEMA } from './nes/schema';
 import { SAA_CHIP_SCHEMA } from './saa/schema';
 
 const CHIP_SCHEMAS = {
-	ay: AY_CHIP_SCHEMA,
-	nes: NES_CHIP_SCHEMA,
-	saa: SAA_CHIP_SCHEMA
+	get ay() {
+		return AY_CHIP_SCHEMA;
+	},
+	get nes() {
+		return NES_CHIP_SCHEMA;
+	},
+	get saa() {
+		return SAA_CHIP_SCHEMA;
+	}
 } satisfies Record<ChipType, ChipSchema>;
 
 export function schemaForChip(chipType: string | undefined | null): ChipSchema {

@@ -340,13 +340,13 @@ describe('Channel effect interactions', () => {
 	});
 
 	describe('instrument position and table position', () => {
-		it('effect 4 (instrument position) sets instrumentPositions immediately', () => {
+		it('effect 4 (instrument position) sets instrumentPositions', () => {
 			state.instrumentPositions[0] = 0;
 
 			const row = makeRow(4, 2, [
 				{ effect: EffectAlgorithms.SAMPLE_POSITION, delay: 0, parameter: 0x0a }
 			]);
-			proc._processEffects(0, row);
+			proc._applyInstrumentPosition(0, row);
 
 			expect(state.instrumentPositions[0]).toBe(10);
 		});
@@ -885,7 +885,7 @@ describe('Processing order', () => {
 		expect(callOrder.indexOf('arpeggio')).toBeLessThan(callOrder.indexOf('effectTables'));
 	});
 
-	it('envelope: arpeggio runs before effect table, slide runs before vibrato', () => {
+	it('envelope: movement effects run after the period is written, then the effect table advances', () => {
 		const state = createState();
 		const driver = new AYAudioDriver();
 		state.setInstruments(legacyInstruments([]));
@@ -898,6 +898,7 @@ describe('Processing order', () => {
 		const origVib = driver.processEnvelopeVibrato.bind(driver);
 		const origPort = driver.processEnvelopePortamento.bind(driver);
 		const origOnOff = driver.processEnvelopeOnOff.bind(driver);
+		const origWrite = driver.updateEnvelopeWithSlide.bind(driver);
 
 		driver.processEnvelopeArpeggio = (s: typeof state) => { callOrder.push('arpeggio'); origArp(s); };
 		driver.processEnvelopeEffectTable = (s: typeof state) => { callOrder.push('effectTable'); origET(s); };
@@ -905,14 +906,20 @@ describe('Processing order', () => {
 		driver.processEnvelopePortamento = (s: typeof state) => { callOrder.push('portamento'); origPort(s); };
 		driver.processEnvelopeVibrato = (s: typeof state) => { callOrder.push('vibrato'); origVib(s); };
 		driver.processEnvelopeOnOff = (s: typeof state) => { callOrder.push('onOff'); origOnOff(s); };
+		driver.updateEnvelopeWithSlide = (s: typeof state, r: any) => { callOrder.push('writePeriod'); origWrite(s, r); };
 
 		const registerState = createRegisterState();
 		driver.processInstruments(state, registerState);
 
-		expect(callOrder.indexOf('arpeggio')).toBeLessThan(callOrder.indexOf('effectTable'));
-		expect(callOrder.indexOf('slide')).toBeLessThan(callOrder.indexOf('vibrato'));
-		expect(callOrder.indexOf('portamento')).toBeLessThan(callOrder.indexOf('vibrato'));
-		expect(callOrder.indexOf('vibrato')).toBeLessThan(callOrder.indexOf('onOff'));
+		expect(callOrder.filter((step) => step !== 'onOff')).toEqual([
+			'arpeggio',
+			'writePeriod',
+			'vibrato',
+			'slide',
+			'portamento',
+			'effectTable'
+		]);
+		expect(callOrder.indexOf('onOff')).toBeLessThan(callOrder.indexOf('writePeriod'));
 	});
 
 	it('channel and envelope have matching relative order', () => {

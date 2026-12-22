@@ -81,10 +81,11 @@
 		{
 			code: '4',
 			name: 'Instrument Position',
-			description: 'Sets the starting row within the instrument (4.XY).',
+			description:
+				'Starts the instrument from a given tick (4.XY). Every macro moves to that tick, using its own length and loop.',
 			format: '4.XY',
-			parameter: 'XY - instrument row index to start from (00-FF)',
-			example: '4.05 - start instrument from row 5'
+			parameter: 'XY - instrument tick to start from (00-FF)',
+			example: '4.05 - start instrument from tick 5'
 		},
 		{
 			code: '5',

@@ -34,7 +34,7 @@ const GENERAL_EFFECT_HINTS: Record<number, EffectStatusHint> = {
 		name: 'Portamento',
 		params: 'X: delay; YZ: speed'
 	},
-	4: { format: '4.XY', name: 'Instrument Position', params: 'XY: row' },
+	4: { format: '4.XY', name: 'Instrument Position', params: 'XY: tick' },
 	5: { format: '5.XY', name: 'Table Position', params: 'XY: row' },
 	6: { format: '6.XY', name: 'On/Off', params: 'X: on; Y: off' },
 	7: { format: '7.XY', name: 'Note Delay', params: 'XY: ticks' },
@@ -92,12 +92,15 @@ function usesTableSyntax(effect: EffectLike): boolean {
 	return effect.tableIndex !== undefined && effect.tableIndex >= 0;
 }
 
-export function describeGeneralEffect(effect: EffectLike): string | null {
+export function describeGeneralEffect(
+	effect: EffectLike,
+	mapHint?: (hint: EffectStatusHint) => EffectStatusHint
+): string | null {
 	if (PatternEffectHandling.isEmptyEffect(effect)) return null;
 	const hint = usesTableSyntax(effect)
 		? (GENERAL_TABLE_HINTS[effect.effect] ?? GENERAL_EFFECT_HINTS[effect.effect])
 		: GENERAL_EFFECT_HINTS[effect.effect];
-	return hint ? formatEffectStatusHint(hint) : null;
+	return hint ? formatEffectStatusHint(mapHint ? mapHint(hint) : hint) : null;
 }
 
 export function describePatternEffect(

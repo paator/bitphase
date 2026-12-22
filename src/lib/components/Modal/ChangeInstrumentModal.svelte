@@ -7,6 +7,7 @@
 
 	interface InstrumentChoice {
 		id: string;
+		label?: string;
 		name: string;
 		color?: string;
 	}
@@ -33,7 +34,7 @@
 		const needle = query.trim().toLowerCase();
 		if (!needle) return list;
 		return list.filter((choice) => {
-			const label = choice.id === NONE_ID ? '..' : choice.id;
+			const label = choice.id === NONE_ID ? '..' : (choice.label ?? choice.id);
 			return (
 				label.toLowerCase().includes(needle) || choice.name.toLowerCase().includes(needle)
 			);
@@ -148,7 +149,7 @@
 								? 'text-[var(--color-app-on-primary)]'
 								: 'text-[var(--color-app-text-primary)]'
 						]}>
-						{choice.id === NONE_ID ? '..' : choice.id}
+						{choice.id === NONE_ID ? '..' : (choice.label ?? choice.id)}
 					</span>
 					<span
 						class={[

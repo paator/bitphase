@@ -30,6 +30,7 @@ export type PianoLaneCodecLane = Pick<
 
 export interface PianoLaneCodecContext {
 	envelopeAsNote: boolean;
+	excludedEffectCommands?: readonly string[];
 	tuningTable?: readonly number[];
 }
 
@@ -146,12 +147,16 @@ export class EnvelopeNoteLaneCodec implements PianoLaneCodec<number> {
 export class EffectLaneCodec implements PianoLaneCodec<Record<string, unknown> | null> {
 	readonly maxLength = PIANO_EFFECT_INPUT_LENGTH;
 
+	constructor(private readonly excludedCommands: readonly string[] = []) {}
+
 	clamp(text: string): string {
 		return clampPianoEffectInput(text);
 	}
 
 	parse(text: string): Record<string, unknown> | null | undefined {
-		const value = pianoEffectInputValue(this.clamp(text));
+		const command = this.clamp(text);
+		if (this.excludedCommands.includes(command[0])) return undefined;
+		const value = pianoEffectInputValue(command);
 		if (!value) return value;
 		return {
 			effect: value.effect,
@@ -205,6 +210,6 @@ export function pianoLaneCodec(
 	context: PianoLaneCodecContext
 ): PianoLaneCodec | null {
 	if (!lane) return null;
-	if (lane.kind === 'effect') return new EffectLaneCodec();
+	if (lane.kind === 'effect') return new EffectLaneCodec(context.excludedEffectCommands);
 	return laneValueIsTyped(lane) ? typedLaneCodec(lane, context) : null;
 }

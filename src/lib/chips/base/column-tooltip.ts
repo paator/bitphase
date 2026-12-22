@@ -29,6 +29,7 @@ export type PatternFieldTooltipContext = {
 	instruments?: readonly { id: string; name: string }[];
 	asHex?: boolean;
 	describeEffect?: ChipEditorHints['describeEffect'];
+	displayEffect?: ChipEditorHints['displayEffect'];
 };
 
 const TABLE_PREVIEW_LIMIT = 48;
@@ -46,7 +47,8 @@ function humanizeFieldKey(fieldKey: string): string {
 export function patternFieldName(schema: ChipSchema, fieldKey: string): string {
 	const effectLabel = getChannelEffectColumnLabel(fieldKey);
 	if (effectLabel) return effectLabel;
-	return humanizeFieldKey(resolveSchemaField(schema, fieldKey)?.key ?? fieldKey);
+	const field = resolveSchemaField(schema, fieldKey);
+	return field?.label ?? humanizeFieldKey(field?.key ?? fieldKey);
 }
 
 function patternFieldAccent(color: string | undefined): string {
@@ -55,9 +57,13 @@ function patternFieldAccent(color: string | undefined): string {
 	return `var(--color-${kebab})`;
 }
 
-function formatCellValue(field: ChipField, value: unknown): string {
+function formatCellValue(
+	field: ChipField,
+	value: unknown,
+	displayEffect: ChipEditorHints['displayEffect']
+): string {
 	if (fieldStoresEffect(field, field.key)) {
-		return EffectField.formatValue(value) ?? '....';
+		return EffectField.formatValue(displayEffect?.(value) ?? value) ?? '....';
 	}
 	if (field.type === 'note') {
 		if (value && typeof value === 'object' && 'name' in value && 'octave' in value) {
@@ -138,7 +144,7 @@ export function patternFieldTooltip(
 	return {
 		label: patternFieldName(schema, fieldKey),
 		accentColor: patternFieldAccent(field?.color),
-		value: field ? formatCellValue(field, value) : undefined,
+		value: field ? formatCellValue(field, value, context?.displayEffect) : undefined,
 		...(detail ? { detail } : {})
 	};
 }

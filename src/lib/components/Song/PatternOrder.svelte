@@ -21,9 +21,13 @@
 	import { PATTERN_EDITOR_CONSTANTS } from './types';
 
 	interface Props {
+		songIndex?: number;
+		laneCount?: number;
+		isActive?: boolean;
 		currentPatternOrderIndex: number;
 		selectedRow: number;
 		lineHeight?: number;
+		onActivate?: () => void;
 		onPatternSelect?: (index: number, immediate?: boolean) => void;
 		onMakeUnique?: (index: number) => void;
 		onPatternOrderEdited?: () => void;
@@ -32,18 +36,41 @@
 	let {
 		currentPatternOrderIndex = $bindable(),
 		selectedRow = $bindable(),
+		songIndex = 0,
+		laneCount = 1,
+		isActive = true,
+		onActivate,
 		onPatternSelect,
 		onMakeUnique,
 		onPatternOrderEdited
 	}: Props = $props();
 
-	const patternOrder = $derived(projectStore.patternOrder);
-	const patternOrderColors = $derived(projectStore.patternOrderColors);
-	const loopPointId = $derived(projectStore.loopPointId);
+	const independent = $derived(projectStore.independentOrders);
+	const order = {
+		get patternOrder() { return projectStore.orderForSong(songIndex).patternOrder; },
+		set patternOrder(value: number[]) { projectStore.setSongOrderField(songIndex, 'patternOrder', value); },
+		get loopPointId() { return projectStore.orderForSong(songIndex).loopPointId; },
+		set loopPointId(value: number) { projectStore.setSongOrderField(songIndex, 'loopPointId', value); },
+		get patternOrderColors() { return projectStore.orderForSong(songIndex).patternOrderColors; },
+		set patternOrderColors(value: Record<number, string>) {
+			projectStore.setSongOrderField(songIndex, 'patternOrderColors', value);
+		}
+	};
+	const patternOrder = $derived(order.patternOrder);
+	const patternOrderColors = $derived(order.patternOrderColors);
+	const loopPointId = $derived(order.loopPointId);
+	const lanePatterns = $derived(
+		independent ? [projectStore.patterns[songIndex] ?? []] : projectStore.patterns
+	);
+	const laneSongs = $derived(independent ? [projectStore.songs[songIndex]] : projectStore.songs);
+	const orderPath = (key: string) => independent ? ['songs', songIndex, 'sequence', key] : [key];
+	function updateLanePatterns(index: number, patterns: Pattern[]): void {
+		projectStore.updatePatterns(independent ? songIndex : index, patterns);
+	}
 
 	const patternsRecord = $derived.by(() => {
 		const record: Record<number, Pattern> = {};
-		for (const songPatterns of projectStore.patterns) {
+		for (const songPatterns of lanePatterns) {
 			for (const pattern of songPatterns) {
 				record[pattern.id] = pattern;
 			}
@@ -52,9 +79,11 @@
 	});
 
 	const FONT_SIZE = 14;
+	const isLane = $derived(laneCount > 1);
 	const CELL_WIDTH = 32;
 	const CELL_HEIGHT = 28;
 	const PADDING = 12;
+	const padding = $derived(isLane && songIndex > 0 ? 0 : PADDING);
 	const FADE_HEIGHT = 30;
 	const BUTTON_SIZE = 22;
 	const BUTTON_SPACING = 2;
@@ -63,7 +92,13 @@
 	let containerDiv: HTMLDivElement;
 	let canvas: HTMLCanvasElement;
 	let ctx: CanvasRenderingContext2D;
-	const canvasWidth = CELL_WIDTH + PADDING * 2 + BUTTON_COLUMN_WIDTH + BUTTON_SPACING;
+	const laneWidth = $derived(padding + CELL_WIDTH);
+	const lanesAfter = $derived(isLane ? laneCount - 1 - songIndex : 0);
+	const canvasWidth = $derived(
+		lanesAfter > 0
+			? laneWidth
+			: laneWidth + BUTTON_SPACING + BUTTON_COLUMN_WIDTH + PADDING
+	);
 	let canvasHeight = $state(PATTERN_EDITOR_CONSTANTS.DEFAULT_CANVAS_HEIGHT);
 
 	let COLORS = $state(getPatternOrderColors());
@@ -133,6 +168,12 @@
 		}
 	});
 
+	$effect(() => {
+		if (isActive) return;
+		editingPatternIndex = null;
+		editingPatternValue = '';
+	});
+
 	function setupCanvas(): void {
 		setupCanvasUtil({
 			canvas,
@@ -154,7 +195,7 @@
 			fontSize: FONT_SIZE,
 			cellWidth: CELL_WIDTH,
 			cellHeight: CELL_HEIGHT,
-			padding: PADDING
+			padding
 		});
 	}
 
@@ -228,7 +269,7 @@
 			if (key < removedIndex) next[key] = patternOrderColors[key];
 			else if (key > removedIndex) next[key - 1] = patternOrderColors[key];
 		}
-		projectStore.patternOrderColors = next;
+		order.patternOrderColors = next;
 	}
 
 	function shiftColorsAfterAdd(insertedIndex: number): void {
@@ -237,7 +278,7 @@
 			if (key < insertedIndex) next[key] = patternOrderColors[key];
 			else next[key + 1] = patternOrderColors[key];
 		}
-		projectStore.patternOrderColors = next;
+		order.patternOrderColors = next;
 	}
 
 	function moveColor(fromIndex: number, toIndex: number): void {
@@ -255,36 +296,36 @@
 			next[target] = patternOrderColors[key];
 		}
 		if (saved !== undefined) next[toIndex] = saved;
-		projectStore.patternOrderColors = next;
+		order.patternOrderColors = next;
 	}
 
 	function adjustLoopPointAfterRemove(removedIndex: number, newLength: number): void {
-		const lp = projectStore.loopPointId;
+		const lp = order.loopPointId;
 		if (lp < removedIndex) return;
 		if (lp > removedIndex) {
-			projectStore.loopPointId = lp - 1;
+			order.loopPointId = lp - 1;
 			return;
 		}
-		projectStore.loopPointId = Math.min(removedIndex, Math.max(0, newLength - 1));
+		order.loopPointId = Math.min(removedIndex, Math.max(0, newLength - 1));
 	}
 
 	function adjustLoopPointAfterAdd(insertedIndex: number): void {
-		if (projectStore.loopPointId >= insertedIndex) {
-			projectStore.loopPointId++;
+		if (order.loopPointId >= insertedIndex) {
+			order.loopPointId++;
 		}
 	}
 
 	function adjustLoopPointAfterMove(fromIndex: number, toIndex: number): void {
 		if (fromIndex === toIndex) return;
-		const lp = projectStore.loopPointId;
+		const lp = order.loopPointId;
 		if (lp === fromIndex) {
-			projectStore.loopPointId = toIndex;
+			order.loopPointId = toIndex;
 			return;
 		}
 		if (fromIndex < toIndex) {
-			if (lp > fromIndex && lp <= toIndex) projectStore.loopPointId = lp - 1;
+			if (lp > fromIndex && lp <= toIndex) order.loopPointId = lp - 1;
 		} else if (lp >= toIndex && lp < fromIndex) {
-			projectStore.loopPointId = lp + 1;
+			order.loopPointId = lp + 1;
 		}
 	}
 
@@ -305,31 +346,31 @@
 			loopPointId?: number;
 			patternOrderColors?: Record<number, string>;
 		}
-	): void {
+	) {
 		const diffs: ProjectDiff[] = [];
 		if (before.patterns) {
 			diffs.push(...projectStore.diffPatterns(before.patterns));
 		}
 		if (before.patternOrder) {
 			diffs.push(
-				projectStore.createSetDiff(['patternOrder'], before.patternOrder, projectStore.patternOrder)
+				projectStore.createSetDiff(orderPath('patternOrder'), before.patternOrder, order.patternOrder)
 			);
 		}
 		if (before.loopPointId !== undefined) {
 			diffs.push(
-				projectStore.createSetDiff(['loopPointId'], before.loopPointId, projectStore.loopPointId)
+				projectStore.createSetDiff(orderPath('loopPointId'), before.loopPointId, order.loopPointId)
 			);
 		}
 		if (before.patternOrderColors) {
 			diffs.push(
 				projectStore.createSetDiff(
-					['patternOrderColors'],
+					orderPath('patternOrderColors'),
 					before.patternOrderColors,
-					projectStore.patternOrderColors
+					order.patternOrderColors
 				)
 			);
 		}
-		projectStore.recordHistory({ type, label, affectedDomains: ['patterns', 'patternOrder'] }, diffs);
+		return projectStore.recordHistory({ type, label, affectedDomains: independent ? ['patterns', 'patternOrder', 'songs'] : ['patterns', 'patternOrder'] }, diffs);
 	}
 
 	function getVisibleRange() {
@@ -388,7 +429,8 @@
 				isDragging: isDraggingThis,
 				orderIndexColor: patternOrderColors[i],
 				isLoopMarker: i === loopPointId,
-				isMissingPattern: hasSongs && pattern === undefined
+				isMissingPattern: hasSongs && pattern === undefined,
+				isDimmed: isLane && !isActive
 			});
 		}
 
@@ -429,7 +471,7 @@
 				return;
 			}
 
-			if (x <= PADDING + CELL_WIDTH && x >= PADDING) {
+			if (x <= laneWidth && x >= padding) {
 				finishPatternEdit();
 				switchPattern(clickedIndex);
 				editingPatternIndex = clickedIndex;
@@ -447,6 +489,7 @@
 	function handleMouseDown(event: MouseEvent): void {
 		if (isDragging) return;
 
+		onActivate?.();
 		justFinishedDrag = false;
 
 		const rect = canvas.getBoundingClientRect();
@@ -454,7 +497,7 @@
 		const y = event.clientY - rect.top;
 		const centerY = canvasHeight / 2;
 
-		if (x < PADDING || x > PADDING + CELL_WIDTH) return;
+		if (x < padding || x > laneWidth) return;
 
 		const clickedIndex = Math.round(currentPatternOrderIndex + (y - centerY) / CELL_HEIGHT);
 
@@ -477,16 +520,16 @@
 			draggedIndex !== dropTargetIndex
 		) {
 			const before = {
-				patternOrder: [...projectStore.patternOrder],
-				loopPointId: projectStore.loopPointId,
-				patternOrderColors: { ...projectStore.patternOrderColors }
+				patternOrder: [...order.patternOrder],
+				loopPointId: order.loopPointId,
+				patternOrderColors: { ...order.patternOrderColors }
 			};
 			const result = PatternService.movePatternInOrder(
 				patternOrder,
 				draggedIndex,
 				dropTargetIndex
 			);
-			projectStore.patternOrder = result.newPatternOrder;
+			order.patternOrder = result.newPatternOrder;
 			moveColor(draggedIndex, dropTargetIndex);
 			adjustLoopPointAfterMove(draggedIndex, dropTargetIndex);
 			recordPatternOrderHistory('patternOrder.move', 'Move pattern order slot', before);
@@ -529,6 +572,7 @@
 
 	function handleWheel(event: WheelEvent): void {
 		event.preventDefault();
+		onActivate?.();
 		const newIndex = currentPatternOrderIndex + Math.sign(event.deltaY);
 
 		if (newIndex >= 0 && newIndex < patternOrder.length) {
@@ -556,6 +600,7 @@
 
 	function handleKeyDown(event: KeyboardEvent): void {
 		const { key } = event;
+		if (key === 'ArrowUp' || key === 'ArrowDown' || (key >= '0' && key <= '9')) onActivate?.();
 
 		if (key === 'ArrowUp') {
 			event.preventDefault();
@@ -608,24 +653,24 @@
 		const newId = parseInt(displayedValue);
 
 		const result = PatternService.setPatternIdInOrderMultiChip(
-			projectStore.patterns,
+			lanePatterns,
 			patternOrder,
 			editingPatternIndex,
 			newId,
-			(songIndex) => projectStore.songs[songIndex]?.getSchema(),
-			(songIndex) => projectStore.songs[songIndex]?.getEffectiveChannelLabels(),
+			(songIndex) => laneSongs[songIndex]?.getSchema(),
+			(songIndex) => laneSongs[songIndex]?.getEffectiveChannelLabels(),
 			projectStore.getDefaultPatternLength()
 		);
 
 		if (result) {
 			const before = {
 				patterns: projectStore.patterns.map((songPatterns) => [...songPatterns]),
-				patternOrder: [...projectStore.patternOrder]
+				patternOrder: [...order.patternOrder]
 			};
 			result.newPatternsPerSong.forEach((newPatterns, songIndex) => {
-				projectStore.updatePatterns(songIndex, newPatterns);
+				updateLanePatterns(songIndex, newPatterns);
 			});
-			projectStore.patternOrder = result.newPatternOrder;
+			order.patternOrder = result.newPatternOrder;
 			recordPatternOrderHistory(
 				'patternOrder.setPatternId',
 				`Set pattern order slot to ${newId}`,
@@ -660,7 +705,7 @@
 
 		let newHoveredIndex: number | null = null;
 
-		const buttonAreaLeft = PADDING + CELL_WIDTH + BUTTON_SPACING;
+		const buttonAreaLeft = laneWidth + BUTTON_SPACING;
 		const buttonAreaRight = buttonAreaLeft + BUTTON_SIZE;
 		const totalHeight = BUTTON_SIZE * 4 + BUTTON_SPACING * 3;
 		const buttonAreaTop = centerY - totalHeight / 2;
@@ -673,7 +718,7 @@
 			mouseY >= buttonAreaTop &&
 			mouseY <= buttonAreaBottom;
 
-		if (!isInButtonArea && mouseX !== undefined && mouseX <= PADDING + CELL_WIDTH) {
+		if (!isInButtonArea && mouseX !== undefined && mouseX <= laneWidth) {
 			const calculatedIndex = Math.round(
 				currentPatternOrderIndex + (mouseY - centerY) / CELL_HEIGHT
 			);
@@ -785,27 +830,28 @@
 
 		const before = {
 			patterns: projectStore.patterns.map((songPatterns) => [...songPatterns]),
-			patternOrder: [...projectStore.patternOrder],
-			loopPointId: projectStore.loopPointId,
-			patternOrderColors: { ...projectStore.patternOrderColors }
+			patternOrder: [...order.patternOrder],
+			loopPointId: order.loopPointId,
+			patternOrderColors: { ...order.patternOrderColors }
 		};
 		const result = PatternService.addPatternAfterMultiChip(
-			projectStore.patterns,
+			lanePatterns,
 			patternOrder,
 			index,
-			(songIndex) => projectStore.songs[songIndex]?.getSchema(),
-			(songIndex) => projectStore.songs[songIndex]?.getEffectiveChannelLabels(),
+			(songIndex) => laneSongs[songIndex]?.getSchema(),
+			(songIndex) => laneSongs[songIndex]?.getEffectiveChannelLabels(),
 			projectStore.getDefaultPatternLength()
 		);
 		if (!result) return;
 
 		result.newPatternsPerSong.forEach((newPatterns, songIndex) => {
-			projectStore.updatePatterns(songIndex, newPatterns);
+			updateLanePatterns(songIndex, newPatterns);
 		});
-		projectStore.patternOrder = result.newPatternOrder;
+		order.patternOrder = result.newPatternOrder;
 		shiftColorsAfterAdd(result.insertIndex);
 		adjustLoopPointAfterAdd(result.insertIndex);
-		recordPatternOrderHistory('patternOrder.add', `Add pattern ${result.newPatternId}`, before);
+		const entry = recordPatternOrderHistory('patternOrder.add', `Add pattern ${result.newPatternId}`, before);
+		if (projectStore.pt3Mode && !entry) return;
 		currentPatternOrderIndex = result.insertIndex;
 		selectedRow = 0;
 		onPatternSelect?.(result.insertIndex);
@@ -815,13 +861,13 @@
 
 	function removePatternAtIndex(index: number): void {
 		const before = {
-			patternOrder: [...projectStore.patternOrder],
-			loopPointId: projectStore.loopPointId,
-			patternOrderColors: { ...projectStore.patternOrderColors }
+			patternOrder: [...order.patternOrder],
+			loopPointId: order.loopPointId,
+			patternOrderColors: { ...order.patternOrderColors }
 		};
 		const result = PatternService.removePatternAt(patternOrder, index);
 
-		projectStore.patternOrder = result.newPatternOrder;
+		order.patternOrder = result.newPatternOrder;
 		shiftColorsAfterRemove(index);
 		adjustLoopPointAfterRemove(index, result.newPatternOrder.length);
 		recordPatternOrderHistory('patternOrder.remove', `Remove pattern ${patternOrder[index]}`, before);
@@ -842,25 +888,26 @@
 
 		const before = {
 			patterns: projectStore.patterns.map((songPatterns) => [...songPatterns]),
-			patternOrder: [...projectStore.patternOrder],
-			loopPointId: projectStore.loopPointId,
-			patternOrderColors: { ...projectStore.patternOrderColors }
+			patternOrder: [...order.patternOrder],
+			loopPointId: order.loopPointId,
+			patternOrderColors: { ...order.patternOrderColors }
 		};
 		const result = PatternService.clonePatternAfterMultiChip(
-			projectStore.patterns,
+			lanePatterns,
 			patternOrder,
 			index,
-			(songIndex) => projectStore.songs[songIndex]?.getSchema()
+			(songIndex) => laneSongs[songIndex]?.getSchema()
 		);
 		if (!result) return;
 
 		result.newPatternsPerSong.forEach((newPatterns, songIndex) => {
-			projectStore.updatePatterns(songIndex, newPatterns);
+			updateLanePatterns(songIndex, newPatterns);
 		});
-		projectStore.patternOrder = result.newPatternOrder;
+		order.patternOrder = result.newPatternOrder;
 		shiftColorsAfterAdd(result.insertIndex);
 		adjustLoopPointAfterAdd(result.insertIndex);
-		recordPatternOrderHistory('patternOrder.clone', `Clone pattern ${patternOrder[index]}`, before);
+		const entry = recordPatternOrderHistory('patternOrder.clone', `Clone pattern ${patternOrder[index]}`, before);
+		if (projectStore.pt3Mode && !entry) return;
 		currentPatternOrderIndex = result.insertIndex;
 		selectedRow = 0;
 		onPatternSelect?.(result.insertIndex);
@@ -871,7 +918,7 @@
 	function makePatternUniqueAtIndex(index: number): void {
 		if (!canAllocatePatternId) return;
 
-		if (projectStore.patterns.length > 1 && onMakeUnique) {
+		if (!independent && projectStore.patterns.length > 1 && onMakeUnique) {
 			onMakeUnique(index);
 			return;
 		}
@@ -879,26 +926,27 @@
 		const targetPatternId = patternOrder[index];
 		const before = {
 			patterns: projectStore.patterns.map((songPatterns) => [...songPatterns]),
-			patternOrder: [...projectStore.patternOrder]
+			patternOrder: [...order.patternOrder]
 		};
 
 		const result = PatternService.makePatternUniqueMultiChip(
-			projectStore.patterns,
+			lanePatterns,
 			patternOrder,
 			index,
-			(songIndex) => projectStore.songs[songIndex]?.getSchema()
+			(songIndex) => laneSongs[songIndex]?.getSchema()
 		);
 		if (!result) return;
 
 		result.updatedPatterns.forEach((newPatterns, songIndex) => {
-			projectStore.updatePatterns(songIndex, newPatterns);
+			updateLanePatterns(songIndex, newPatterns);
 		});
-		projectStore.patternOrder = result.newPatternOrder;
-		recordPatternOrderHistory(
+		order.patternOrder = result.newPatternOrder;
+		const entry = recordPatternOrderHistory(
 			'patternOrder.makeUnique',
 			`Make pattern ${targetPatternId} unique`,
 			before
 		);
+		if (projectStore.pt3Mode && !entry) return;
 
 		if (index === currentPatternOrderIndex) {
 			selectedRow = 0;
@@ -907,13 +955,13 @@
 		afterPatternOperation();
 	}
 
-	const buttonStartX = PADDING + CELL_WIDTH + BUTTON_SPACING;
+	const buttonStartX = $derived(laneWidth + lanesAfter * CELL_WIDTH + BUTTON_SPACING);
 	const buttonCenterY = $derived(canvasHeight / 2);
 	const totalHeight = BUTTON_SIZE * 4 + BUTTON_SPACING * 3;
 	const startY = $derived(buttonCenterY - totalHeight / 2);
 	const canRemove = $derived(patternOrder.length > 1);
 	const canAllocatePatternId = $derived(
-		PatternService.findNextAvailablePatternIdFromPatterns(projectStore.patterns, patternOrder) !==
+		PatternService.findNextAvailablePatternIdFromPatterns(lanePatterns, patternOrder) !==
 			null
 	);
 	const noFreePatternTitle = 'No free pattern numbers (00-99 are used)';
@@ -928,7 +976,7 @@
 		const clickedIndex = Math.round(currentPatternOrderIndex + (y - centerY) / CELL_HEIGHT);
 
 		if (clickedIndex >= 0 && clickedIndex < patternOrder.length) {
-			if (x >= PADDING && x <= PADDING + CELL_WIDTH) {
+			if (x >= padding && x <= laneWidth) {
 				contextMenuPatternIndex = clickedIndex;
 				contextMenuPosition = { x: event.clientX, y: event.clientY };
 			}
@@ -950,26 +998,26 @@
 		closeContextMenu();
 
 		if (data.action === 'loop-set') {
-			const before = { loopPointId: projectStore.loopPointId };
-			projectStore.loopPointId = index;
+			const before = { loopPointId: order.loopPointId };
+			order.loopPointId = index;
 			recordPatternOrderHistory('patternOrder.loopPoint', `Set loop marker to ${index}`, before);
 			draw();
 			return;
 		}
 
 		if (data.action === 'loop-clear') {
-			const before = { loopPointId: projectStore.loopPointId };
-			projectStore.loopPointId = 0;
+			const before = { loopPointId: order.loopPointId };
+			order.loopPointId = 0;
 			recordPatternOrderHistory('patternOrder.loopPoint', 'Clear loop marker', before);
 			draw();
 			return;
 		}
 
 		if (data.action === 'color-clear') {
-			const before = { patternOrderColors: { ...projectStore.patternOrderColors } };
+			const before = { patternOrderColors: { ...order.patternOrderColors } };
 			const next = { ...patternOrderColors };
 			delete next[index];
-			projectStore.patternOrderColors = next;
+			order.patternOrderColors = next;
 			recordPatternOrderHistory('patternOrder.color', `Clear color for order ${index}`, before);
 			draw();
 			return;
@@ -981,8 +1029,8 @@
 			})
 				.then((color: string | undefined) => {
 					if (color !== undefined) {
-						const before = { patternOrderColors: { ...projectStore.patternOrderColors } };
-						projectStore.patternOrderColors = { ...patternOrderColors, [index]: color };
+						const before = { patternOrderColors: { ...order.patternOrderColors } };
+						order.patternOrderColors = { ...patternOrderColors, [index]: color };
 						recordPatternOrderHistory('patternOrder.color', `Set color for order ${index}`, before);
 						draw();
 					}
@@ -1039,109 +1087,120 @@
 	});
 </script>
 
-<div
-	bind:this={containerDiv}
-	style="width: {canvasWidth}px;"
-	class="relative h-full overflow-hidden border border-pattern-empty transition-colors duration-150 focus-within:border-pattern-text focus-within:border-opacity-50">
-	<canvas
-		bind:this={canvas}
-		tabindex="0"
-		onclick={handleClick}
-		onwheel={handleWheel}
-		onkeydown={handleKeyDown}
-		onmousedown={handleMouseDown}
-		onmouseup={handleMouseUp}
-		onmousemove={handleMouseMove}
-		onmouseleave={handleMouseLeave}
-		onmouseenter={handleMouseEnter}
-		oncontextmenu={handleContextMenu}
-		class="bg-pattern-bg block focus:outline-none"
-		style="width: {canvasWidth}px; height: {canvasHeight}px;"></canvas>
-
-	{#if scrollIndicators.hasMoreAbove}
-		<div
-			class="pointer-events-none absolute inset-x-0 top-0 z-[1] flex justify-center"
-			style="height: {FADE_HEIGHT}px; background: linear-gradient(to bottom, var(--color-order-bg), transparent);">
-			<span
-				class="font-mono leading-none text-[var(--color-order-text)]"
-				style="font-size: {FONT_SIZE}px; padding-top: 1px;">▲</span>
-		</div>
-	{/if}
-	{#if scrollIndicators.hasMoreBelow}
-		<div
-			class="pointer-events-none absolute inset-x-0 bottom-0 z-[1] flex items-end justify-center"
-			style="height: {FADE_HEIGHT}px; background: linear-gradient(to top, var(--color-order-bg), transparent);">
-			<span
-				class="font-mono leading-none text-[var(--color-order-text)]"
-				style="font-size: {FONT_SIZE}px; padding-bottom: 1px;">▼</span>
-		</div>
-	{/if}
-
+<div class="relative h-full" style="width: {canvasWidth}px;">
 	<div
-		class="pointer-events-none absolute"
-		style="left: {buttonStartX}px; top: {startY}px; width: {BUTTON_SIZE}px;">
-		<PatternOrderButton
-			buttonType="up"
-			isHovered={hoveredButton === 'up'}
-			onClick={() => {
-				if (canAllocatePatternId) makePatternUniqueAtIndex(currentPatternOrderIndex);
-			}}
-			onMouseEnter={() => (hoveredButton = canAllocatePatternId ? 'up' : null)}
-			onMouseLeave={() => (hoveredButton = null)}
-			disabled={!canAllocatePatternId}
-			title={canAllocatePatternId ? 'Make Unique' : noFreePatternTitle}
-			size={BUTTON_SIZE}>
-			<IconCarbonUnlink
-				class="text-pattern-text"
-				style="height: {BUTTON_SIZE - 6}px; width: {BUTTON_SIZE - 6}px;" />
-		</PatternOrderButton>
-		<PatternOrderButton
-			buttonType="remove"
-			isHovered={hoveredButton === 'remove'}
-			onClick={() => {
-				if (canRemove) removePatternAtIndex(currentPatternOrderIndex);
-			}}
-			onMouseEnter={() => (hoveredButton = canRemove ? 'remove' : null)}
-			onMouseLeave={() => (hoveredButton = null)}
-			disabled={!canRemove}
-			title="Remove"
-			size={BUTTON_SIZE}>
-			<IconCarbonSubtract
-				class="text-pattern-text"
-				style="height: {BUTTON_SIZE - 6}px; width: {BUTTON_SIZE - 6}px;" />
-		</PatternOrderButton>
-		<PatternOrderButton
-			buttonType="add"
-			isHovered={hoveredButton === 'add'}
-			onClick={() => {
-				if (canAllocatePatternId) addPatternAtIndex(currentPatternOrderIndex);
-			}}
-			onMouseEnter={() => (hoveredButton = canAllocatePatternId ? 'add' : null)}
-			onMouseLeave={() => (hoveredButton = null)}
-			disabled={!canAllocatePatternId}
-			title={canAllocatePatternId ? 'Add' : noFreePatternTitle}
-			size={BUTTON_SIZE}>
-			<IconCarbonAdd
-				class="text-pattern-text"
-				style="height: {BUTTON_SIZE - 6}px; width: {BUTTON_SIZE - 6}px;" />
-		</PatternOrderButton>
-		<PatternOrderButton
-			buttonType="clone"
-			isHovered={hoveredButton === 'clone'}
-			onClick={() => {
-				if (canAllocatePatternId) clonePatternAtIndex(currentPatternOrderIndex);
-			}}
-			onMouseEnter={() => (hoveredButton = canAllocatePatternId ? 'clone' : null)}
-			onMouseLeave={() => (hoveredButton = null)}
-			disabled={!canAllocatePatternId}
-			title={canAllocatePatternId ? 'Clone' : noFreePatternTitle}
-			size={BUTTON_SIZE}
-			hasMargin={false}>
-			<IconCarbonCopy
-				class="text-pattern-text"
-				style="height: {BUTTON_SIZE - 6}px; width: {BUTTON_SIZE - 6}px;" />
-		</PatternOrderButton>
+		bind:this={containerDiv}
+		class={[
+			'relative h-full overflow-hidden',
+			!isLane &&
+				'border border-pattern-empty transition-colors duration-150 focus-within:border-pattern-text focus-within:border-opacity-50'
+		]}>
+		<canvas
+			bind:this={canvas}
+			tabindex="0"
+			onclick={handleClick}
+			onwheel={handleWheel}
+			onkeydown={handleKeyDown}
+			onmousedown={handleMouseDown}
+			onmouseup={handleMouseUp}
+			onmousemove={handleMouseMove}
+			onmouseleave={handleMouseLeave}
+			onmouseenter={handleMouseEnter}
+			oncontextmenu={handleContextMenu}
+			class="bg-pattern-bg block focus:outline-none"
+			style="width: {canvasWidth}px; height: {canvasHeight}px;"></canvas>
+
+		{#if scrollIndicators.hasMoreAbove}
+			<div
+				class="pointer-events-none absolute inset-x-0 top-0 z-[1] flex justify-center"
+				style="height: {FADE_HEIGHT}px; background: linear-gradient(to bottom, var(--color-order-bg), transparent);">
+				{#if isActive}
+					<span
+						class="font-mono leading-none text-[var(--color-order-text)]"
+						style="font-size: {FONT_SIZE}px; padding-top: 1px;">▲</span>
+				{/if}
+			</div>
+		{/if}
+		{#if scrollIndicators.hasMoreBelow}
+			<div
+				class="pointer-events-none absolute inset-x-0 bottom-0 z-[1] flex items-end justify-center"
+				style="height: {FADE_HEIGHT}px; background: linear-gradient(to top, var(--color-order-bg), transparent);">
+				{#if isActive}
+					<span
+						class="font-mono leading-none text-[var(--color-order-text)]"
+						style="font-size: {FONT_SIZE}px; padding-bottom: 1px;">▼</span>
+				{/if}
+			</div>
+		{/if}
+
 	</div>
+	{#if isActive}
+		<div
+			class="pointer-events-none absolute z-[2]"
+			style="left: {buttonStartX}px; top: {startY}px; width: {BUTTON_SIZE}px;">
+			<PatternOrderButton
+				buttonType="up"
+				isHovered={hoveredButton === 'up'}
+				onClick={() => {
+					if (canAllocatePatternId) makePatternUniqueAtIndex(currentPatternOrderIndex);
+				}}
+				onMouseEnter={() => (hoveredButton = canAllocatePatternId ? 'up' : null)}
+				onMouseLeave={() => (hoveredButton = null)}
+				disabled={!canAllocatePatternId}
+				title={canAllocatePatternId ? 'Make Unique' : noFreePatternTitle}
+				size={BUTTON_SIZE}>
+				<IconCarbonUnlink
+					class="text-pattern-text"
+					style="height: {BUTTON_SIZE - 6}px; width: {BUTTON_SIZE - 6}px;" />
+			</PatternOrderButton>
+			<PatternOrderButton
+				buttonType="remove"
+				isHovered={hoveredButton === 'remove'}
+				onClick={() => {
+					if (canRemove) removePatternAtIndex(currentPatternOrderIndex);
+				}}
+				onMouseEnter={() => (hoveredButton = canRemove ? 'remove' : null)}
+				onMouseLeave={() => (hoveredButton = null)}
+				disabled={!canRemove}
+				title="Remove"
+				size={BUTTON_SIZE}>
+				<IconCarbonSubtract
+					class="text-pattern-text"
+					style="height: {BUTTON_SIZE - 6}px; width: {BUTTON_SIZE - 6}px;" />
+			</PatternOrderButton>
+			<PatternOrderButton
+				buttonType="add"
+				isHovered={hoveredButton === 'add'}
+				onClick={() => {
+					if (canAllocatePatternId) addPatternAtIndex(currentPatternOrderIndex);
+				}}
+				onMouseEnter={() => (hoveredButton = canAllocatePatternId ? 'add' : null)}
+				onMouseLeave={() => (hoveredButton = null)}
+				disabled={!canAllocatePatternId}
+				title={canAllocatePatternId ? 'Add' : noFreePatternTitle}
+				size={BUTTON_SIZE}>
+				<IconCarbonAdd
+					class="text-pattern-text"
+					style="height: {BUTTON_SIZE - 6}px; width: {BUTTON_SIZE - 6}px;" />
+			</PatternOrderButton>
+			<PatternOrderButton
+				buttonType="clone"
+				isHovered={hoveredButton === 'clone'}
+				onClick={() => {
+					if (canAllocatePatternId) clonePatternAtIndex(currentPatternOrderIndex);
+				}}
+				onMouseEnter={() => (hoveredButton = canAllocatePatternId ? 'clone' : null)}
+				onMouseLeave={() => (hoveredButton = null)}
+				disabled={!canAllocatePatternId}
+				title={canAllocatePatternId ? 'Clone' : noFreePatternTitle}
+				size={BUTTON_SIZE}
+				hasMargin={false}>
+				<IconCarbonCopy
+					class="text-pattern-text"
+					style="height: {BUTTON_SIZE - 6}px; width: {BUTTON_SIZE - 6}px;" />
+			</PatternOrderButton>
+		</div>
+	{/if}
 
 	<ContextMenu
 		position={contextMenuPosition}

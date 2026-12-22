@@ -9,6 +9,8 @@ class EffectAlgorithms {
 	static ON_OFF = 6;
 	static NOTE_DELAY = 7;
 	static VOLUME_SLIDE = 8;
+	static ENVELOPE_SLIDE_UP = 9;
+	static ENVELOPE_SLIDE_DOWN = 10;
 	static SPEED = 'S'.charCodeAt(0);
 	static SONG_END = 'Q'.charCodeAt(0);
 	static AUTO_ENVELOPE = 'E'.charCodeAt(0);

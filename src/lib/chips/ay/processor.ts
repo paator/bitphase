@@ -11,6 +11,7 @@ import {
 import type { WorkletInstrumentPayload } from '../../services/audio/mixer-worklet-bridge';
 import { isValidInstrumentSampleByteLength } from '../../utils/audio-sample-decode';
 import { normalizeSamplePlaybackBounds } from './sample-region';
+import { PT3_MODE_SETTING } from './song-settings';
 import type { AyTimerPwmSweepShape } from './instrument';
 
 type WorkletInstrument = {
@@ -82,6 +83,7 @@ type AyWorkletCommand =
 	| { type: 'update_ay_frequency'; aymFrequency: number }
 	| { type: 'update_chip_variant'; chipVariant: string }
 	| { type: 'update_st_mixing'; stMixing: boolean }
+	| { type: 'update_pt3_mode'; pt3Mode: boolean }
 	| { type: 'update_stereo_layout'; stereoLayout: string };
 
 export class AYProcessor extends MixerWorkletChipProcessor<AyWorkletCommand> {
@@ -92,6 +94,9 @@ export class AYProcessor extends MixerWorkletChipProcessor<AyWorkletCommand> {
 			tempo: onNumber((value) => this.sendUpdateTempo(value)),
 			chipVariant: onString((value) => this.sendUpdateChipVariant(value)),
 			stMixing: onBoolean((value) => this.sendUpdateStMixing(value)),
+			[PT3_MODE_SETTING]: onBoolean((pt3Mode) =>
+				this.bridge.sendCommand({ type: 'update_pt3_mode', pt3Mode })
+			),
 			stereoLayout: onString((value) => this.sendUpdateStereoLayout(value))
 		};
 	}

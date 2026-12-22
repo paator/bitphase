@@ -1,3 +1,4 @@
+import { EffectType } from '../../models/song';
 import type { StickyEffectCommand } from '../base/schema';
 import { formatEffectStatusHint, type EffectStatusHint } from '../base/effect-status';
 
@@ -145,11 +146,22 @@ const AY_EFFECT_STATUS_HINTS: EffectStatusHint[] = [
 	AY_MIXER_TABLE_HINT
 ];
 
+export const PT3_ENVELOPE_SLIDE_HINTS: readonly EffectStatusHint[] = [
+	{ format: '9XYZ', name: 'Envelope period slide up', params: 'X: delay; YZ: step' },
+	{ format: 'AXYZ', name: 'Envelope period slide down', params: 'X: delay; YZ: step' }
+];
+
 export function describeAyEffect(effect: {
 	effect: number;
 	delay: number;
 	tableIndex?: number;
 }): string | null {
+	if (effect.effect === EffectType.EnvelopeSlideUp) {
+		return formatEffectStatusHint(PT3_ENVELOPE_SLIDE_HINTS[0]);
+	}
+	if (effect.effect === EffectType.EnvelopeSlideDown) {
+		return formatEffectStatusHint(PT3_ENVELOPE_SLIDE_HINTS[1]);
+	}
 	const table = effect.tableIndex !== undefined && effect.tableIndex >= 0;
 	if (isAyTimerPwmMinEffect(effect)) {
 		return formatEffectStatusHint(table ? AY_PWM_MIN_TABLE_HINT : AY_PWM_MIN_HINT);

@@ -4,6 +4,7 @@ export type BacktrackWhen = 'any' | 'nonZero';
 
 export interface ChipField {
 	key: string;
+	label?: string;
 	type: FieldType;
 	length: number;
 	color?: string;
@@ -32,6 +33,11 @@ export interface ChipSettingSideEffect {
 	value: unknown;
 }
 
+export interface SettingCondition {
+	key: string;
+	value: unknown;
+}
+
 export interface ChipSetting {
 	key: string;
 	label: string;
@@ -47,9 +53,13 @@ export interface ChipSetting {
 	resolveDisplayValue?: (value: unknown, context: Record<string, unknown>) => unknown;
 	fullWidth?: boolean;
 	dependsOn?: string[];
-	dynamicOption?: { value: number; label: (context: Record<string, unknown>) => string };
-	showWhen?: { key: string; value: unknown };
-	disabledWhen?: { key: string; value: unknown };
+	dynamicOption?: {
+		value: number;
+		label: (context: Record<string, unknown>) => string;
+		showWhen?: SettingCondition;
+	};
+	showWhen?: SettingCondition;
+	disabledWhen?: SettingCondition;
 	startNewRow?: boolean;
 }
 
@@ -86,6 +96,8 @@ export interface ChipSchema {
 	template: string;
 	channelTemplates?: Record<number, string>;
 	fields: Record<string, ChipField>;
+	excludedEffectCommands?: readonly string[];
+	singleEffectColumn?: boolean;
 	virtualChannelRoles?: VirtualChannelRoleDefinition[];
 	globalTemplate?: string;
 	globalFields?: Record<string, ChipField>;
@@ -105,6 +117,7 @@ export interface ChipSchema {
 	normalizeSettings?: (record: Record<string, unknown>) => Record<string, unknown>;
 	stickyChannelEffectGroup?: (effect: StickyEffectCommand, channelIndex: number) => string | null;
 	stickyChannelEffectIsShared?: (group: string) => boolean;
+	resolveChannelRow?: (row: Record<string, unknown>) => Record<string, unknown>;
 	readGlobalStickyRow?: (
 		patternRow: Record<string, unknown>,
 		channelRows: Array<Record<string, unknown> | undefined>

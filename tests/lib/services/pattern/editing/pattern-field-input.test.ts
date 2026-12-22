@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { Pattern } from '../../../../../src/lib/models/song';
+import { Effect, EffectType, Pattern } from '../../../../../src/lib/models/song';
 import { AYConverter } from '../../../../../src/lib/chips/ay/adapter';
 import { AYFormatter } from '../../../../../src/lib/chips/ay/formatter';
-import { AY_CHIP_SCHEMA } from '../../../../../src/lib/chips/ay/schema';
+import { AY_CHIP_SCHEMA, AY_PT3_PATTERN_SCHEMA } from '../../../../../src/lib/chips/ay/schema';
 import { PatternFieldInput } from '../../../../../src/lib/services/pattern/editing/pattern-field-input';
 import { PatternValueUpdates } from '../../../../../src/lib/services/pattern/editing/pattern-value-updates';
 import type {
@@ -38,6 +38,28 @@ function createFieldInfo(
 }
 
 describe('PatternFieldInput', () => {
+	it('restricts AY effect command letters and numbers by mode without restricting hex parameters', () => {
+		const pattern = new Pattern(0, 1, AY_CHIP_SCHEMA);
+		const context = createContext(pattern);
+		const command = createFieldInfo('effect', 'hex');
+		expect(PatternFieldInput.handleHexInput(context, command, 'B', 'KeyB')).toBeNull();
+		expect(PatternFieldInput.handleHexInput(context, command, '9', 'Digit9')).toBeNull();
+		expect(PatternFieldInput.handleHexInput(context, command, '3', 'Digit3')).toBeNull();
+
+		pattern.channels[0].rows[0].effects = [new Effect(EffectType.Speed, 0, 6)];
+		const result = PatternFieldInput.handleHexInput(
+			context,
+			createFieldInfo('effect', 'hex', false, 3),
+			'B',
+			'KeyB'
+		);
+		expect(result?.updatedPattern.channels[0].rows[0].effects[0]?.parameter).toBe(11);
+
+		const pt3 = { ...context, schema: AY_PT3_PATTERN_SCHEMA, converter: new AYConverter(true) };
+		expect(PatternFieldInput.handleHexInput(pt3, command, 'S', 'KeyS')).toBeNull();
+		expect(PatternFieldInput.handleHexInput(pt3, command, 'B', 'KeyB')).not.toBeNull();
+	});
+
 	it('returns a non-mutating result when typed hex character matches the current value', () => {
 		const pattern = new Pattern(0, 1, AY_CHIP_SCHEMA);
 		pattern.channels[0].rows[0].volume = 0xf;

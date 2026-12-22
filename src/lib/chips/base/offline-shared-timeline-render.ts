@@ -21,6 +21,11 @@ export type OfflineSharedTimeline = {
 	songEnded: boolean;
 };
 
+export type OfflineIndependentTimelines = {
+	timelines: OfflineSharedTimeline[];
+	totalTicks: number;
+};
+
 export type OfflineSharedTimelineRenderOptions = {
 	lanes: SharedTimelineExportLaneHandle[];
 	timeline: OfflineSharedTimeline;
@@ -30,6 +35,7 @@ export type OfflineSharedTimelineRenderOptions = {
 	rowSpan?: WavRenderRowSpan;
 	onProgress?: (progress: number, message: string) => void;
 	calculateCurrentRow?: () => number;
+	independent?: OfflineIndependentTimelines;
 };
 
 export async function renderOfflineSharedTimeline({
@@ -40,7 +46,8 @@ export async function renderOfflineSharedTimeline({
 	onProgress,
 	calculateCurrentRow,
 	totalRows,
-	rowSpan
+	rowSpan,
+	independent
 }: OfflineSharedTimelineRenderOptions): Promise<Float32Array[][]> {
 	const leftByLane = lanes.map(() => [] as number[]);
 	const rightByLane = lanes.map(() => [] as number[]);
@@ -51,6 +58,7 @@ export async function renderOfflineSharedTimeline({
 	let totalSamples = 0;
 	const maxSamples = renderSampleLimit(sampleRate, totalRows, loopCount, timeline.intFrequency);
 	let completedLoops = 0;
+	let elapsedTicks = 0;
 	let lastProgressUpdate = 0;
 	const progressUpdateInterval = sampleRate * 0.1;
 	let lastProgressTime = Date.now();
@@ -64,7 +72,11 @@ export async function renderOfflineSharedTimeline({
 				now - lastProgressTime >= minProgressUpdateMs) &&
 			totalSamples > 0
 		) {
-			const position = calculateCurrentRow ? calculateCurrentRow() : 0;
+			const position = independent
+				? elapsedTicks
+				: calculateCurrentRow
+					? calculateCurrentRow()
+					: 0;
 			const described = describeWavRender(
 				position,
 				completedLoops,
@@ -79,7 +91,19 @@ export async function renderOfflineSharedTimeline({
 
 		timeline.tickAccumulator += timeline.tickStep;
 
-		if (timeline.tickAccumulator >= 1.0) {
+		if (independent && timeline.tickAccumulator >= 1.0) {
+			if (elapsedTicks >= independent.totalTicks) break;
+			lanes.forEach((lane, index) =>
+				runSharedTimelineQuantum(
+					[lane],
+					[lane],
+					independent.timelines[index]!,
+					leaderPatternLengthFromSlots([lane])
+				)
+			);
+			elapsedTicks++;
+			timeline.tickAccumulator -= 1.0;
+		} else if (timeline.tickAccumulator >= 1.0) {
 			if (timeline.songEnded) break;
 			const finishingSong = timeline.isSongEndFrame();
 			const isLastPattern =

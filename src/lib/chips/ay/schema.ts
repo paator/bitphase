@@ -1,7 +1,13 @@
 import type { ChipSchema } from '../base/schema';
 import { PT3TuneTables, generate12TETTuningTable } from '../../models/pt3/tuning-tables';
-import { readAyEnvelopeSticky } from './playback-carry';
+import {
+	readAyEnvelopeSticky,
+	readPt3EnvelopeSticky,
+	resolvePt3Instrument
+} from './playback-carry';
+import { resolvePt3Table } from './pt3-tables';
 import { ayStickyChannelEffectGroup } from './effects';
+import { PT3_MODE_SETTING } from './song-settings';
 
 export const ATARI_ST_CHIP_FREQUENCY = 2_000_000;
 const LEGACY_ST_CHIP_VARIANT = 'ST';
@@ -9,6 +15,7 @@ export const SUNSOFT_5B_CHIP_FREQUENCY = 894_886;
 
 export const AY_CHIP_SCHEMA: ChipSchema = {
 	chipType: 'ay',
+	excludedEffectCommands: ['3', '9', 'B'],
 	defaultTuningTable: PT3TuneTables[2],
 	defaultChipVariant: 'AY',
 	readGlobalStickyRow: readAyEnvelopeSticky,
@@ -193,7 +200,8 @@ export const AY_CHIP_SCHEMA: ChipSchema = {
 					const freq = Number(ctx.chipFrequency ?? 1773400);
 					const mhz = (freq / 1_000_000).toFixed(2);
 					return `Custom (${mhz} MHz)`;
-				}
+				},
+				showWhen: { key: PT3_MODE_SETTING, value: false }
 			},
 			defaultValue: 2,
 			group: 'chip',
@@ -212,7 +220,21 @@ export const AY_CHIP_SCHEMA: ChipSchema = {
 			showWhen: { key: 'tuningTableIndex', value: 5 }
 		},
 		{
+			key: PT3_MODE_SETTING,
+			label: 'PT3 compatibility mode',
+			type: 'toggle',
+			options: [
+				{ label: 'Off', value: false },
+				{ label: 'On', value: true }
+			],
+			defaultValue: false,
+			group: 'chip',
+			notifyAudioService: true,
+			startNewRow: true
+		},
+		{
 			key: 'stMixing',
+			showWhen: { key: PT3_MODE_SETTING, value: false },
 			label: 'ST mixing',
 			type: 'toggle',
 			options: [
@@ -254,6 +276,32 @@ export const AY_CHIP_SCHEMA: ChipSchema = {
 		}
 		return record;
 	}
+};
+
+export const AY_PT3_PATTERN_SCHEMA: ChipSchema = {
+	...AY_CHIP_SCHEMA,
+	excludedEffectCommands: ['P', 'S'],
+	singleEffectColumn: true,
+	fields: {
+		...AY_CHIP_SCHEMA.fields,
+		instrument: { ...AY_CHIP_SCHEMA.fields.instrument, length: 1 },
+		table: { ...AY_CHIP_SCHEMA.fields.table, label: 'Ornament', allowZeroValue: false }
+	},
+	globalTemplate: '{envelopeValue} {noiseValue}',
+	globalFields: {
+		envelopeValue: {
+			...AY_CHIP_SCHEMA.globalFields!.envelopeValue,
+			allowZeroValue: false
+		},
+		noiseValue: {
+			...AY_CHIP_SCHEMA.globalFields!.noiseValue,
+			allowZeroValue: false,
+			usedForBacktracking: false
+		}
+	},
+	globalColumnLabels: { envelopeValue: 'Env', noiseValue: 'NO' },
+	readGlobalStickyRow: readPt3EnvelopeSticky,
+	resolveChannelRow: (row) => resolvePt3Instrument(resolvePt3Table(row))
 };
 
 export function resolveAYTuningTable(

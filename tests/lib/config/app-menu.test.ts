@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { chipTypeFromNewSongAction, newSongAction, newSongOptions } from '@/lib/config/app-menu';
+import {
+	buildMenuItems,
+	chipTypeFromNewSongAction,
+	newSongAction,
+	newSongOptions
+} from '@/lib/config/app-menu';
 import { getAllChips } from '@/lib/chips/registry';
 
 describe('new song options', () => {
@@ -16,5 +21,17 @@ describe('new song options', () => {
 	it('maps new song actions back to chip types', () => {
 		expect(chipTypeFromNewSongAction(newSongAction('gameboy'))).toBe('gameboy');
 		expect(chipTypeFromNewSongAction('new-project')).toBeNull();
+	});
+});
+
+describe('update check', () => {
+	const helpLabels = (desktop: boolean) =>
+		buildMenuItems({ ay: 1 }, false, desktop)
+			.find(({ label }) => label === 'Help')!
+			.items!.map(({ label }) => label);
+
+	it('is in the Help menu of the desktop app only', () => {
+		expect(helpLabels(true)).toContain('Check for Updates…');
+		expect(helpLabels(false)).not.toContain('Check for Updates…');
 	});
 });

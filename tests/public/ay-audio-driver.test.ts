@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { describeAyEffect } from '@/lib/chips/ay/effects';
 import { legacyInstruments } from '../helpers/instrument-fixtures.ts';
 import AYAudioDriver from '../../public/ay/ay-audio-driver.js';
+import AYChipRegisterState from '../../public/ay/ay-chip-register-state.js';
 import AyumiState from '../../public/ay/ayumi-state.js';
 import EffectAlgorithms from '../../public/tracker/effect-algorithms.js';
 
@@ -665,6 +666,111 @@ describe('AYAudioDriver', () => {
 			expect(state.channelSoundEnabled[0]).toBe(false);
 			expect(registerState.channels[0].tone).toBe(0);
 		});
+
+		it.each([
+			{ pt3Mode: true, expectedNextNoise: 0 },
+			{ pt3Mode: false, expectedNextNoise: 17 }
+		])(
+			'uses noise $expectedNextNoise on an empty row with PT3 mode $pt3Mode',
+			({ pt3Mode, expectedNextNoise }) => {
+				const driver = new AYAudioDriver();
+				const state = new AyumiState();
+				state.pt3Mode = pt3Mode;
+				const pattern = { channels: [] };
+				const registers = { channels: [] };
+
+				driver.processPatternRow(state, pattern, 0, { noiseValue: 17 }, registers);
+				expect(state.noiseBaseValue).toBe(17);
+				driver.processPatternRow(state, pattern, 1, { noiseValue: 0 }, registers);
+				expect(state.noiseBaseValue).toBe(expectedNextNoise);
+			}
+		);
+
+		it.each([
+			{ mode: 'PT3', pt3Mode: true, delay: 1, expected: [100, 107, 114, 121] },
+			{ mode: 'PT3', pt3Mode: true, delay: 2, expected: [100, 100, 107, 107, 114] },
+			{ mode: 'standard', pt3Mode: false, delay: 1, expected: [100, 107, 114, 121] },
+			{ mode: 'standard', pt3Mode: false, delay: 0, expected: [100, 107, 107] }
+		])(
+			'plays the typed envelope period on the first tick of a slide in $mode mode with delay $delay',
+			({ pt3Mode, delay, expected }) => {
+				const driver = new AYAudioDriver();
+				const state = new AyumiState(1);
+				const registerState = new AYChipRegisterState(1);
+				state.pt3Mode = pt3Mode;
+				state.envelopeBaseValue = 100;
+				const slide = pt3Mode
+					? { effects: [{ effect: 9, delay, parameter: 7 }] }
+					: { effects: [] };
+				const patternRow = pt3Mode
+					? {}
+					: { envelopeEffect: { effect: 1, delay, parameter: 7 } };
+				const pattern = {
+					channels: [
+						{ rows: [{ note: { name: 0 }, instrument: 0, envelopeShape: 0, ...slide }] }
+					]
+				};
+				state.channelInstruments[0] = 0;
+				driver.processPatternRow(state, pattern, 0, patternRow, registerState);
+				const periods = expected.map(() => {
+					driver.processInstruments(state, registerState);
+					return registerState.envelopePeriod;
+				});
+				expect(periods).toEqual(expected);
+			}
+		);
+
+		it.each([
+			{ effect: 9, step: 7 },
+			{ effect: 10, step: -7 }
+		])(
+			'applies PT3 channel effect $effect to the shared envelope from a muted channel',
+			({ effect, step }) => {
+				const driver = new AYAudioDriver();
+				const state = new AyumiState(1);
+				state.pt3Mode = true;
+				state.channelMuted[0] = true;
+				const pattern = {
+					channels: [{ rows: [{ effects: [{ effect, delay: 2, parameter: 7 }] }] }]
+				};
+				driver.processPatternRow(state, pattern, 0, {}, { channels: [{}] });
+				expect(state.envelopeSlideDelta).toBe(step);
+				expect(state.envelopeSlideDelay).toBe(2);
+			}
+		);
+
+		it.each([
+			{ pt3Mode: true, expected: 123 },
+			{ pt3Mode: false, expected: 456 }
+		])(
+			'uses envelope period $expected without a shape when PT3 mode is $pt3Mode',
+			({ pt3Mode, expected }) => {
+				const driver = new AYAudioDriver();
+				const state = new AyumiState(1);
+				state.pt3Mode = pt3Mode;
+				state.channelInstruments[0] = 0;
+				state.channelEnvelopeEnabled[0] = true;
+				state.envelopeBaseValue = 123;
+				const registers = { envelopePeriod: 123, channels: [{ mixer: {} }] };
+
+				driver._processEnvelope(
+					state,
+					0,
+					{ envelopeShape: 0 },
+					{ envelopeValue: 456 },
+					registers
+				);
+				expect(registers.envelopePeriod).toBe(expected);
+				driver._processEnvelope(
+					state,
+					0,
+					{ envelopeShape: 10 },
+					{ envelopeValue: 789 },
+					registers
+				);
+				expect(registers.envelopePeriod).toBe(789);
+			}
+		);
 
 		it('noiseValue -1 resets noiseBaseValue and noisePreviousValue to 0', () => {
 			const driver = new AYAudioDriver();

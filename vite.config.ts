@@ -84,6 +84,39 @@ function servePublicModuleImportsInDev() {
 	};
 }
 
+function serveDocsInDev() {
+	return {
+		name: 'serve-docs-dev',
+		apply: 'serve' as const,
+		configureServer(server: ViteDevServer) {
+			let docsServer: Promise<{ url: string; close: () => Promise<void> }> | null = null;
+
+			async function startDocsServer() {
+				const { createServer } = await import('vitepress');
+				const docs = await createServer('docs');
+				await docs.listen();
+				return { url: docs.resolvedUrls!.local[0], close: () => docs.close() };
+			}
+
+			server.httpServer?.once('close', () => {
+				void docsServer?.then(({ close }) => close()).catch(() => {});
+			});
+			server.middlewares.use('/docs', async (req, res, next) => {
+				try {
+					docsServer ??= startDocsServer();
+					const { url } = await docsServer;
+					const page = (req.url ?? '/').slice(1).replace(/^index\.html/, '');
+					res.writeHead(302, { Location: new URL(page, url).href });
+					res.end();
+				} catch (error) {
+					docsServer = null;
+					next(error);
+				}
+			});
+		}
+	};
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
 	base: '/',
@@ -110,7 +143,8 @@ export default defineConfig(({ mode }) => ({
 			compiler: 'svelte'
 		}),
 		serviceWorkerAssets(mode === 'desktop'),
-		servePublicModuleImportsInDev()
+		servePublicModuleImportsInDev(),
+		serveDocsInDev()
 	],
 	define: {
 		'import.meta.env.VITE_COMMIT_HASH': JSON.stringify(getGitCommitHash()),

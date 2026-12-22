@@ -30,7 +30,9 @@
 		normalizeInstrumentId,
 		getNextAvailableInstrumentId,
 		isInstrumentIdInRange,
-		MAX_INSTRUMENT_ID_NUM
+		MAX_INSTRUMENT_ID_NUM,
+		instrumentIdLabel,
+		instrumentIdToNumber
 	} from '../../utils/instrument-id';
 	import { migrateInstrumentIdInSong } from '../../services/project/id-migration';
 	import {
@@ -46,6 +48,9 @@
 		type InstrumentPresetPayload
 	} from '../../services/instrument/instrument-preset';
 	import { editorStateStore } from '../../stores/editor-state.svelte';
+	import SongBankTabs from '../Song/SongBankTabs.svelte';
+	import { defaultInstrumentName } from '../../chips/ay/pt3-names';
+	import { PT3_INSTRUMENT_SLOTS } from '../../chips/ay/pt3-banks';
 	import { projectStore } from '../../stores/project.svelte';
 	import { settingsStore } from '../../stores/settings.svelte';
 	import { computeGridRows } from '../../utils/compute-grid-rows';
@@ -66,16 +71,18 @@
 		chipProcessors,
 		syncChipType,
 		activeEditorIndex = 0,
+		onSelectSong,
 		selectedChipType = $bindable('')
 	}: {
 		isExpanded: boolean;
 		chipProcessors: ChipProcessor[];
 		syncChipType?: string;
 		activeEditorIndex?: number;
+		onSelectSong?: (songIndex: number) => void;
 		selectedChipType?: string;
 	} = $props();
 
-	let allInstruments = $derived(projectStore.instruments);
+	let allInstruments = $derived(projectStore.bankInstruments);
 	const chipTypeTabs = $derived.by((): PillTab[] => {
 		return getOrderedProjectChipTypes(chipProcessors).flatMap((chipType) => {
 			const chip = getChipByType(chipType);
@@ -93,6 +100,9 @@
 	);
 	const songs = $derived(projectStore.songs);
 	const hasSongs = $derived(songs.length > 0);
+	const maxInstruments = $derived(
+		projectStore.pt3Mode ? PT3_INSTRUMENT_SLOTS : MAX_INSTRUMENT_ID_NUM
+	);
 
 	const instrumentListResize = createPersistedResizableListHeight({
 		storageKey: 'instrumentListHeight',
@@ -116,7 +126,7 @@
 			getOrderedProjectChipTypes(chipProcessors)[0] ||
 			syncChipType ||
 			DEFAULT_CHIP_TYPE;
-		const instruments = filterInstrumentsForChip(projectStore.instruments, chipType);
+		const instruments = filterInstrumentsForChip(projectStore.bankInstruments, chipType);
 		const targetId = editorStateStore.getCurrentInstrument(chipType);
 		if (!targetId) return 0;
 		const index = instruments.findIndex((instrument) => instrument.id === targetId);
@@ -235,10 +245,10 @@
 		const sorted = [...allInstruments].sort(compareInstrumentIds);
 		const needsSort = sorted.some((inst, i) => inst !== allInstruments[i]);
 		if (needsSort) {
-			projectStore.instruments = sorted;
+			projectStore.bankInstruments = sorted;
 		}
 		if (selectedId !== undefined && chip) {
-			const filtered = filterInstrumentsForChip(projectStore.instruments, chip.type);
+			const filtered = filterInstrumentsForChip(projectStore.bankInstruments, chip.type);
 			const newIndex = filtered.findIndex((inst) => inst.id === selectedId);
 			if (newIndex >= 0) selectedInstrumentIndex = newIndex;
 		}
@@ -264,7 +274,7 @@
 			const beforeInstruments = projectStore.cloneForHistory(projectStore.instruments);
 			const updated = [...allInstruments];
 			updated[idx] = { ...instrument };
-			projectStore.instruments = updated;
+			projectStore.bankInstruments = updated;
 			recordInstrumentUpdate(beforeInstruments, `Edit instrument ${id}`);
 		}
 		services.audioService.updateInstruments(projectStore.instruments);
@@ -276,12 +286,14 @@
 		const newId = getNextAvailableInstrumentId(existingIds);
 		if (!newId) return;
 		if (!chip) return;
-		const newInstrument = new InstrumentModel(newId, `Instrument ${newId}`, chip.type);
+		const newInstrument = new InstrumentModel(
+			newId,
+			defaultInstrumentName(newId, projectStore.pt3Mode),
+			chip.type
+		);
 		const beforeInstruments = projectStore.cloneForHistory(projectStore.instruments);
-		projectStore.instruments = [...allInstruments, newInstrument];
-		sortInstrumentsAndSyncSelection(newId);
-		editorStateStore.setCurrentInstrumentForChip(chip.type, newId);
-		projectStore.recordHistory(
+		projectStore.bankInstruments = [...allInstruments, newInstrument];
+		const entry = projectStore.recordHistory(
 			{
 				type: 'instrument.add',
 				label: `Add instrument ${newId}`,
@@ -295,6 +307,9 @@
 				)
 			]
 		);
+		if (projectStore.pt3Mode && !entry) return;
+		sortInstrumentsAndSyncSelection(newId);
+		editorStateStore.setCurrentInstrumentForChip(chip.type, newId);
 		services.audioService.updateInstruments(projectStore.instruments);
 		await tick();
 		instrumentListScrollRef
@@ -307,7 +322,7 @@
 		const toRemove = chipInstruments[index];
 		if (!toRemove || chipInstruments.length <= 1) return;
 		const beforeInstruments = projectStore.cloneForHistory(projectStore.instruments);
-		projectStore.instruments = allInstruments.filter((inst) => inst.id !== toRemove.id);
+		projectStore.bankInstruments = allInstruments.filter((inst) => inst.id !== toRemove.id);
 		if (selectedInstrumentIndex >= chipInstruments.length - 1) {
 			selectedInstrumentIndex = Math.max(0, chipInstruments.length - 2);
 		}
@@ -338,10 +353,8 @@
 		const copy = cloneInstrument(instrument, { id: newId, name: instrument.name + ' (Copy)' });
 
 		const beforeInstruments = projectStore.cloneForHistory(projectStore.instruments);
-		projectStore.instruments = [...allInstruments, copy];
-		sortInstrumentsAndSyncSelection(newId);
-		editorStateStore.setCurrentInstrumentForChip(chip.type, newId);
-		projectStore.recordHistory(
+		projectStore.bankInstruments = [...allInstruments, copy];
+		const entry = projectStore.recordHistory(
 			{
 				type: 'instrument.copy',
 				label: `Copy instrument ${instrument.id}`,
@@ -355,6 +368,9 @@
 				)
 			]
 		);
+		if (projectStore.pt3Mode && !entry) return;
+		sortInstrumentsAndSyncSelection(newId);
+		editorStateStore.setCurrentInstrumentForChip(chip.type, newId);
 		services.audioService.updateInstruments(projectStore.instruments);
 		await tick();
 		instrumentListScrollRef
@@ -364,7 +380,11 @@
 
 	function updateInstrumentId(index: number, newId: string): void {
 		const normalizedId = normalizeInstrumentId(newId);
-		if (!isValidInstrumentId(normalizedId) || !isInstrumentIdInRange(normalizedId)) {
+		if (
+			!isValidInstrumentId(normalizedId) ||
+			!isInstrumentIdInRange(normalizedId) ||
+			instrumentIdToNumber(normalizedId) > maxInstruments
+		) {
 			return;
 		}
 		const oldId = chipInstruments[index].id;
@@ -375,14 +395,14 @@
 		const beforeInstruments = projectStore.cloneForHistory(projectStore.instruments);
 		const beforeSongs = projectStore.cloneForHistory(projectStore.songs);
 		const beforePatterns = projectStore.cloneForHistory(projectStore.patterns);
-		for (const song of songs) {
+		for (const song of projectStore.bankSongs) {
 			migrateInstrumentIdInSong(song, oldId, normalizedId);
 		}
 		const globalIndex = allInstruments.findIndex((inst) => inst.id === oldId);
 		if (globalIndex < 0) return;
 		const updated = [...allInstruments];
 		updated[globalIndex] = { ...updated[globalIndex], id: normalizedId };
-		projectStore.instruments = updated;
+		projectStore.bankInstruments = updated;
 		sortInstrumentsAndSyncSelection(normalizedId);
 		projectStore.recordHistory(
 			{
@@ -409,7 +429,10 @@
 
 	function startEditingInstrumentId(index: number): void {
 		editingInstrumentId = index;
-		editingInstrumentIdValue = chipInstruments[index]?.id || '';
+		editingInstrumentIdValue = instrumentIdLabel(
+			chipInstruments[index]?.id || '',
+			projectStore.pt3Mode
+		);
 	}
 
 	function finishEditingInstrumentId(): void {
@@ -441,7 +464,7 @@
 		const updated = applyInstrumentPreset(allInstruments, payload, id, chip.type);
 		if (updated) {
 			const beforeInstruments = projectStore.cloneForHistory(projectStore.instruments);
-			projectStore.instruments = updated;
+			projectStore.bankInstruments = updated;
 			projectStore.recordHistory(
 				{
 					type: 'instrument.replace',
@@ -495,8 +518,13 @@
 		if (!isValidInstrumentId(normalizedId)) {
 			return 'Invalid format (must be 2 characters: 0-9, A-Z)';
 		}
-		if (!isInstrumentIdInRange(normalizedId)) {
-			return 'ID must be between 01 and ZZ';
+		if (
+			!isInstrumentIdInRange(normalizedId) ||
+			instrumentIdToNumber(normalizedId) > maxInstruments
+		) {
+			return projectStore.pt3Mode
+				? 'ID must be between 1 and V'
+				: 'ID must be between 01 and ZZ';
 		}
 		const editingInstrument = chipInstruments[index];
 		const existingIds = allInstruments
@@ -529,6 +557,7 @@
 		class="flex flex-col"
 		actions={cardActions}>
 		{#snippet children()}
+			<SongBankTabs activeSongIndex={activeEditorIndex} onSelect={onSelectSong} />
 			{#if chipTypeTabs.length > 1}
 				<div
 					class="shrink-0 border-b border-[var(--color-app-border)] bg-[var(--color-app-surface-secondary)] px-3 py-2">
@@ -556,7 +585,10 @@
 										isUsed={isInstrumentUsed(instrument)}
 										isEditing={editingInstrumentId === index}
 										accentColor={instrument.color}
-										idLabel={instrument.id}
+										idLabel={instrumentIdLabel(
+											instrument.id,
+											projectStore.pt3Mode
+										)}
 										nameLabel={instrument.name}
 										copyTitle="Copy instrument"
 										removeTitle="Remove instrument"
@@ -585,11 +617,11 @@
 													: null}
 												onCommit={finishEditingInstrumentId}
 												onCancel={cancelEditingInstrumentId}
-												maxLength={2}
+												maxLength={projectStore.pt3Mode ? 1 : 2}
 												inputFilter={(v) =>
 													v
 														.toUpperCase()
-														.slice(0, 2)
+														.slice(0, projectStore.pt3Mode ? 1 : 2)
 														.replace(/[^0-9A-Z]/g, '')} />
 										{/snippet}
 									</ItemGridCell>
@@ -604,11 +636,13 @@
 						icon={IconCarbonAdd}
 						label="Add"
 						onclick={addInstrument}
-						disabled={!hasSongs || allInstruments.length >= MAX_INSTRUMENT_ID_NUM}
+						disabled={!hasSongs || allInstruments.length >= maxInstruments}
 						title={!hasSongs
 							? 'Add a song before creating instruments'
-							: allInstruments.length >= MAX_INSTRUMENT_ID_NUM
-								? 'Maximum 1295 instruments (01–ZZ)'
+							: allInstruments.length >= maxInstruments
+								? projectStore.pt3Mode
+									? 'Maximum 31 instruments per AY (1–V)'
+									: 'Maximum 1295 instruments (01–ZZ)'
 								: 'Add new instrument'} />
 					<ToolbarButton
 						icon={IconCarbonSave}
@@ -643,7 +677,7 @@
 				class:opacity-50={!hasSongs}>
 				<div class="h-full overflow-auto p-4">
 					{#if chipInstruments[selectedInstrumentIndex] && instrumentEditorRequest}
-						{#key `${instrumentEditorRequest.type}:${chipInstruments[selectedInstrumentIndex].id}`}
+						{#key `${instrumentEditorRequest.type}:${chipInstruments[selectedInstrumentIndex].songIndex ?? ''}:${chipInstruments[selectedInstrumentIndex].id}`}
 							{#await instrumentEditorRequest.promise}
 								<p class="text-sm text-[var(--color-app-text-muted)]">
 									Loading instrument editor…

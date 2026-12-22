@@ -1,4 +1,5 @@
 import type { Instrument, Song } from '../../models/song';
+import { belongsToSong } from '../../utils/song-bank';
 import { DEFAULT_CHIP_TYPE } from '../../chips/chip-registration';
 
 export function resolveInstrumentChipType(instrument: Instrument): string {
@@ -7,9 +8,14 @@ export function resolveInstrumentChipType(instrument: Instrument): string {
 
 export function filterInstrumentsForChip(
 	instruments: Instrument[],
-	chipType: string
+	chipType: string,
+	songIndex?: number
 ): Instrument[] {
-	return instruments.filter((instrument) => resolveInstrumentChipType(instrument) === chipType);
+	return instruments.filter(
+		(instrument) =>
+			resolveInstrumentChipType(instrument) === chipType &&
+			belongsToSong(instrument, songIndex)
+	);
 }
 
 export function getActiveChipTypes(songs: Song[]): Set<string> {

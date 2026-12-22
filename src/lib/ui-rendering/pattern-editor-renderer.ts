@@ -9,7 +9,7 @@ import {
 	MAX_CHANNEL_EFFECT_COLUMNS,
 	MIN_CHANNEL_EFFECT_COLUMNS,
 	resolveSchemaField,
-	schemaHasChannelEffects
+	allowsEffectColumnChanges
 } from '../chips/base/channel-effect-columns';
 import { emptyNoteBaselineYOffset, type EmptyNoteAlignment } from './empty-note-alignment';
 import type { ChannelHeaderRoute } from '../chips/base/header-route';
@@ -388,7 +388,7 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 		const buttonY = (this.lineHeight - buttonHeight) / 2;
 		const centerY = buttonY + buttonHeight / 2;
 		const labelWidth = this.measureText(label);
-		const showEffectControls = schemaHasChannelEffects(this.schema);
+		const showEffectControls = allowsEffectColumnChanges(this.schema);
 		const controlLayout = this.getEffectColumnControlLayout(buttonHeight);
 		const controlsWidth = showEffectControls
 			? controlLayout.width * 2 + controlLayout.gap + controlLayout.margin * 2
@@ -554,7 +554,7 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 		y: number,
 		rowString: string
 	): ChannelEffectColumnControlHit | null {
-		if (!schemaHasChannelEffects(this.schema)) return null;
+		if (!allowsEffectColumnChanges(this.schema)) return null;
 		if (y < 0 || y > this.lineHeight) return null;
 		const channelPositions = this.calculateChannelPositions(rowString);
 		const separatorMargin = 4;

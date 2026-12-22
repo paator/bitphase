@@ -14,6 +14,10 @@ import {
 	initEffectTableSlot
 } from './tracker-effect-tables.js';
 
+function isPitchedNote(note) {
+	return note.name !== 0 && note.name !== 1 && note.name !== NOTE_RELEASE;
+}
+
 class TrackerPatternProcessor {
 	constructor(state, chipAudioDriver, port) {
 		this.state = state;
@@ -77,6 +81,14 @@ class TrackerPatternProcessor {
 			patternRowForDispatch = patternRowDelay.patternRow ?? patternRow;
 		}
 		this._dispatchPatternRow(pattern, rowIndex, patternRowForDispatch, registerState);
+
+		for (let channelIndex = 0; channelIndex < pattern.channels.length; channelIndex++) {
+			if (this._delayHoldsNote[channelIndex]) continue;
+			this._applyInstrumentPosition(
+				channelIndex,
+				pattern.channels[channelIndex].rows[rowIndex]
+			);
+		}
 	}
 
 	_dispatchPatternRow(pattern, rowIndex, patternRow, registerState) {
@@ -234,8 +246,15 @@ class TrackerPatternProcessor {
 		if (row.note?.name === NOTE_RELEASE) {
 			releaseChannelInstrument(this.state, channelIndex);
 		}
-		if (this.state.channelMuted?.[channelIndex]) return;
-		this.chipAudioDriver.applyChannelRow?.(this.state, channelIndex, row, this._registerState);
+		if (!this.state.channelMuted?.[channelIndex]) {
+			this.chipAudioDriver.applyChannelRow?.(
+				this.state,
+				channelIndex,
+				row,
+				this._registerState
+			);
+		}
+		this._applyInstrumentPosition(channelIndex, row);
 	}
 
 	tickNoteDelays() {
@@ -271,8 +290,6 @@ class TrackerPatternProcessor {
 			if (this.state.channelKeyOn) {
 				this.state.channelKeyOn[channelIndex] = false;
 			}
-			this.state.channelBaseNotes[channelIndex] = 0;
-			this.state.channelCurrentNotes[channelIndex] = 0;
 		} else if (row.note.name !== 0) {
 			clearChannelInstrumentRelease(this.state, channelIndex);
 			this.state.channelSoundEnabled[channelIndex] = true;
@@ -284,8 +301,12 @@ class TrackerPatternProcessor {
 			}
 			const noteValue = row.note.name - 2 + (row.note.octave - 1) * 12;
 
-			this.state.channelPreviousNotes[channelIndex] =
-				this.state.channelBaseNotes[channelIndex];
+			this.state.channelPreviousNotes[channelIndex] = this.state.channelHasPlayedNote[
+				channelIndex
+			]
+				? this.state.channelBaseNotes[channelIndex]
+				: -1;
+			this.state.channelHasPlayedNote[channelIndex] = true;
 
 			this.state.channelBaseNotes[channelIndex] = noteValue;
 			this.state.channelCurrentNotes[channelIndex] = noteValue;
@@ -361,10 +382,11 @@ class TrackerPatternProcessor {
 	_processTable(channelIndex, row) {
 		const TABLE_OFF = -1;
 
-		if (row.table === TABLE_OFF) {
+		const table = this.chipAudioDriver.resolvePatternTable?.(this.state, row) ?? row.table;
+		if (table === TABLE_OFF) {
 			this._disableTable(channelIndex);
-		} else if (row.table > 0) {
-			this._enableTable(channelIndex, row.table - 1);
+		} else if (table > 0) {
+			this._enableTable(channelIndex, table - 1);
 		}
 	}
 
@@ -407,9 +429,10 @@ class TrackerPatternProcessor {
 	_processEffects(channelIndex, row, skipSpeed = false) {
 		const effects = row.effects;
 		if (!effects) return;
-		for (const effect of effects) {
+		for (let column = 0; column < effects.length; column++) {
+			const effect = effects[column];
 			if (!effect) continue;
-			this._processOneEffect(channelIndex, row, effect, skipSpeed);
+			this._processOneEffect(channelIndex, row, effect, skipSpeed, column);
 		}
 	}
 
@@ -434,7 +457,7 @@ class TrackerPatternProcessor {
 		this.state.timeline.noteSongEnd(rowIndex, hasEnd);
 	}
 
-	_processOneEffect(channelIndex, row, effect, skipSpeed = false) {
+	_processOneEffect(channelIndex, row, effect, skipSpeed = false, column = 0) {
 		if (effect.effect === EffectAlgorithms.NOTE_DELAY) return;
 		if (effect.effect === EffectAlgorithms.SONG_END) return;
 		const hasTableIndex = effect.tableIndex !== undefined && effect.tableIndex >= 0;
@@ -462,6 +485,8 @@ class TrackerPatternProcessor {
 				effect.effect
 			);
 		}
+
+		this._replaceColumnEffect(channelIndex, row, effect, column);
 
 		const resets = EffectAlgorithms.getEffectActivationResets(effect.effect);
 		if (resets.portamento) {
@@ -499,9 +524,6 @@ class TrackerPatternProcessor {
 				break;
 			case EffectAlgorithms.VOLUME_SLIDE:
 				this._initChannelVolumeSlide(channelIndex, effect, hasTableIndex);
-				break;
-			case EffectAlgorithms.SAMPLE_POSITION:
-				this._initChannelSamplePosition(channelIndex, effect);
 				break;
 			case EffectAlgorithms.ORNAMENT_POSITION:
 				this._initChannelOrnamentPosition(channelIndex, effect);
@@ -583,7 +605,7 @@ class TrackerPatternProcessor {
 	}
 
 	_initChannelPortamento(channelIndex, row, effect, hasTableIndex) {
-		if (row.note.name === 0 || row.note.name === 1 || row.note.name === NOTE_RELEASE) return;
+		if (!isPitchedNote(row.note)) return;
 
 		const currentNote = this.state.channelBaseNotes[channelIndex];
 		const previousNote = this.state.channelPreviousNotes[channelIndex];
@@ -593,9 +615,8 @@ class TrackerPatternProcessor {
 			previousNote < this.state.currentTuningTable.length &&
 			currentNote >= 0 &&
 			currentNote < this.state.currentTuningTable.length;
-		const isPortamentoFromNothing = previousNote === 0 && currentNote !== 0;
 
-		if (!hasValidPrevious || isPortamentoFromNothing) return;
+		if (!hasValidPrevious) return;
 
 		const previousTone = this.state.currentTuningTable[previousNote];
 		const currentTone = this.state.currentTuningTable[currentNote];
@@ -630,15 +651,53 @@ class TrackerPatternProcessor {
 		this.state.channelPortamentoCount[channelIndex] = delay;
 	}
 
+	_replaceColumnEffect(channelIndex, row, effect, column) {
+		if (effect.effect === EffectAlgorithms.ON_OFF) {
+			this.state.channelOnOffColumn[channelIndex] = column;
+			if (this.state.channelSlideColumn[channelIndex] === column) {
+				this._stopChannelSlide(channelIndex);
+			}
+			return;
+		}
+		if (!EffectAlgorithms.isSlideGroupEffect(effect.effect)) return;
+		if (effect.effect === EffectAlgorithms.PORTAMENTO && !isPitchedNote(row.note)) return;
+		this.state.channelSlideColumn[channelIndex] = column;
+		if (this.state.channelOnOffColumn[channelIndex] === column) {
+			this._stopChannelOnOff(channelIndex);
+		}
+	}
+
+	_stopChannelSlide(channelIndex) {
+		this.state.channelSlideColumn[channelIndex] = -1;
+		this.state.channelSlideStep[channelIndex] = 0;
+		this.state.channelSlideCount[channelIndex] = 0;
+		this.state.channelPortamentoActive[channelIndex] = false;
+		this.state.channelToneSliding[channelIndex] = 0;
+		clearOtherSlideGroupTables(
+			this.state.channelEffectTableSlots,
+			channelIndex,
+			EffectAlgorithms.ON_OFF
+		);
+	}
+
+	_stopChannelOnOff(channelIndex) {
+		this.state.channelOnOffColumn[channelIndex] = -1;
+		this.state.channelOnOffCounter[channelIndex] = 0;
+		clearEffectTableSlot(
+			this.state.channelEffectTableSlots,
+			channelIndex,
+			EffectAlgorithms.ON_OFF
+		);
+	}
+
 	_initChannelOnOff(channelIndex, effect, hasTableIndex) {
 		const param = hasTableIndex
 			? this._getEffectTableValue(channelIndex, effect.effect)
 			: effect.parameter;
-		const onOffState = EffectAlgorithms.initOnOff(param);
-		this.state.channelOffDuration[channelIndex] = onOffState.offDuration;
-		this.state.channelOnDuration[channelIndex] = onOffState.onDuration;
-		this.state.channelOnOffCounter[channelIndex] = onOffState.counter;
-		this.state.channelSoundEnabled[channelIndex] = onOffState.enabled;
+		const { onDuration, offDuration } = EffectAlgorithms.parseOnOffParameter(param);
+		this.state.channelOffDuration[channelIndex] = offDuration;
+		this.state.channelOnDuration[channelIndex] = onDuration;
+		this.state.channelOnOffCounter[channelIndex] = onDuration;
 	}
 
 	_initChannelDetune(channelIndex, effect, hasTableIndex) {
@@ -690,9 +749,17 @@ class TrackerPatternProcessor {
 		}
 	}
 
-	_initChannelSamplePosition(channelIndex, effect) {
-		if (this.state.instrumentPositions) {
-			this.state.instrumentPositions[channelIndex] = effect.parameter & 0xff;
+	_applyInstrumentPosition(channelIndex, row) {
+		if (!this.state.instrumentPositions) return;
+		for (const effect of row?.effects ?? []) {
+			if (effect?.effect !== EffectAlgorithms.SAMPLE_POSITION) continue;
+			const position = effect.parameter & 0xff;
+			this.state.instrumentPositions[channelIndex] =
+				this.chipAudioDriver.resolveInstrumentPosition?.(
+					this.state,
+					channelIndex,
+					position
+				) ?? position;
 		}
 	}
 
@@ -855,10 +922,10 @@ class TrackerPatternProcessor {
 		this.processTables();
 		this.processArpeggio();
 		this.processVolumeSlides();
-		this.processEffectTables();
 		this.chipAudioDriver.processInstruments(this.state, registerState);
 		this.processVibrato();
 		this.processSlides();
+		this.processEffectTables();
 	}
 
 	processSlides() {

@@ -131,7 +131,7 @@ Install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) and
 Emscripten, then run `pnpm install --frozen-lockfile` and `pnpm desktop:dev`.
 `pnpm desktop:build --bundles app,dmg` bundles for macOS and
 `pnpm desktop:build --bundles nsis` bundles for Windows. These local builds
-use the bundled frontend and native MIDI. The release build supplies the update
+use the bundled frontend, the bundled docs, and native MIDI. The release build supplies the update
 feed and verification key.
 
 The [desktop release workflow](.github/workflows/desktop-release.yml) uses
@@ -157,7 +157,7 @@ Configure the repository settings before pushing the first desktop tag.
   in the repository settings.
 
 Test a release by installing the previous version and using
-**Bitphase → Check for Updates…** to download and install the new one. On macOS,
+**Help → Check for Updates…** to download and install the new one. On macOS,
 verify MIDI note entry in the installed app using a device selected in
 **Settings → Keyboard**.
 

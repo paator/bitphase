@@ -1,3 +1,8 @@
+import {
+	planIndependentPlayback,
+	projectForSong,
+	type IndependentPlaybackPlan
+} from '../../services/playback/project-sequences';
 import type { Project } from '../../models/project';
 import type { Pattern, Song } from '../../models/song';
 import type {
@@ -9,7 +14,7 @@ import type {
 	AyumiWasmExports,
 	AyVirtualMixer
 } from './tracker-runtime';
-import { ayStereoSettings } from './song-settings';
+import { PT3_MODE_SETTING, ayStereoSettings } from './song-settings';
 import {
 	assertSharedTimelineSlotsForChip,
 	type ChipRenderer,
@@ -30,6 +35,7 @@ import {
 import type { ResourceLoader } from '../base/resource-loader';
 import { BrowserResourceLoader } from '../base/resource-loader';
 import { filterInstrumentsForChip } from '../../services/instrument/instrument-filter';
+import { itemsForSong } from '../../utils/song-bank';
 import { AYUMI_STRUCT_SIZE, DEFAULT_AYM_FREQUENCY } from './ayumi-constants';
 
 const SAMPLE_RATE = 44100;
@@ -187,9 +193,13 @@ export class AYChipRenderer implements ChipRenderer {
 		const interruptFrequency = song.interruptFrequency || 50;
 		state.setWasmModule(wasm, ayumiPtr, wasmBuffer);
 		state.setAymFrequency(chipFrequency);
+		state.pt3Mode = song.getSetting(PT3_MODE_SETTING) === true;
 		state.setTuningTable(song.tuningTable);
-		state.setInstruments(filterInstrumentsForChip(project.instruments, song.chipType ?? 'ay'));
-		state.setTables(project.tables);
+		const songIndex = project.songs.indexOf(song);
+		state.setInstruments(
+			filterInstrumentsForChip(project.instruments, song.chipType ?? 'ay', songIndex)
+		);
+		state.setTables(itemsForSong(project.tables, songIndex));
 		if (ownsSharedPlaybackTimeline) {
 			state.setIntFrequency(interruptFrequency, SAMPLE_RATE);
 			state.setPatternOrder(project.patternOrder || [0], project.loopPointId || 0);
@@ -298,6 +308,13 @@ export class AYChipRenderer implements ChipRenderer {
 	): Promise<SharedTimelineExportResult[]> {
 		assertSharedTimelineSlotsForChip(slots, this.binding);
 		const loopCount = Math.max(1, options?.loopCount ?? 1);
+		const plan = planIndependentPlayback(
+			project,
+			slots.map((slot) => slot.songIndex)
+		);
+		if (plan) {
+			return this.renderIndependentSlots(project, slots, plan, loopCount, onProgress, options);
+		}
 		const session = this.buildSession(project, options?.separateChannels ?? false, options);
 		const lanes: SharedTimelineExportLaneHandle[] = [];
 		try {
@@ -331,12 +348,65 @@ export class AYChipRenderer implements ChipRenderer {
 		}
 	}
 
-	async render(
+	private async renderIndependentSlots(
 		project: Project,
+		slots: readonly SharedTimelineExportSlot[],
+		plan: IndependentPlaybackPlan,
+		loopCount: number,
+		onProgress?: (progress: number, message: string) => void,
+		options?: RenderOptions
+	): Promise<SharedTimelineExportResult[]> {
+		const lanes: SharedTimelineExportLaneHandle[] = [];
+		const timelines: OfflineSharedTimeline[] = [];
+		const resourceCache = new Map<string, unknown>();
+		try {
+			for (const { songIndex } of slots) {
+				const songProject = projectForSong(project, songIndex);
+				const session = {
+					...this.buildSession(songProject, options?.separateChannels ?? false, {
+						...options,
+						startPatternOrderIndex: undefined
+					}),
+					resourceCache
+				};
+				lanes.push(
+					await createAySharedTimelineExportLane(
+						this,
+						songProject,
+						songIndex,
+						session,
+						onProgress
+					)
+				);
+				timelines.push(session.sharedTimeline as OfflineSharedTimeline);
+			}
+			const totalTicks = plan.firstPassTicks + (loopCount - 1) * plan.loopTicks;
+			const buffers = await renderOfflineSharedTimeline({
+				lanes,
+				timeline: timelines[0]!,
+				independent: { timelines, totalTicks },
+				sampleRate: SAMPLE_RATE,
+				loopCount: 1,
+				totalRows: totalTicks,
+				onProgress
+			});
+			onProgress?.(100, 'Rendering complete');
+			return lanes.map((lane, index) => ({
+				songIndex: lane.songIndex,
+				channels: buffers[index]!
+			}));
+		} finally {
+			for (const lane of lanes) lane.release();
+		}
+	}
+
+	async render(
+		sourceProject: Project,
 		songIndex: number,
 		onProgress?: (progress: number, message: string) => void,
 		options?: RenderOptions
 	): Promise<Float32Array[]> {
+		const project = projectForSong(sourceProject, songIndex);
 		const song = project.songs[songIndex];
 		if (!song?.patterns?.length) throw new Error('Song is empty');
 		const loopCount = Math.max(1, options?.loopCount ?? 1);

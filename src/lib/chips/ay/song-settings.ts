@@ -1,5 +1,7 @@
 import type { ChipSettingsTarget } from '../base/schema';
 
+export const PT3_MODE_SETTING = 'pt3Mode';
+
 const DEFAULT_STEREO_LAYOUT = 'ABC';
 const YM_MIN_CHIP_FREQUENCY = 2_000_000;
 

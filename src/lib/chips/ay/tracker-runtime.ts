@@ -76,6 +76,7 @@ export interface AyTrackerState {
 	channelSamplePositions?: number[];
 	channelSamplePhase?: number[];
 	aymFrequency: number;
+	pt3Mode: boolean;
 	advancePosition(leaderPatternLength?: number): boolean;
 	setPatternOrder(order: number[], loopPointId?: number): void;
 	setSpeed(speed: number): void;

@@ -57,6 +57,9 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 			case 'update_st_mixing':
 				this.handleUpdateStMixing(data);
 				break;
+			case 'update_pt3_mode':
+				this.state.pt3Mode = data.pt3Mode === true;
+				break;
 			case 'update_stereo_layout':
 				this.handleUpdateStereoLayout(data);
 				break;

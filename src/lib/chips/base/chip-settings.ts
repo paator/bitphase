@@ -1,10 +1,23 @@
-import type { ChipSchema, ChipSetting, ChipSettingSideEffect, ChipSettingsTarget } from './schema';
+import type {
+	ChipSchema,
+	ChipSetting,
+	ChipSettingSideEffect,
+	ChipSettingsTarget,
+	SettingCondition
+} from './schema';
 
 export function buildChipSettingsContext(
 	settings: ChipSetting[],
 	values: Record<string, unknown>
 ): Record<string, unknown> {
 	return Object.fromEntries(settings.map((s) => [s.key, values[s.key] ?? s.defaultValue]));
+}
+
+export function settingConditionMet(
+	condition: SettingCondition | undefined,
+	context: Record<string, unknown>
+): boolean {
+	return !condition || context[condition.key] == condition.value;
 }
 
 export function resolveChipSettingDisplayValue(

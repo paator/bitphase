@@ -136,7 +136,7 @@ describe('TrackerPatternProcessor', () => {
 			);
 		});
 
-		it('note off (name 1) sets channelSoundEnabled false and base/current notes 0', () => {
+		it('note off (name 1) sets channelSoundEnabled false and keeps the last note', () => {
 			const state = createMockState();
 			state.channelSoundEnabled = [true, true, true];
 			state.channelBaseNotes = [5, 5, 5];
@@ -148,8 +148,8 @@ describe('TrackerPatternProcessor', () => {
 			const registerState = new AYChipRegisterState();
 			proc.parsePatternRow(pattern, 0, registerState);
 			expect(state.channelSoundEnabled[0]).toBe(false);
-			expect(state.channelBaseNotes[0]).toBe(0);
-			expect(state.channelCurrentNotes[0]).toBe(0);
+			expect(state.channelBaseNotes[0]).toBe(5);
+			expect(state.channelCurrentNotes[0]).toBe(5);
 		});
 
 		it('note on sets channelSoundEnabled true and base/current note from note value', () => {
@@ -298,7 +298,7 @@ describe('TrackerPatternProcessor', () => {
 			expect(state.channelSlideCount[0]).toBe(2);
 		});
 
-		it('row with on/off effect enables channel sound at on-phase start', () => {
+		it('row with on/off effect starts the on duration and leaves the channel as it was', () => {
 			const state = createMockState();
 			const driver = new AYAudioDriver();
 			const proc = new TrackerPatternProcessor(state, driver, {});
@@ -313,7 +313,7 @@ describe('TrackerPatternProcessor', () => {
 			expect(state.channelOnOffCounter[0]).toBe(2);
 			expect(state.channelOnDuration[0]).toBe(2);
 			expect(state.channelOffDuration[0]).toBe(4);
-			expect(state.channelSoundEnabled[0]).toBe(true);
+			expect(state.channelSoundEnabled[0]).toBe(false);
 		});
 	});
 

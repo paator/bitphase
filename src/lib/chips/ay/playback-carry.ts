@@ -1,6 +1,7 @@
 import type { GlobalStickyRowRead, StickyEffectCommand } from '../base/schema';
 import { isAyAutoEnvelopeEffect } from './effects';
 import { isPatternEnvelopeShapeSet } from './instrument';
+import { firstEnvelopeSlideChannel } from './pt3-effect-commands';
 
 const ARPEGGIO = 'A'.charCodeAt(0);
 const DETUNE = 'D'.charCodeAt(0);
@@ -49,24 +50,62 @@ export function readAyEnvelopeSticky(
 	patternRow: Record<string, unknown>,
 	channelRows: Array<Record<string, unknown> | undefined>
 ): GlobalStickyRowRead {
-	const effect = readEnvelopeEffect(patternRow.envelopeEffect);
+	let envelopeEffect = readEnvelopeEffect(patternRow.envelopeEffect);
+	for (const row of channelRows) {
+		if (!Array.isArray(row?.effects)) continue;
+		for (const value of row.effects) {
+			const effect = readEnvelopeEffect(value);
+			if (effect?.effect === 9 || effect?.effect === 10) {
+				envelopeEffect = { ...effect, effect: effect.effect === 9 ? SLIDE_UP : SLIDE_DOWN };
+			}
+		}
+	}
+	const effect = envelopeEffect;
+	const shapeSet = hasEnvelopeShape(channelRows);
 	const envelopeValue = envelopeValueOf(patternRow);
 	const hasPortamento =
 		effect?.effect === PORTAMENTO && envelopeValue !== null && envelopeValue > 0;
-	const shapeSet = channelRows.some((row) => {
-		const shape = row?.envelopeShape;
-		return typeof shape === 'number' && isPatternEnvelopeShapeSet(shape);
-	});
 	const closesEarlierGroups =
 		(envelopeValue !== null && envelopeValue > 0 && !hasPortamento) ||
 		(envelopeValue === 0 && shapeSet);
 	return {
 		group: effect ? ayEnvelopeStickyEffectGroup(effect) : null,
-		effect: patternRow.envelopeEffect,
+		effect,
 		fieldKey: 'envelopeEffect',
 		survivesClose: effect?.effect === DETUNE,
 		commandFields: hasPortamento && envelopeValue !== null ? { envelopeValue } : undefined,
 		closesEarlierGroups,
 		skipFieldKeys: hasPortamento ? ['envelopeValue'] : undefined
 	};
+}
+
+function hasEnvelopeShape(channelRows: Array<Record<string, unknown> | undefined>): boolean {
+	return channelRows.some((row) => {
+		const shape = row?.envelopeShape;
+		return typeof shape === 'number' && isPatternEnvelopeShapeSet(shape);
+	});
+}
+
+export function readPt3EnvelopeSticky(
+	patternRow: Record<string, unknown>,
+	channelRows: Array<Record<string, unknown> | undefined>
+): GlobalStickyRowRead {
+	if (hasEnvelopeShape(channelRows)) {
+		const firstSlideChannel = firstEnvelopeSlideChannel(channelRows);
+		return readAyEnvelopeSticky(
+			patternRow,
+			channelRows.map((row, channel) =>
+				row && channel < firstSlideChannel ? { ...row, effects: [] } : row
+			)
+		);
+	}
+	return {
+		...readAyEnvelopeSticky({ ...patternRow, envelopeValue: undefined }, channelRows),
+		skipFieldKeys: ['envelopeValue']
+	};
+}
+
+export function resolvePt3Instrument(row: Record<string, unknown>): Record<string, unknown> {
+	const note = row.note as { name?: number } | undefined;
+	return note?.name ? row : { ...row, instrument: 0 };
 }

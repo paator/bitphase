@@ -13,6 +13,10 @@ export function instrumentIdToNumber(id: string): number {
 	return parseInt(id, 36);
 }
 
+export function instrumentIdLabel(id: string, singleSymbol: boolean): string {
+	return singleSymbol ? id.replace(/^0(?=.)/, '') : id;
+}
+
 export const MAX_INSTRUMENT_ID_NUM = 1295;
 
 export function numberToInstrumentId(num: number): string {

@@ -43,6 +43,8 @@ AY songs look close to Vortex Tracker / ProTracker 3: globals on the left, then 
 | Volume         | `0`-`F`, or `.`                    | Channel volume. `0` = mute, `.` = keep previous  |
 | Effect         | 4 chars, or `....`                 | Pattern effect - see [Effects](/effects)         |
 
+In [PT3 compatibility mode](/import-export#pt3), the **Efx** column is hidden, each channel has one effect column, and an empty **NO** cell (`..`) means `00`, and an empty **Env** cell (`....`) means `0000`. Zeros you type there show as empty cells, as in Vortex Tracker. The text at the bottom of the screen describes the PT3 meaning of the column under the cursor.
+
 ::: tip Empty cells
 Empty cells use dots (`---`, `..`, `.`, `....`) instead of blank space. That makes it easy to see what is set and what is not.
 :::

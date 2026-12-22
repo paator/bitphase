@@ -52,3 +52,20 @@ export function runSharedTimelineQuantum(playSlots, allSlots, timeline, leaderLe
 	}
 	return needsOrderWrap;
 }
+
+/**
+ * @param {any[]} slots
+ * @param {ReadonlySet<any>} startedSlots
+ */
+export function synchronizeIndependentTimelines(slots, startedSlots) {
+	if (slots.length < 2 || !slots.some((slot) => startedSlots.has(slot))) return false;
+	const timelines = slots.map((slot) => slot.state.timeline);
+	const phase = Math.max(...timelines.map((timeline) => timeline.tickAccumulator));
+	for (const timeline of timelines) timeline.tickAccumulator = phase;
+	return slots.some(
+		(slot) =>
+			!startedSlots.has(slot) ||
+			Boolean(slot._pendingTransport) ||
+			(!slot.paused && !slot.shouldRunPlaybackAccumulation())
+	);
+}

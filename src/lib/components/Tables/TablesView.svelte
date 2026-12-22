@@ -26,6 +26,9 @@
 		tableDisplayCharToId,
 		isValidTableDisplayChar
 	} from '../../utils/table-id';
+	import SongBankTabs from '../Song/SongBankTabs.svelte';
+	import { defaultTableName, tableTerm } from '../../chips/ay/pt3-names';
+	import { PT3_TABLE_SLOTS } from '../../chips/ay/pt3-banks';
 	import { projectStore } from '../../stores/project.svelte';
 	import { editorStateStore } from '../../stores/editor-state.svelte';
 	import { settingsStore } from '../../stores/settings.svelte';
@@ -43,13 +46,19 @@
 	const requestPatternRedraw = getContext<() => void>('requestPatternRedraw');
 
 	let {
-		isExpanded = $bindable(false)
+		isExpanded = $bindable(false),
+		activeEditorIndex = 0,
+		onSelectSong
 	}: {
 		isExpanded: boolean;
+		activeEditorIndex?: number;
+		onSelectSong?: (songIndex: number) => void;
 	} = $props();
 
-	let tables = $derived(projectStore.tables);
-	const songs = $derived(projectStore.songs);
+	let tables = $derived(projectStore.bankTables);
+	const songs = $derived(projectStore.bankSongs);
+	const term = $derived(tableTerm(projectStore.pt3Mode).toLowerCase());
+	const maxTables = $derived(projectStore.pt3Mode ? PT3_TABLE_SLOTS : MAX_TABLE_ID + 1);
 
 	const tableListResize = createPersistedResizableListHeight({
 		storageKey: 'tableListHeight',
@@ -68,7 +77,7 @@
 	);
 
 	function initialTableIndex(): number {
-		const index = projectStore.tables.findIndex(
+		const index = projectStore.bankTables.findIndex(
 			(table) => table.id === editorStateStore.currentTable
 		);
 		return index >= 0 ? index : 0;
@@ -86,7 +95,7 @@
 		const sorted = [...tables].sort(compareTableIds);
 		const needsSort = sorted.some((t, i) => t !== tables[i]);
 		if (needsSort) {
-			projectStore.tables = sorted;
+			projectStore.bankTables = sorted;
 		}
 		if (selectedId !== undefined) {
 			const newIndex = sorted.findIndex((t) => t.id === selectedId);
@@ -116,14 +125,14 @@
 		const beforeTables = projectStore.cloneForHistory(projectStore.tables);
 		const updated = [...tables];
 		updated[selectedTableIndex] = { ...table };
-		projectStore.tables = updated;
-		recordTableUpdate(beforeTables, `Edit table ${tableIdToDisplayChar(table.id)}`);
+		projectStore.bankTables = updated;
+		recordTableUpdate(beforeTables, `Edit ${term} ${tableIdToDisplayChar(table.id)}`);
 		services.audioService.updateTables(projectStore.tables);
 	}
 
 	function updateTableId(index: number, displayChar: string): void {
 		const newId = tableDisplayCharToId(displayChar);
-		if (newId < 0) return;
+		if (newId < 0 || newId >= maxTables) return;
 		const existingIds = tables.map((t, i) => (i === index ? -1 : t.id));
 		if (existingIds.includes(newId)) return;
 		const beforeTables = projectStore.cloneForHistory(projectStore.tables);
@@ -133,12 +142,12 @@
 		migrateTableIdInSongs(songs, oldId, newId);
 		const updated = [...tables];
 		updated[index] = { ...updated[index], id: newId };
-		projectStore.tables = updated;
+		projectStore.bankTables = updated;
 		sortTablesAndSyncSelection(newId);
 		projectStore.recordHistory(
 			{
 				type: 'table.changeId',
-				label: `Rename table ${tableIdToDisplayChar(oldId)} to ${tableIdToDisplayChar(newId)}`,
+				label: `Rename ${term} ${tableIdToDisplayChar(oldId)} to ${tableIdToDisplayChar(newId)}`,
 				affectedDomains: ['tables', 'patterns']
 			},
 			[
@@ -159,20 +168,21 @@
 			newId,
 			[],
 			0,
-			`Table ${(newId + 1).toString(36).toUpperCase()}`
+			defaultTableName(newId, projectStore.pt3Mode)
 		);
 		const beforeTables = projectStore.cloneForHistory(projectStore.tables);
-		projectStore.tables = [...tables, newTable];
-		sortTablesAndSyncSelection(newId);
-		editorStateStore.setCurrentTable(newId);
-		projectStore.recordHistory(
+		projectStore.bankTables = [...tables, newTable];
+		const entry = projectStore.recordHistory(
 			{
 				type: 'table.add',
-				label: `Add table ${tableIdToDisplayChar(newId)}`,
+				label: `Add ${term} ${tableIdToDisplayChar(newId)}`,
 				affectedDomains: ['tables']
 			},
 			[projectStore.createSetDiff(['tables'], beforeTables, projectStore.tables)]
 		);
+		if (projectStore.pt3Mode && !entry) return;
+		sortTablesAndSyncSelection(newId);
+		editorStateStore.setCurrentTable(newId);
 		services.audioService.updateTables(projectStore.tables);
 		await tick();
 		tableListScrollRef
@@ -184,14 +194,14 @@
 		if (tables.length <= 1) return;
 		const beforeTables = projectStore.cloneForHistory(projectStore.tables);
 		const removed = tables[index];
-		projectStore.tables = tables.filter((_, i) => i !== index);
-		if (selectedTableIndex >= projectStore.tables.length) {
-			selectedTableIndex = projectStore.tables.length - 1;
+		projectStore.bankTables = tables.filter((_, i) => i !== index);
+		if (selectedTableIndex >= projectStore.bankTables.length) {
+			selectedTableIndex = projectStore.bankTables.length - 1;
 		}
 		projectStore.recordHistory(
 			{
 				type: 'table.remove',
-				label: `Remove table ${tableIdToDisplayChar(removed.id)}`,
+				label: `Remove ${term} ${tableIdToDisplayChar(removed.id)}`,
 				affectedDomains: ['tables']
 			},
 			[projectStore.createSetDiff(['tables'], beforeTables, projectStore.tables)]
@@ -213,17 +223,18 @@
 			table.additive
 		);
 		const beforeTables = projectStore.cloneForHistory(projectStore.tables);
-		projectStore.tables = [...tables, copy];
-		sortTablesAndSyncSelection(newId);
-		editorStateStore.setCurrentTable(newId);
-		projectStore.recordHistory(
+		projectStore.bankTables = [...tables, copy];
+		const entry = projectStore.recordHistory(
 			{
 				type: 'table.copy',
-				label: `Copy table ${tableIdToDisplayChar(table.id)}`,
+				label: `Copy ${term} ${tableIdToDisplayChar(table.id)}`,
 				affectedDomains: ['tables']
 			},
 			[projectStore.createSetDiff(['tables'], beforeTables, projectStore.tables)]
 		);
+		if (projectStore.pt3Mode && !entry) return;
+		sortTablesAndSyncSelection(newId);
+		editorStateStore.setCurrentTable(newId);
 		services.audioService.updateTables(projectStore.tables);
 		await tick();
 		tableListScrollRef
@@ -295,8 +306,11 @@
 
 	function getTableIdError(index: number, displayChar: string): string | null {
 		if (!displayChar) return null;
-		if (!isValidTableDisplayChar(displayChar)) {
-			return 'Invalid (use 1-9 or A-Z)';
+		if (
+			!isValidTableDisplayChar(displayChar) ||
+			tableDisplayCharToId(displayChar) >= maxTables
+		) {
+			return projectStore.pt3Mode ? 'Invalid (use 1-F)' : 'Invalid (use 1-9 or A-Z)';
 		}
 		const newId = tableDisplayCharToId(displayChar);
 		const existingIds = tables.map((t, i) => (i === index ? -1 : t.id));
@@ -310,7 +324,7 @@
 		if (tables.length === 0) return;
 		const table = tables[selectedTableIndex];
 		if (!table) return;
-		downloadJson(`table-${tableIdToDisplayChar(table.id)}.json`, {
+		downloadJson(`${term}-${tableIdToDisplayChar(table.id)}.json`, {
 			name: table.name,
 			loop: table.loop,
 			additive: table.additive,
@@ -329,7 +343,9 @@
 				typeof item !== 'object' ||
 				!Array.isArray((item as Record<string, unknown>).rows)
 			) {
-				throw new Error('Invalid format: expected a table object');
+				throw new Error(
+					`Invalid format: expected ${projectStore.pt3Mode ? 'an ornament' : 'a table'} object`
+				);
 			}
 			const o = item as Record<string, unknown>;
 			const rows = (o.rows as number[]).map((n) => (typeof n === 'number' ? n : 0));
@@ -341,17 +357,17 @@
 				currentId,
 				rows,
 				loop,
-				name || `Table ${tableIdToDisplayChar(currentId)}`,
+				name || defaultTableName(currentId, projectStore.pt3Mode),
 				additive
 			);
 			const beforeTables = projectStore.cloneForHistory(projectStore.tables);
 			const updated = [...tables];
 			updated[selectedTableIndex] = replacement;
-			projectStore.tables = updated;
+			projectStore.bankTables = updated;
 			projectStore.recordHistory(
 				{
 					type: 'table.replace',
-					label: `Replace table ${tableIdToDisplayChar(currentId)}`,
+					label: `Replace ${term} ${tableIdToDisplayChar(currentId)}`,
 					affectedDomains: ['tables']
 				},
 				[projectStore.createSetDiff(['tables'], beforeTables, projectStore.tables)]
@@ -359,7 +375,7 @@
 			services.audioService.updateTables(projectStore.tables);
 		} catch (err) {
 			if ((err as Error).message !== 'No file selected') {
-				alert('Failed to load table: ' + (err as Error).message);
+				alert(`Failed to load ${term}: ` + (err as Error).message);
 			}
 		}
 	}
@@ -386,12 +402,13 @@
 
 <div class="flex h-full flex-col">
 	<Card
-		title="Tables (Arpeggios)"
+		title={projectStore.pt3Mode ? 'Ornaments' : 'Tables (Arpeggios)'}
 		icon={IconCarbonDataTable}
 		fullHeight={true}
 		actions={cardActions}
 		class="flex flex-col">
 		{#snippet children()}
+			<SongBankTabs activeSongIndex={activeEditorIndex} onSelect={onSelectSong} />
 			<div
 				class="flex shrink-0 flex-col border-b border-[var(--color-app-border)] bg-[var(--color-app-surface-secondary)]"
 				style="height: {tableListResize.listHeight}px">
@@ -414,8 +431,8 @@
 										isEditing={editingTableId === index}
 										idLabel={tableIdToDisplayChar(table.id)}
 										nameLabel={table.name}
-										copyTitle="Copy table"
-										removeTitle="Remove table"
+										copyTitle="Copy {term}"
+										removeTitle="Remove {term}"
 										showCopy={true}
 										showRemove={tables.length > 1}
 										onSelect={() => (selectedTableIndex = index)}
@@ -455,37 +472,40 @@
 						icon={IconCarbonAdd}
 						label="Add"
 						onclick={addTable}
-						disabled={tables.length > MAX_TABLE_ID}
-						title={tables.length > MAX_TABLE_ID
-							? 'Maximum 35 tables'
-							: 'Add new table'} />
+						disabled={tables.length >= maxTables}
+						title={tables.length >= maxTables
+							? projectStore.pt3Mode
+								? 'Maximum 15 ornaments per AY (1–F)'
+								: 'Maximum 35 tables'
+							: `Add new ${term}`} />
 					<ToolbarButton
 						icon={IconCarbonSave}
 						label="Save"
 						onclick={saveTable}
 						disabled={tables.length === 0}
-						title="Save selected table to JSON file" />
+						title="Save selected {term} to JSON file" />
 					<ToolbarButton
 						icon={IconCarbonDocumentImport}
 						label="Load"
 						onclick={loadTable}
 						disabled={tables.length === 0}
-						title="Load table from JSON file into selected slot" />
+						title="Load {term} from JSON file into selected slot" />
 				</div>
 			</div>
 
 			<ListResizeDivider
 				isResizing={tableListResize.isResizing}
-				label="Drag to resize table list"
+				label="Drag to resize {term} list"
 				onmousedown={tableListResize.beginResize} />
 
 			<div class="min-h-0 flex-1 overflow-auto p-4">
 				{#if tables[selectedTableIndex]}
-					{#key tables[selectedTableIndex].id}
+					{#key `${tables[selectedTableIndex].songIndex ?? ''}:${tables[selectedTableIndex].id}`}
 						<TableEditor
 							table={tables[selectedTableIndex]}
 							{asHex}
 							{isExpanded}
+							allowAdditive={!projectStore.pt3Mode}
 							onTableChange={handleTableChange}
 							bind:selectedRowIndices={selectedTableRowIndices} />
 					{/key}

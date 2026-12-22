@@ -1,3 +1,9 @@
+import type { SequencePosition } from '../../services/playback/sequence-clock';
+
+export interface LanePosition extends SequencePosition {
+	songIndex: number;
+}
+
 export const PATTERN_EDITOR_CONSTANTS = {
 	FONT_SIZE: 14,
 	LINE_HEIGHT_MULTIPLIER: 1.5,

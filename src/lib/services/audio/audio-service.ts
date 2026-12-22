@@ -6,6 +6,7 @@ import { ChipSettingsRegistry } from './chip-settings';
 import type { PlaybackCarryState } from './play-from-position';
 import { silentAudioUiHost, type AudioUiHost } from './audio-ui-host';
 import { filterInstrumentsForChip } from '../instrument/instrument-filter';
+import { itemsForSong } from '../../utils/song-bank';
 import { withWasmCacheKey } from '../../chips/base/resource-loader';
 
 const BITPHASE_AUDIO_PROCESSOR = 'bitphase-audio-processor';
@@ -14,6 +15,8 @@ const BITPHASE_AUDIO_MODULE = 'audio/bitphase-audio-processor.js';
 export interface PlayFromRowOptions {
 	carry?: PlaybackCarryState | null;
 	getCarryForChip?: (chipIndex: number) => PlaybackCarryState | null;
+	getPositionForChip?: (chipIndex: number) => { row: number; orderIndex: number };
+	loopTicks?: number;
 }
 
 export class AudioService {
@@ -312,7 +315,14 @@ export class AudioService {
 		this.chipProcessors.forEach((chipProcessor, index) => {
 			const speed = getSpeedForChip ? (getSpeedForChip(index) ?? null) : null;
 			const chipCarry = getCarryForChip?.(index) ?? options?.carry ?? null;
-			chipProcessor.playFromRow(row, patternOrderIndex, speed ?? undefined, chipCarry);
+			const position = options?.getPositionForChip?.(index);
+			chipProcessor.playFromRow(
+				position?.row ?? row,
+				position?.orderIndex ?? patternOrderIndex,
+				speed ?? undefined,
+				chipCarry,
+				options?.loopTicks
+			);
 		});
 	}
 
@@ -342,7 +352,7 @@ export class AudioService {
 
 	updateOrder(order: number[], loopPointId: number) {
 		this.chipProcessors.forEach((chipProcessor) => {
-			chipProcessor.updateOrder(order, loopPointId);
+			chipProcessor.updateOrder(order, loopPointId, false);
 		});
 	}
 
@@ -357,15 +367,15 @@ export class AudioService {
 	}
 
 	updateTables(tables: Table[]) {
-		this.chipProcessors.forEach((chipProcessor) => {
-			chipProcessor.sendInitTables(tables);
+		this.chipProcessors.forEach((chipProcessor, songIndex) => {
+			chipProcessor.sendInitTables(itemsForSong(tables, songIndex));
 		});
 	}
 
 	updateInstruments(instruments: Instrument[]) {
-		this.chipProcessors.forEach((chipProcessor) => {
+		this.chipProcessors.forEach((chipProcessor, songIndex) => {
 			chipProcessor.sendInitInstruments(
-				filterInstrumentsForChip(instruments, chipProcessor.chip.type)
+				filterInstrumentsForChip(instruments, chipProcessor.chip.type, songIndex)
 			);
 		});
 	}

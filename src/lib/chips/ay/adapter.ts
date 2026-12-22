@@ -4,6 +4,12 @@ import type { Pattern } from '../../models/song';
 import type { GenericPattern, GenericRow, GenericPatternRow } from '../../models/song/generic';
 import { formatNoteFromEnum, parseNoteFromString } from '../../utils/note-utils';
 import { isEffectLike, isString, toNumber } from '../../utils/type-guards';
+import {
+	fromPt3EditorEffect,
+	normalizePt3CommandNumber,
+	restoreAyEnvelopeSlides,
+	toPt3EditorEffect
+} from './pt3-effect-commands';
 import { PatternEffectHandling } from '../../services/pattern/editing/pattern-effect-handling';
 import {
 	assignEffectsToGenericRow,
@@ -12,6 +18,8 @@ import {
 } from '../base/channel-effect-columns';
 
 export class AYConverter implements PatternConverter {
+	constructor(private readonly pt3Mode = false) {}
+
 	toGeneric(chipPattern: Pattern): GenericPattern {
 		const ayPattern = chipPattern as AYPattern;
 		const generic: GenericPattern = {
@@ -44,8 +52,8 @@ export class AYConverter implements PatternConverter {
 						} as Record<string, unknown>)
 					: null;
 			const genericPatternRow: GenericPatternRow = {
-				envelopeValue: toNumber(ayPatternRow.envelopeValue),
-				noiseValue: toNumber(ayPatternRow.noiseValue),
+				envelopeValue: this.periodValue(ayPatternRow.envelopeValue),
+				noiseValue: this.periodValue(ayPatternRow.noiseValue),
 				envelopeEffect: envelopeEffectForGeneric
 			};
 			generic.patternRows.push(genericPatternRow);
@@ -61,7 +69,11 @@ export class AYConverter implements PatternConverter {
 					table: toNumber(ayRow.table),
 					envelopeShape: toNumber(ayRow.envelopeShape)
 				};
-				assignEffectsToGenericRow(genericRow, ayRow.effects, effectCount);
+				assignEffectsToGenericRow(
+					genericRow,
+					this.pt3Mode ? ayRow.effects.map(toPt3EditorEffect) : ayRow.effects,
+					effectCount
+				);
 				generic.channels[channelIndex].rows.push(genericRow);
 			}
 		}
@@ -79,8 +91,8 @@ export class AYConverter implements PatternConverter {
 			const genericPatternRow = generic.patternRows[rowIndex];
 			const ayPatternRow = ayPattern.patternRows[rowIndex];
 
-			ayPatternRow.envelopeValue = toNumber(genericPatternRow.envelopeValue);
-			ayPatternRow.noiseValue = toNumber(genericPatternRow.noiseValue);
+			ayPatternRow.envelopeValue = this.periodValue(genericPatternRow.envelopeValue);
+			ayPatternRow.noiseValue = this.periodValue(genericPatternRow.noiseValue);
 			if (
 				genericPatternRow.envelopeEffect &&
 				isEffectLike(genericPatternRow.envelopeEffect) &&
@@ -116,10 +128,18 @@ export class AYConverter implements PatternConverter {
 					rows: genericChannel.rows
 				});
 				ayPattern.channels[channelIndex].effectColumnCount = effectCount;
-				ayRow.effects = readEffectsFromGenericRow(genericRow, effectCount);
+				ayRow.effects = readEffectsFromGenericRow(genericRow, effectCount).map(
+					this.pt3Mode ? fromPt3EditorEffect : normalizePt3CommandNumber
+				);
 			}
 		}
 
+		if (!this.pt3Mode) restoreAyEnvelopeSlides(ayPattern);
 		return ayPattern;
+	}
+
+	private periodValue(value: unknown): number {
+		const period = toNumber(value);
+		return this.pt3Mode && period === -1 ? 0 : period;
 	}
 }

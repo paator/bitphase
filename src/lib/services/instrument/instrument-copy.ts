@@ -9,6 +9,9 @@ export function cloneInstrument(
 ): Instrument {
 	const chipType = resolveInstrumentChipType(source);
 	const cloned = new Instrument(identity.id ?? source.id, identity.name ?? source.name, chipType);
+	if (source.songIndex !== undefined) {
+		cloned.songIndex = source.songIndex;
+	}
 	if (source.color) {
 		cloned.color = source.color;
 	}

@@ -59,9 +59,10 @@ export type MixerSlotCommand =
 			patternOrderIndex?: number;
 			speed?: number | null;
 			carry?: PlaybackCarryState | null;
+			loopTicks?: number;
 	  }
 	| { type: 'stop' }
-	| { type: 'update_order'; order: number[]; loopPointId: number }
+	| { type: 'update_order'; order: number[]; loopPointId: number; independent?: boolean }
 	| { type: 'init_pattern'; pattern: Pattern; patternOrderIndex: number }
 	| { type: 'init_tuning_table'; tuningTable: number[] }
 	| { type: 'init_speed'; speed: number }

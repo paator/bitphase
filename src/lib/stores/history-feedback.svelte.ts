@@ -3,8 +3,11 @@ import { undoRedoStore } from './undo-redo.svelte';
 export interface HistoryToast {
 	id: number;
 	message: string;
-	kind: 'undo' | 'redo';
+	kind: 'undo' | 'redo' | 'blocked' | 'notice';
 }
+
+const TOAST_MS = 2400;
+const NOTICE_MS = 8000;
 
 class HistoryFeedbackStore {
 	toasts = $state<HistoryToast[]>([]);
@@ -24,9 +27,12 @@ class HistoryFeedbackStore {
 			kind
 		};
 		this.toasts = [...this.toasts.slice(-3), toast];
-		const timeoutId = setTimeout(() => {
-			this.dismiss(toast.id);
-		}, 2400);
+		const timeoutId = setTimeout(
+			() => {
+				this.dismiss(toast.id);
+			},
+			kind === 'notice' ? NOTICE_MS : TOAST_MS
+		);
 		this.timeoutIds.set(toast.id, timeoutId);
 	}
 

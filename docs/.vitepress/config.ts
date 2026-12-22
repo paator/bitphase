@@ -1,5 +1,7 @@
 import { defineConfig } from 'vitepress';
 
+const isDesktopBuild = process.argv.some((argument) => argument.includes('dist-desktop'));
+
 export default defineConfig({
 	title: 'Bitphase',
 	description: 'Documentation for the Bitphase chiptune tracker',
@@ -13,7 +15,7 @@ export default defineConfig({
 		siteTitle: 'Bitphase',
 		nav: [
 			{ text: 'Docs', link: '/' },
-			{ text: 'Open tracker', link: 'https://bitphase.app/' }
+			...(isDesktopBuild ? [] : [{ text: 'Open tracker', link: 'https://bitphase.app/' }])
 		],
 		sidebar: [
 			{

@@ -4,6 +4,9 @@ const DEFAULT_SPEED = 3;
 class SongTimeline {
 	constructor() {
 		this.patternOrder = [];
+		this.independent = false;
+		/** @type {{ orderIndex: number, row: number, ticks: number, elapsed: number } | null} */
+		this.loopRegion = null;
 		this.currentPatternOrderIndex = 0;
 		this.loopPointId = 0;
 		this.intFrequency = DEFAULT_SONG_HZ;
@@ -33,7 +36,22 @@ class SongTimeline {
 		this.songEndPending = false;
 		this.songEnded = false;
 		this._songEndRow = -1;
+		this.loopRegion = null;
 		this._setupTempo();
+	}
+
+	setLoopRegion(orderIndex, row, ticks) {
+		this.loopRegion = ticks > 0 ? { orderIndex, row, ticks, elapsed: 0 } : null;
+	}
+
+	_restartLoopRegion() {
+		const region = this.loopRegion;
+		if (!region || ++region.elapsed < region.ticks) return false;
+		region.elapsed = 0;
+		this.currentTick = 0;
+		this.currentRow = region.row;
+		this.currentPatternOrderIndex = region.orderIndex;
+		return true;
 	}
 
 	noteSongEnd(rowIndex, hasEnd) {
@@ -135,6 +153,7 @@ class SongTimeline {
 
 	advancePosition(leaderPatternLength) {
 		if (this.songEnded) return false;
+		if (this._restartLoopRegion()) return true;
 		const len = leaderPatternLength > 0 ? leaderPatternLength : 1;
 		this.currentTick++;
 		if (this.tempo > 0 && this.tempoDecrement > 0) {

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { patternEditingChip } from '../../chips/ay/pt3-pattern-editing';
+	import { SequenceClock, type SequencePosition } from '../../services/playback/sequence-clock';
+	import type { LanePosition } from './types';
 	import type { Pattern, Instrument } from '../../models/song';
 	import type { ChipProcessor } from '../../chips/base/processor';
 	import type { AudioService } from '../../services/audio/audio-service';
@@ -130,6 +133,7 @@
 	import { keybindingsStore } from '../../stores/keybindings.svelte';
 	import { ShortcutString } from '../../utils/shortcut-string';
 	import { projectStore } from '../../stores/project.svelte';
+	import { itemsForSong } from '../../utils/song-bank';
 	import { filterInstrumentsForChip } from '../../services/instrument/instrument-filter';
 	import {
 		transportPause,
@@ -176,6 +180,8 @@
 		initAllChipsForPlayPattern,
 		getSpeedForChip,
 		getSpeedForPlayPattern,
+		getLaneStart,
+		onLanesStart,
 		chip,
 		chipProcessor,
 		tuningTableVersion = 0,
@@ -198,6 +204,8 @@
 		initAllChips?: () => void;
 		initAllChipsForPlayPattern?: () => void;
 		getSpeedForChip?: (chipIndex: number) => number | null;
+		getLaneStart?: (songIndex: number, origin: LanePosition) => SequencePosition;
+		onLanesStart?: (origin: LanePosition) => void;
 		getSpeedForPlayPattern?: (chipIndex: number) => number | null;
 		chip: Chip;
 		chipProcessor: ChipProcessor;
@@ -211,17 +219,19 @@
 	} = $props();
 
 	const patterns = $derived(projectStore.patterns[songIndex] ?? []);
-	const patternOrder = $derived(projectStore.patternOrder);
+	const patternOrder = $derived(projectStore.orderForSong(songIndex).patternOrder);
 	const tuningTable = $derived.by(() => {
 		void tuningTableVersion;
 		return projectStore.songs[songIndex]?.tuningTable ?? [];
 	});
-	const speed = $derived(projectStore.getInitialSpeed());
-	const instruments = $derived(filterInstrumentsForChip(projectStore.instruments, chip.type));
+	const speed = $derived(projectStore.orderForSong(songIndex).initialSpeed);
+	const instruments = $derived(
+		filterInstrumentsForChip(projectStore.instruments, chip.type, songIndex)
+	);
 	const instrumentColorFingerprint = $derived(
 		[...instrumentColorsById(instruments)].map(([id, color]) => `${id}:${color}`).join('|')
 	);
-	const tables = $derived(projectStore.tables);
+	const tables = $derived(itemsForSong(projectStore.tables, songIndex));
 
 	function updatePatterns(newPatterns: Pattern[]): void {
 		projectStore.updatePatterns(songIndex, newPatterns);
@@ -602,8 +612,8 @@
 		newPattern: Pattern,
 		bulk = false,
 		label?: string
-	): void {
-		recordPatternReplacement(
+	): boolean {
+		return recordPatternReplacement(
 			projectPatternDocument(),
 			songIndex,
 			patterns,
@@ -627,8 +637,8 @@
 		draw();
 	}
 
-	function recordBulkPatternEdit(oldPattern: Pattern, newPattern: Pattern): void {
-		recordPatternEdit(oldPattern, newPattern, true);
+	function recordBulkPatternEdit(oldPattern: Pattern, newPattern: Pattern): boolean {
+		return recordPatternEdit(oldPattern, newPattern, true);
 	}
 
 	export function resetToBeginning() {
@@ -879,7 +889,8 @@
 			patternId,
 			selectedRow,
 			resolveSchemaForSong,
-			historySelection()
+			historySelection(),
+			projectStore.independentOrders ? songIndex : undefined
 		);
 		if (!changed) return;
 
@@ -900,7 +911,8 @@
 			patternId,
 			selectedRow,
 			resolveSchemaForSong,
-			historySelection()
+			historySelection(),
+			projectStore.independentOrders ? songIndex : undefined
 		);
 		if (!changed) return;
 
@@ -963,7 +975,7 @@
 				schema
 			});
 
-			recordBulkPatternEdit(originalPattern, updatedPattern);
+			if (!recordBulkPatternEdit(originalPattern, updatedPattern)) return;
 			updatePatternInArray(updatedPattern);
 			clearAllCaches();
 			draw();
@@ -1000,7 +1012,7 @@
 		}
 
 		const updatedPattern = converter.fromGeneric(genericPattern);
-		recordPatternEdit(originalPattern, updatedPattern, true, 'Change instrument');
+		if (!recordPatternEdit(originalPattern, updatedPattern, true, 'Change instrument')) return;
 		updatePatternInArray(updatedPattern);
 		clearAllCaches();
 		draw();
@@ -1041,6 +1053,15 @@
 
 	function transportTarget() {
 		const chipProcessors = services.audioService.chipProcessors;
+		const independent = projectStore.independentOrders;
+		let patternOnly = false;
+		const lanePosition = (index: number, orderIndex: number, row: number) =>
+			index === songIndex
+				? { orderIndex, row }
+				: (getLaneStart?.(index, { songIndex, orderIndex, row }) ?? {
+						orderIndex: 0,
+						row: 0
+					});
 		return createPatternSessionTransport({
 			audioReady: () => !!chipProcessor?.isAudioNodeAvailable(),
 			hasPattern: () => currentPattern != null,
@@ -1048,15 +1069,58 @@
 			orderIndex: () => currentPatternOrderIndex,
 			row: () => selectedRow,
 			stop: () => services.audioService.stop(),
-			playFromRow: (row, order, getSpeed, options) =>
-				services.audioService.playFromRow(row, order, getSpeed, options),
+			playFromRow: (row, order, getSpeed, options) => {
+				if (!independent) {
+					services.audioService.playFromRow(row, order, getSpeed, options);
+					return;
+				}
+				const orderIndex = patternOnly ? currentPatternOrderIndex : order;
+				onLanesStart?.({ songIndex, orderIndex, row });
+				services.audioService.playFromRow(row, orderIndex, getSpeed, {
+					...options,
+					getPositionForChip: (index) => lanePosition(index, orderIndex, row),
+					loopTicks: patternOnly
+						? new SequenceClock(
+								patterns,
+								projectStore.orderForSong(songIndex)
+							).patternTicks(orderIndex)
+						: undefined
+				});
+			},
 			initPlayback: () => initAllChips?.(),
-			initPlayPattern: () => initAllChipsForPlayPattern?.(),
-			getSpeedForChip,
-			getSpeedForPlayPattern,
+			initPlayPattern: () => {
+				patternOnly = true;
+				initAllChipsForPlayPattern?.();
+			},
+			getSpeedForChip: independent ? (index) => projectStore.orderForSong(index).initialSpeed : getSpeedForChip,
+			getSpeedForPlayPattern: independent ? (index) => projectStore.orderForSong(index).initialSpeed : getSpeedForPlayPattern,
 			fallbackSpeed: () => projectStore.getInitialSpeed(),
-			buildCarry: (orderIndex, startRow) =>
-				buildPatternSessionCarry({
+			buildCarry: (orderIndex, startRow) => {
+				if (independent) {
+					return {
+						getCarryForChip: (index) => {
+							const processor = chipProcessors[index];
+							const song = projectStore.songs[index];
+							if (!processor || !song) return null;
+							const position = lanePosition(index, orderIndex, startRow);
+							const lanePatterns = projectStore.patterns[index] ?? [];
+							return buildPatternSessionCarry({
+								singleChip: true,
+								songIndex: 0,
+								patternsBySong: [lanePatterns],
+								patternOrder: projectStore.orderForSong(index).patternOrder,
+								tables: projectStore.tables,
+								orderIndex: position.orderIndex,
+								startRow: position.row,
+								focusSchema: patternEditingChip(processor.chip, song).schema,
+								focusVirtualChannelMap: song.virtualChannelMap,
+								focusPatternById: (id) => lanePatterns.find((pattern) => pattern.id === id),
+								chips: []
+							}).carry ?? null;
+						}
+					};
+				}
+				return buildPatternSessionCarry({
 					singleChip: chipProcessors.length <= 1,
 					songIndex,
 					patternsBySong: projectStore.patterns,
@@ -1064,16 +1128,17 @@
 					tables: projectStore.tables,
 					orderIndex,
 					startRow,
-					focusSchema: chip.schema,
+					focusSchema: schema,
 					focusVirtualChannelMap: projectStore.songs[songIndex]?.virtualChannelMap ?? {},
 					focusPatternById: (patternId) => findOrCreatePattern(patternId),
 					chips: chipProcessors.map((processor, index) => ({
-						schema: processor.chip.schema,
+						schema: patternEditingChip(processor.chip, projectStore.songs[index]).schema,
 						virtualChannelMap: projectStore.songs[index]?.virtualChannelMap ?? {},
 						patternById: (patternId) =>
 							(projectStore.patterns[index] ?? []).find((pattern) => pattern.id === patternId)
 					}))
-				}),
+				});
+			},
 			follow: {
 				armAt: armPlaybackFollow,
 				discardPending: discardPlaybackPending,
@@ -1081,6 +1146,7 @@
 				clearGate: clearPlaybackGate
 			},
 			playPatternBacktrackOrderIndex: () => {
+				if (independent) return currentPatternOrderIndex;
 				if (!currentPattern) return 0;
 				return services.audioService.getPlayPatternId() !== null
 					? Math.max(0, patternOrder.indexOf(currentPattern.id))
@@ -1931,7 +1997,7 @@
 				autoEnvStore.enabled
 			);
 
-			recordPatternEdit(context.pattern, finalPattern);
+			if (!recordPatternEdit(context.pattern, finalPattern)) return;
 			updatePatternInArray(finalPattern);
 		}
 
@@ -2341,7 +2407,8 @@
 				tables,
 				instruments,
 				asHex: settingsStore.hexNumerals,
-				describeEffect: chip.hints.describeEffect
+				describeEffect: chip.hints.describeEffect,
+				displayEffect: chip.hints.displayEffect
 			});
 		columnHover = { ...tip, x: clientX, y: clientY };
 	}
@@ -2862,7 +2929,7 @@
 	}
 
 	function supportsVirtualChannels(): boolean {
-		return Boolean(chipProcessor);
+		return Boolean(chipProcessor) && !projectStore.pt3Mode;
 	}
 
 	function getChannelContextMenuItems(): MenuItem[] {
@@ -3026,7 +3093,7 @@
 		const originalPattern = findOrCreatePattern(patternId);
 
 		ClipboardService.cutSelection(createClipboardContext(), (updatedPattern) => {
-			recordBulkPatternEdit(originalPattern, updatedPattern);
+			if (!recordBulkPatternEdit(originalPattern, updatedPattern)) return;
 			updatePatternInArray(updatedPattern);
 		});
 
@@ -3043,7 +3110,7 @@
 		const originalPattern = findOrCreatePattern(patternId);
 
 		ClipboardService.pasteSelection(createClipboardContext(), (updatedPattern) => {
-			recordBulkPatternEdit(originalPattern, updatedPattern);
+			if (!recordBulkPatternEdit(originalPattern, updatedPattern)) return;
 			updatePatternInArray(updatedPattern);
 			clearAllCaches();
 			draw();
@@ -3057,7 +3124,7 @@
 		ClipboardService.pasteSelectionWithoutErasing(
 			createClipboardContext(),
 			(updatedPattern) => {
-				recordBulkPatternEdit(originalPattern, updatedPattern);
+				if (!recordBulkPatternEdit(originalPattern, updatedPattern)) return;
 				updatePatternInArray(updatedPattern);
 				clearAllCaches();
 				draw();
@@ -3095,7 +3162,7 @@
 			bounds,
 			createChannelSwapContext()
 		);
-		recordBulkPatternEdit(originalPattern, updatedPattern);
+		if (!recordBulkPatternEdit(originalPattern, updatedPattern)) return;
 		updatePatternInArray(updatedPattern);
 		clearAllCaches();
 		draw();
@@ -3119,7 +3186,7 @@
 			bounds,
 			createChannelSwapContext()
 		);
-		recordBulkPatternEdit(originalPattern, updatedPattern);
+		if (!recordBulkPatternEdit(originalPattern, updatedPattern)) return;
 		updatePatternInArray(updatedPattern);
 		clearAllCaches();
 		draw();
@@ -3141,7 +3208,7 @@
 
 		const updatedPattern = ClipboardService.bulkDelete(createClipboardContext(), bounds);
 		if (updatedPattern) {
-			recordBulkPatternEdit(originalPattern, updatedPattern);
+			if (!recordBulkPatternEdit(originalPattern, updatedPattern)) return;
 			updatePatternInArray(updatedPattern);
 		}
 
@@ -3412,7 +3479,7 @@
 			PatternValueUpdates.applyUpdatesToGeneric(genericPattern, updates);
 			pattern = converter.fromGeneric(genericPattern);
 
-			recordBulkPatternEdit(originalPattern, pattern);
+			if (!recordBulkPatternEdit(originalPattern, pattern)) return;
 			updatePatternInArray(pattern);
 		} else {
 			const rowString = getPatternRowData(pattern, selectedRow);
@@ -3468,7 +3535,7 @@
 				autoEnvStore.enabled
 			);
 
-			recordPatternEdit(pattern, finalPattern);
+			if (!recordPatternEdit(pattern, finalPattern)) return;
 			updatePatternInArray(finalPattern);
 
 			const previewChannel = previewChannelForFieldEdit(fieldInfo);

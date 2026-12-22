@@ -41,6 +41,7 @@
 	import { isEditableElement } from '../../utils/shortcut-input-exclusion';
 	import { resolveInstrumentMacros } from '../base/instrument-macros';
 	import { AY_MIXER_MACRO_FIELDS, createDefaultAyMixerRow } from './mixer-macros';
+	import { MAX_PT3_INSTRUMENT_STEPS, PT3_ENVELOPE_OFFSET } from './pt3-compatibility';
 	import {
 		classicTableFromMacros,
 		commitClassicTableMacros
@@ -75,23 +76,26 @@
 		instrument,
 		asHex = false,
 		isExpanded = false,
+		pt3Mode = false,
 		onInstrumentChange
 	}: {
 		instrument: Instrument;
 		asHex: boolean;
 		isExpanded: boolean;
+		pt3Mode?: boolean;
 		onInstrumentChange: (instrument: Instrument) => void;
 	} = $props();
 
 	const VOLUME_VALUES = Array.from({ length: 16 }, (_, i) => i);
-	const MIXER_COLUMNS = 16;
-	const NUMERIC_FIELDS = [
+	const mixerColumnCount = $derived(pt3Mode ? 14 : 16);
+	const envelopeOffset = $derived(pt3Mode ? PT3_ENVELOPE_OFFSET : { min: -255, max: 255 });
+	const numericFields = $derived([
 		{ key: 'toneAdd', min: -4096, max: 4095 },
 		{ key: 'noiseAdd', min: -31, max: 31 },
-		{ key: 'envelopeAdd', min: -255, max: 255 },
+		{ key: 'envelopeAdd', ...envelopeOffset },
 		{ key: 'envelopeShape', min: 0, max: 15 },
 		{ key: 'volume', min: 0, max: 15 }
-	] as const;
+	] as const);
 
 	let selectedRowIndices = $state<number[]>([]);
 	let tableRef: HTMLTableElement | null = $state(null);
@@ -162,7 +166,8 @@
 		const nextRows = [...mixerSync.rows];
 		for (const index of selectedRowIndices) {
 			let updated = { ...nextRows[index] };
-			for (const { key, min, max } of NUMERIC_FIELDS) {
+			for (const { key, min, max } of numericFields) {
+				if (pt3Mode && key === 'envelopeShape') continue;
 				const current = Number(updated[key] ?? 0);
 				updated = { ...updated, [key]: Math.max(min, Math.min(max, current + delta)) };
 			}
@@ -309,21 +314,23 @@
 							<IconCarbonActivity class={isExpanded ? 'h-3.5 w-3.5' : 'h-3 w-3'} />
 						</div>
 					</th>
-					<th
-						class={isExpanded ? 'w-12 min-w-12 px-1' : 'w-8 px-0.5 text-[0.65rem]'}
-						title="Envelope shape. 0 uses the shape column. 1-E write that shape. F turns the envelope off.">
-						<div class="flex items-center justify-center gap-0.5">
-							<IconCarbonActivity class={isExpanded ? 'h-3.5 w-3.5' : 'h-3 w-3'} />
-							<span>S</span>
-						</div>
-					</th>
-					<th
-						class="w-8 min-w-8 {isExpanded ? 'px-1' : 'px-0.5 text-[0.65rem]'}"
-						title="Retrigger envelope when this row is played (only when envelope is on)">
-						<div class="flex items-center justify-center">
-							<IconCarbonRepeat class={isExpanded ? 'h-3.5 w-3.5' : 'h-3 w-3'} />
-						</div>
-					</th>
+					{#if !pt3Mode}
+						<th
+							class={isExpanded ? 'w-12 min-w-12 px-1' : 'w-8 px-0.5 text-[0.65rem]'}
+							title="Envelope shape. 0 uses the shape column. 1-E write that shape. F turns the envelope off.">
+							<div class="flex items-center justify-center gap-0.5">
+								<IconCarbonActivity class={isExpanded ? 'h-3.5 w-3.5' : 'h-3 w-3'} />
+								<span>S</span>
+							</div>
+						</th>
+						<th
+							class="w-8 min-w-8 {isExpanded ? 'px-1' : 'px-0.5 text-[0.65rem]'}"
+							title="Retrigger envelope when this row is played (only when envelope is on)">
+							<div class="flex items-center justify-center">
+								<IconCarbonRepeat class={isExpanded ? 'h-3.5 w-3.5' : 'h-3 w-3'} />
+							</div>
+						</th>
+					{/if}
 					<th
 						class={isExpanded ? 'w-16 min-w-16 px-1.5' : 'w-12 px-0.5 text-[0.65rem]'}
 						title="Tone Offset">
@@ -392,7 +399,7 @@
 				</tr>
 				{#if isExpanded}
 					<tr>
-						{#each { length: MIXER_COLUMNS } as _, columnIndex (columnIndex)}
+						{#each { length: mixerColumnCount } as _, columnIndex (columnIndex)}
 							<th></th>
 						{/each}
 					</tr>
@@ -466,32 +473,34 @@
 								booleanDrag.dragOver((value) =>
 									updateBooleanRow(index, 'envelope', value)
 								)} />
-						<td class={isExpanded ? 'w-12 min-w-12 px-1.5' : 'w-8 px-0.5'}>
-							<CommitNumericInput
-								value={row.envelopeShape}
-								{asHex}
-								min={0}
-								max={15}
-								maxDigits={1}
-								class={compactTableInputClass({ selected, isExpanded })}
-								onkeydown={(e) => handleNumericKeyDown(index, e)}
-								onValueChange={(v) => updateRow(index, 'envelopeShape', v)} />
-						</td>
-						<BooleanPaintableCell
-							active={row.retriggerEnvelope}
-							{selected}
-							{isExpanded}
-							title="Retrigger envelope when this row is played"
-							widthClass="w-8 min-w-8"
-							onPaintBegin={() =>
-								booleanDrag.begin(
-									() => row.retriggerEnvelope,
-									(value) => updateBooleanRow(index, 'retriggerEnvelope', value)
-								)}
-							onPaintOver={() =>
-								booleanDrag.dragOver((value) =>
-									updateBooleanRow(index, 'retriggerEnvelope', value)
-								)} />
+						{#if !pt3Mode}
+							<td class={isExpanded ? 'w-12 min-w-12 px-1.5' : 'w-8 px-0.5'}>
+								<CommitNumericInput
+									value={row.envelopeShape}
+									{asHex}
+									min={0}
+									max={15}
+									maxDigits={1}
+									class={compactTableInputClass({ selected, isExpanded })}
+									onkeydown={(e) => handleNumericKeyDown(index, e)}
+									onValueChange={(v) => updateRow(index, 'envelopeShape', v)} />
+							</td>
+							<BooleanPaintableCell
+								active={row.retriggerEnvelope}
+								{selected}
+								{isExpanded}
+								title="Retrigger envelope when this row is played"
+								widthClass="w-8 min-w-8"
+								onPaintBegin={() =>
+									booleanDrag.begin(
+										() => row.retriggerEnvelope,
+										(value) => updateBooleanRow(index, 'retriggerEnvelope', value)
+									)}
+								onPaintOver={() =>
+									booleanDrag.dragOver((value) =>
+										updateBooleanRow(index, 'retriggerEnvelope', value)
+									)} />
+						{/if}
 						<td class={isExpanded ? 'w-16 min-w-16 px-1.5' : 'w-12 px-0.5'}>
 							<CommitNumericInput
 								value={row.toneAdd}
@@ -548,8 +557,8 @@
 							<CommitNumericInput
 								value={row.envelopeAdd}
 								{asHex}
-								min={-255}
-								max={255}
+								min={envelopeOffset.min}
+								max={envelopeOffset.max}
 								class={compactTableInputClass({ selected, isExpanded })}
 								onkeydown={(e) => handleNumericKeyDown(index, e)}
 								onValueChange={(v) => updateRow(index, 'envelopeAdd', v)} />
@@ -606,7 +615,7 @@
 			</tbody>
 			<tfoot>
 				<tr>
-					<td colspan={MIXER_COLUMNS} class="px-2 py-1">
+					<td colspan={mixerColumnCount} class="px-2 py-1">
 						<RowEditorAddRowButton
 							onAdd={() =>
 								mixerSync.addRow(() =>
@@ -616,7 +625,7 @@
 				</tr>
 				<tr>
 					<td
-						colspan={MIXER_COLUMNS}
+						colspan={mixerColumnCount}
 						class="border-t border-[var(--color-app-border)] p-0">
 						<RowResizeHandle
 							rowCount={mixerSync.rows.length}
@@ -627,7 +636,7 @@
 									ROW_EDITOR_MAX_ROWS
 								)}
 							rowHeightPx={isExpanded ? 32 : 28}
-							maxRows={ROW_EDITOR_MAX_ROWS} />
+							maxRows={pt3Mode ? MAX_PT3_INSTRUMENT_STEPS : ROW_EDITOR_MAX_ROWS} />
 					</td>
 				</tr>
 			</tfoot>

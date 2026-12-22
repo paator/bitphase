@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { tableTerm } from '../../chips/ay/pt3-names';
+	import { projectStore } from '../../stores/project.svelte';
 	import { tick, untrack } from 'svelte';
 	import IconCarbonChevronDown from '~icons/carbon/chevron-down';
 	import IconCarbonChevronUp from '~icons/carbon/chevron-up';
@@ -34,6 +36,8 @@
 		tableRows: number[];
 		onInsert: (rows: number[]) => void;
 	} = $props();
+
+	const term = $derived(tableTerm(projectStore.pt3Mode));
 
 	let isOpen = $state(false);
 	let scaleId = $state(DEFAULT_SCALE_ID);
@@ -180,7 +184,7 @@
 			</div>
 
 			<div class="flex flex-col gap-1">
-				<span class="text-xs text-[var(--color-app-text-muted)]">Table offsets</span>
+				<span class="text-xs text-[var(--color-app-text-muted)]">{term} offsets</span>
 				<div class="flex items-stretch gap-1.5">
 					<input
 						type="text"
@@ -194,7 +198,7 @@
 						size="sm"
 						disabled={alreadyInserted}
 						onclick={insertIntoTable}
-						title="Write these offsets into the current table">
+						title="Write these offsets into the current {term.toLowerCase()}">
 						Insert
 					</Button>
 					<Button
@@ -203,7 +207,7 @@
 						size="sm"
 						disabled={tableRows.length === 0}
 						onclick={loadFromTable}
-						title="Show the current table as a chord from the selected root">
+						title="Show the current {term.toLowerCase()} as a chord from the selected root">
 						Load table
 					</Button>
 					<Button

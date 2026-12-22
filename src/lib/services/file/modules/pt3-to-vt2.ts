@@ -36,13 +36,28 @@ interface Sample {
 	items: SampleTick[];
 }
 
+const POSITION_LIST = 0xc9;
+const POSITION_LIST_END = 0xff;
+const TURBOSOUND_MARKER = 0x62;
+const NO_TURBOSOUND_PATTERNS = 0x20;
+const PT36_TURBOSOUND_PATTERNS = 48;
+const MIN_PATTERN_ADDRESS = 100;
+const MAX_COMMAND_DELAY = 15;
+const COMMAND_PARAMETER_MASK = 0xff;
+
+interface AdditionalCommand {
+	number: number;
+	delay: number;
+	parameter: number;
+}
+
 interface ChannelLine {
 	note: number;
 	sample: number;
 	ornament: number;
 	volume: number;
 	envelope: number;
-	additionalCommand: { number: number; delay: number; parameter: number };
+	additionalCommands: AdditionalCommand[];
 }
 
 interface PatternLine {
@@ -142,6 +157,14 @@ function getSampleString(sl: SampleTick): string {
 	return r;
 }
 
+function commandToStr({ number, delay, parameter }: AdditionalCommand): string {
+	return (
+		int1ToStr(number) +
+		int1ToStr(Math.min(delay, MAX_COMMAND_DELAY)) +
+		int2ToStr(parameter & COMMAND_PARAMETER_MASK)
+	);
+}
+
 function getPatternLineString(pat: Pattern, line: number): string {
 	const item = pat.items[line];
 	let r = int4ToStr(item.envelope) + '|';
@@ -149,7 +172,7 @@ function getPatternLineString(pat: Pattern, line: number): string {
 	for (let ch = 0; ch < 3; ch++) {
 		const c = item.channel[ch];
 		r += (ch > 0 ? '|' : '') + noteToStr(c.note) + ' ' + sampToStr(c.sample) + int1ToStr(c.envelope) + int1ToStr(c.ornament) + int1ToStr(c.volume) + ' ';
-		r += int1ToStr(c.additionalCommand.number) + int1ToStr(c.additionalCommand.delay) + int2ToStr(c.additionalCommand.parameter);
+		r += [...c.additionalCommands].reverse().map(commandToStr).join(' ') || '....';
 	}
 	return r;
 }
@@ -276,6 +299,7 @@ function parsePT3(data: Uint8Array): VTM {
 
 		let ptr = chPtr[chNum];
 		let quit = false;
+		const commands = pat.items[lnNum].channel[chNum].additionalCommands;
 
 		while (!quit && ptr < size) {
 			const op = readU8(data, ptr);
@@ -330,65 +354,67 @@ function parsePT3(data: Uint8Array): VTM {
 				pat.items[lnNum].channel[chNum].sample = readU8(data, ptr) >> 1;
 				ptr++;
 			} else if ((op >= 0x08 && op <= 0x09) || (op >= 0x01 && op <= 0x05)) {
-				pat.items[lnNum].channel[chNum].additionalCommand.number = op;
+				commands.push({ number: op, delay: 0, parameter: 0 });
 			}
 		}
 
-		const cmd = pat.items[lnNum].channel[chNum].additionalCommand;
 		const hasBytes = (n: number) => ptr + n <= size;
-		if (cmd.number === 1) {
-			if (hasBytes(3)) {
-				cmd.delay = readU8(data, ptr);
-				ptr++;
-				const tmp = readS16LE(data, ptr);
-				ptr += 2;
-				cmd.parameter = tmp < 0 ? -tmp : tmp;
-				if (tmp < 0) cmd.number++;
-			} else {
-				ptr = Math.min(ptr + 3, size);
-			}
-		} else if (cmd.number === 2) {
-			cmd.number++;
-			if (hasBytes(5)) {
-				cmd.delay = readU8(data, ptr);
-				ptr += 3;
-				const tmp = readS16LE(data, ptr);
-				ptr += 2;
-				cmd.parameter = tmp < 0 ? -tmp : tmp;
-			} else {
-				ptr = Math.min(ptr + 5, size);
-			}
-		} else if (cmd.number === 3 || cmd.number === 4) {
-			cmd.number++;
-			if (hasBytes(1)) {
-				cmd.parameter = readU8(data, ptr);
-				ptr++;
-			}
-		} else if (cmd.number === 5) {
-			cmd.number++;
-			if (hasBytes(2)) {
-				cmd.parameter = (readU8(data, ptr) << 4) | readU8(data, ptr + 1);
-				ptr += 2;
-			} else {
-				ptr = Math.min(ptr + 2, size);
-			}
-		} else if (cmd.number === 8) {
-			cmd.number++;
-			if (hasBytes(3)) {
-				cmd.delay = readU8(data, ptr);
-				ptr++;
-				const tmp = readS16LE(data, ptr);
-				ptr += 2;
-				cmd.parameter = tmp < 0 ? -tmp : tmp;
-				if (tmp < 0) cmd.number++;
-			} else {
-				ptr = Math.min(ptr + 3, size);
-			}
-		} else if (cmd.number === 9) {
-			cmd.number = 0x0b;
-			if (hasBytes(1)) {
-				cmd.parameter = readU8(data, ptr);
-				ptr++;
+		const commandsInOperandOrder = [...commands].reverse();
+		for (const cmd of commandsInOperandOrder) {
+			if (cmd.number === 1) {
+				if (hasBytes(3)) {
+					cmd.delay = readU8(data, ptr);
+					ptr++;
+					const tmp = readS16LE(data, ptr);
+					ptr += 2;
+					cmd.parameter = tmp < 0 ? -tmp : tmp;
+					if (tmp < 0) cmd.number++;
+				} else {
+					ptr = Math.min(ptr + 3, size);
+				}
+			} else if (cmd.number === 2) {
+				cmd.number++;
+				if (hasBytes(5)) {
+					cmd.delay = readU8(data, ptr);
+					ptr += 3;
+					const tmp = readS16LE(data, ptr);
+					ptr += 2;
+					cmd.parameter = tmp < 0 ? -tmp : tmp;
+				} else {
+					ptr = Math.min(ptr + 5, size);
+				}
+			} else if (cmd.number === 3 || cmd.number === 4) {
+				cmd.number++;
+				if (hasBytes(1)) {
+					cmd.parameter = readU8(data, ptr);
+					ptr++;
+				}
+			} else if (cmd.number === 5) {
+				cmd.number++;
+				if (hasBytes(2)) {
+					cmd.parameter = (readU8(data, ptr) << 4) | readU8(data, ptr + 1);
+					ptr += 2;
+				} else {
+					ptr = Math.min(ptr + 2, size);
+				}
+			} else if (cmd.number === 8) {
+				cmd.number++;
+				if (hasBytes(3)) {
+					cmd.delay = readU8(data, ptr);
+					ptr++;
+					const tmp = readS16LE(data, ptr);
+					ptr += 2;
+					cmd.parameter = tmp < 0 ? -tmp : tmp;
+					if (tmp < 0) cmd.number++;
+				} else {
+					ptr = Math.min(ptr + 3, size);
+				}
+			} else if (cmd.number === 9) {
+				cmd.number = 0x0b;
+				if (hasBytes(1)) {
+					cmd.parameter = readU8(data, ptr);
+					ptr++;
+				}
 			}
 		}
 
@@ -405,9 +431,9 @@ function parsePT3(data: Uint8Array): VTM {
 				noise: 0,
 				envelope: 0,
 				channel: [
-					{ note: -1, sample: 0, ornament: 0, volume: 0, envelope: 0, additionalCommand: { number: 0, delay: 0, parameter: 0 } },
-					{ note: -1, sample: 0, ornament: 0, volume: 0, envelope: 0, additionalCommand: { number: 0, delay: 0, parameter: 0 } },
-					{ note: -1, sample: 0, ornament: 0, volume: 0, envelope: 0, additionalCommand: { number: 0, delay: 0, parameter: 0 } }
+					{ note: -1, sample: 0, ornament: 0, volume: 0, envelope: 0, additionalCommands: [] },
+					{ note: -1, sample: 0, ornament: 0, volume: 0, envelope: 0, additionalCommands: [] },
+					{ note: -1, sample: 0, ornament: 0, volume: 0, envelope: 0, additionalCommands: [] }
 				]
 			});
 		}
@@ -519,27 +545,73 @@ function vtmToVT2Text(vtm: VTM): string {
 	return lines.join('\n');
 }
 
-export function isTurboSoundPT3(buffer: ArrayBuffer): boolean {
-	const data = new Uint8Array(buffer);
-	if (data.length < 16) return false;
-	const footer = data.slice(data.length - 4);
-	return footer[0] === 0x30 && footer[1] === 0x32 && footer[2] === 0x54 && footer[3] === 0x53;
+const TURBOSOUND_FOOTERS: Record<string, number> = { '02TS': 2, '03TS': 3 };
+const TURBOSOUND_TAG_BYTES = 4;
+const TURBOSOUND_ENTRY_BYTES = 6;
+
+function turboSoundModuleCount(data: Uint8Array): number {
+	return TURBOSOUND_FOOTERS[String.fromCharCode(...data.slice(-TURBOSOUND_TAG_BYTES))] ?? 0;
 }
 
-export function splitTurboSoundPT3(buffer: ArrayBuffer): { module1: ArrayBuffer; module2: ArrayBuffer } {
+export function isTurboSoundPT3(buffer: ArrayBuffer): boolean {
 	const data = new Uint8Array(buffer);
-	const footerOffset = data.length - 16;
-	const size1 = data[footerOffset + 4] | (data[footerOffset + 5] << 8);
-	const size2 = data[footerOffset + 10] | (data[footerOffset + 11] << 8);
+	const count = turboSoundModuleCount(data);
+	return count > 0 && data.length >= count * TURBOSOUND_ENTRY_BYTES + TURBOSOUND_TAG_BYTES;
+}
 
-	if (size1 + size2 + 16 !== data.length) {
-		throw new Error(`TurboSound PT3: module sizes don't match file size (${size1} + ${size2} + 16 != ${data.length})`);
+export function splitTurboSoundPT3(buffer: ArrayBuffer): ArrayBuffer[] {
+	const data = new Uint8Array(buffer);
+	const count = turboSoundModuleCount(data);
+	const footerOffset = data.length - count * TURBOSOUND_ENTRY_BYTES - TURBOSOUND_TAG_BYTES;
+	const sizes = Array.from({ length: count }, (_, index) =>
+		readU16LE(data, footerOffset + index * TURBOSOUND_ENTRY_BYTES + 4)
+	);
+	if (sizes.reduce((sum, size) => sum + size, 0) !== footerOffset) {
+		throw new Error(
+			`TurboSound PT3: module sizes ${sizes.join(' + ')} don't match the ${footerOffset} bytes before the footer`
+		);
 	}
+	let offset = 0;
+	return sizes.map((size) => buffer.slice(offset, (offset += size)));
+}
 
-	return {
-		module1: buffer.slice(0, size1),
-		module2: buffer.slice(size1, size1 + size2)
-	};
+function legacyTurboSoundPatternCount(data: Uint8Array): number | null {
+	const magic = String.fromCharCode(...data.slice(0, 14));
+	if (/^ProTracker 3\.[7-9]/.test(magic)) {
+		return data[TURBOSOUND_MARKER] === NO_TURBOSOUND_PATTERNS ? null : data[TURBOSOUND_MARKER];
+	}
+	return magic === 'ProTracker 3.6' ? PT36_TURBOSOUND_PATTERNS : null;
+}
+
+export function splitLegacyTurboSoundPT3(buffer: ArrayBuffer): ArrayBuffer[] | null {
+	const data = new Uint8Array(buffer);
+	if (data.length <= POSITION_LIST) return null;
+	const patternCount = legacyTurboSoundPatternCount(data);
+	if (patternCount === null) return null;
+
+	const end = data.indexOf(POSITION_LIST_END, POSITION_LIST);
+	const positions = [...data.slice(POSITION_LIST, end < 0 ? data.length : end)];
+	if (positions.length === 0) return null;
+	const patternsPointer = readU16LE(data, 0x67);
+	const isPattern = (index: number) =>
+		[0, 1, 2].every((channel) => {
+			const pointer = readU16LE(data, patternsPointer + index * 6 + channel * 2);
+			return pointer >= MIN_PATTERN_ADDRESS && pointer < data.length;
+		});
+	const isPt36 = data[13] === '6'.charCodeAt(0);
+	const first = new Uint8Array(data);
+	const second = new Uint8Array(data);
+	for (const [index, position] of positions.entries()) {
+		const firstPattern = Math.floor(position / 3);
+		const pairedPattern = patternCount - firstPattern - 1;
+		if (pairedPattern < 0 || (isPt36 && pairedPattern >= firstPattern)) return null;
+		if (!isPattern(firstPattern) || !isPattern(pairedPattern)) return null;
+		first[POSITION_LIST + index] = pairedPattern * 3;
+		second[POSITION_LIST + index] = pairedPattern * 3;
+		const source = patternsPointer + firstPattern * 6;
+		first.set(data.slice(source, source + 6), patternsPointer + pairedPattern * 6);
+	}
+	return [first.buffer, second.buffer];
 }
 
 export function convertPT3ToVT2(buffer: ArrayBuffer): string {

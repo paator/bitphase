@@ -148,6 +148,12 @@ export function schemaHasChannelEffects(schema: Pick<ChipSchema, 'fields' | 'tem
 	return Boolean(schema.fields.effect) && schema.template.includes('{effect}');
 }
 
+export function allowsEffectColumnChanges(
+	schema: Pick<ChipSchema, 'fields' | 'template' | 'singleEffectColumn'>
+): boolean {
+	return schemaHasChannelEffects(schema) && !schema.singleEffectColumn;
+}
+
 export function patternHardwareChannelIndex(
 	schema: Pick<ChipSchema, 'channelLabels'>,
 	patternChannelIndex: number,

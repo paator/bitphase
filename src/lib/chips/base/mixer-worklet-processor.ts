@@ -148,17 +148,30 @@ export abstract class MixerWorkletChipProcessor<TChipCommand extends MixerChipCo
 		row: number,
 		patternOrderIndex?: number,
 		speed?: number | null,
-		carry?: PlaybackCarryState | null
+		carry?: PlaybackCarryState | null,
+		loopTicks?: number
 	): void {
-		this.bridge.sendCommand({ type: 'play_from_row', row, patternOrderIndex, speed, carry });
+		this.bridge.sendCommand({
+			type: 'play_from_row',
+			row,
+			patternOrderIndex,
+			speed,
+			carry,
+			loopTicks
+		});
 	}
 
 	stop(): void {
 		this.bridge.sendCommand({ type: 'stop' });
 	}
 
-	updateOrder(order: number[], loopPointId: number): void {
-		this.bridge.sendCommand({ type: 'update_order', order: Array.from(order), loopPointId });
+	updateOrder(order: number[], loopPointId: number, independent?: boolean): void {
+		this.bridge.sendCommand({
+			type: 'update_order',
+			order: Array.from(order),
+			loopPointId,
+			independent
+		});
 	}
 
 	sendInitPattern(pattern: Pattern, patternOrderIndex: number): void {

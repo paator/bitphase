@@ -1,5 +1,10 @@
 import type { Project } from '../../../models/project';
 import {
+	planIndependentPlayback,
+	projectForSong,
+	type IndependentPlaybackPlan
+} from '../../playback/project-sequences';
+import {
 	CAPTURE_OUTPUT_SAMPLE_RATE,
 	resolveInterruptFrequency,
 	type VgmSongTimeline
@@ -28,6 +33,7 @@ export type VgmProjectCapture = {
 	interruptFrequency: number;
 	orderIndices: number[];
 	songEnded: boolean;
+	loopFrame?: number;
 };
 
 export type VgmProjectCaptureOptions = {
@@ -106,6 +112,55 @@ function throwIfAborted(options: VgmProjectCaptureOptions | undefined): void {
 	}
 }
 
+async function captureIndependentLanes(
+	project: Project,
+	lanes: readonly OrderedLane[],
+	plan: IndependentPlaybackPlan,
+	samplesPerInterrupt: number,
+	options?: VgmProjectCaptureOptions
+): Promise<number[]> {
+	const captures = lanes.map((lane) => {
+		const songProject = projectForSong(project, lane.songIndex);
+		const created = lane.chip.codec.createCaptureLane(lane.modules, {
+			project: songProject,
+			songIndex: lane.songIndex,
+			sharedTimeline: null,
+			patternOrder: songProject.patternOrder,
+			samplesPerInterrupt
+		});
+		lane.chip.captures[lane.laneIndex] = created.result;
+		return {
+			...created,
+			codec: lane.chip.codec,
+			orderIndices: [] as number[],
+			rowStarts: [] as number[]
+		};
+	});
+	const totalTicks = plan.loopStartTick + plan.loopTicks;
+	for (let elapsed = 0; elapsed < totalTicks; elapsed++) {
+		throwIfAborted(options);
+		if (elapsed % 1000 === 0) {
+			options?.onProgress?.(
+				50 + (elapsed / totalTicks) * 35,
+				`Capturing... ${elapsed}/${totalTicks} frames`
+			);
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		}
+		for (const { slot, timeline, orderIndices, rowStarts } of captures) {
+			if (timeline.currentTick === 0) rowStarts.push(elapsed);
+			slot.runSharedPlaybackQuantum();
+			orderIndices.push(timeline.currentPatternOrderIndex);
+			slot.onPatternOrderAdvanced(
+				timeline.advancePosition(slot.getLeaderPatternRowCount() || 1)
+			);
+		}
+	}
+	for (const { codec, result, orderIndices, rowStarts } of captures) {
+		codec.finishCapture(result, { orderIndices, rowStarts, songEnded: false });
+	}
+	return captures[0].orderIndices;
+}
+
 export async function captureVgmProject(
 	project: Project,
 	selections: VgmChipSelection[],
@@ -141,6 +196,27 @@ export async function captureVgmProject(
 	lanes.sort((a, b) => a.songIndex - b.songIndex);
 
 	throwIfAborted(options);
+
+	const plan = planIndependentPlayback(
+		project,
+		lanes.map((lane) => lane.songIndex)
+	);
+	if (plan) {
+		const orderIndices = await captureIndependentLanes(
+			project,
+			lanes,
+			plan,
+			samplesPerInterrupt,
+			options
+		);
+		return {
+			chips,
+			interruptFrequency,
+			orderIndices,
+			songEnded: false,
+			loopFrame: plan.loopStartTick
+		};
+	}
 
 	const slots: VgmCaptureSlot[] = [];
 	let sharedTimeline: VgmSongTimeline | null = null;

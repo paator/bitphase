@@ -11,11 +11,14 @@ export type EffectLikeObject = {
 	tableIndex?: number;
 };
 
+const PT3_EDITOR_SPEED = 0xb;
+
 export class PatternEffectHandling {
 	static effectIgnoresDelay(effect: number): boolean {
 		return (
 			effect === 'D'.charCodeAt(0) ||
 			effect === 'S'.charCodeAt(0) ||
+			effect === PT3_EDITOR_SPEED ||
 			effect === 'Q'.charCodeAt(0) ||
 			effect === 4 ||
 			effect === 5 ||

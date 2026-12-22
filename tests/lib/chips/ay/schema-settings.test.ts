@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
 	collectSettingSideEffects,
-	normalizeChipSettingsRecord
+	normalizeChipSettingsRecord,
+	settingConditionMet
 } from '@/lib/chips/base/chip-settings';
 import {
 	AY_CHIP_SCHEMA,
@@ -63,4 +64,21 @@ describe('AY chip settings schema hooks', () => {
 			{ key: 'chipFrequency', value: ATARI_ST_CHIP_FREQUENCY }
 		]);
 	});
+
+	it.each([
+		{ pt3Mode: false, shown: true },
+		{ pt3Mode: true, shown: false }
+	])(
+		'shows ST mixing and the custom tuning table: $shown when PT3 mode is $pt3Mode',
+		({ pt3Mode, shown }) => {
+			const setting = (key: string) =>
+				AY_CHIP_SCHEMA.settings!.find((entry) => entry.key === key)!;
+			const context = { pt3Mode };
+			expect(settingConditionMet(setting('stMixing').showWhen, context)).toBe(shown);
+			expect(
+				settingConditionMet(setting('tuningTableIndex').dynamicOption!.showWhen, context)
+			).toBe(shown);
+			expect(settingConditionMet(setting('chipFrequency').showWhen, context)).toBe(true);
+		}
+	);
 });

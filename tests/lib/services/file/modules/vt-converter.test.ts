@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { PT3_MODE_SETTING } from '@/lib/chips/ay/song-settings';
 import { convertVT2String } from '@/lib/services/file/modules/vt-converter';
 
 describe('VT2Converter', () => {
@@ -16,19 +17,25 @@ IntFreq=50
 T 00 00 0F
 T 01 00 0C L
 [Pattern0]
-0000 00 | C-4 1000 | --- .... | --- ....
+0000|1A|C-4 1000|--- ....|--- ....
+0000|00|--- ....|--- ....|--- ....
+0000|..|--- ....|--- ....|--- ....
 `;
 
 		const project = convertVT2String(vt2);
 		const instrument = project.instruments.find((entry) => entry.id === '01');
 
+		expect(project.songs[0].getSetting(PT3_MODE_SETTING)).toBe(true);
+		expect(project.songs[0].patterns[0].patternRows.map((row) => row.noiseValue)).toEqual([
+			0x1a, 0, 0
+		]);
 		expect(instrument?.macros?.volume?.values).toEqual([15, 12]);
 		expect(instrument?.macros?.tone?.values).toEqual([true, true]);
 		expect(instrument?.macros?.volume?.loop).toBe(1);
 	});
 
 	describe('TurboSound (2xAY) import', () => {
-		it('merges instruments from both chips with remapped IDs', () => {
+		it('keeps the instrument numbers of both chips', () => {
 			const vt2 = `[Module]
 Title=TurboSound Test
 Author=Test
@@ -67,21 +74,24 @@ T 02 00 0E L
 `;
 
 			const project = convertVT2String(vt2);
+			expect(project.songs.map((song) => song.getSetting(PT3_MODE_SETTING))).toEqual([
+				true,
+				true
+			]);
 
 			expect(project.songs).toHaveLength(2);
 			expect(project.instruments.length).toBeGreaterThanOrEqual(2);
 
-			const chip1InstIds = project.instruments.map((i) => parseInt(i.id, 36));
-			expect(chip1InstIds).toContain(1);
-			expect(chip1InstIds).toContain(2);
+			expect(project.instruments.map(({ id, songIndex }) => [songIndex, id])).toEqual([
+				[0, '01'],
+				[1, '01']
+			]);
 
 			const song1 = project.songs[0];
 			const song2 = project.songs[1];
 
-			expect(song1.patterns).toHaveLength(2);
-			expect(song2.patterns).toHaveLength(2);
-			expect(song1.patterns.some((p) => p.id === 0)).toBe(true);
-			expect(song2.patterns.some((p) => p.id === 0)).toBe(true);
+			expect(song1.patterns.map((p) => p.id)).toEqual([0]);
+			expect(song2.patterns.map((p) => p.id)).toEqual([0, 1]);
 		});
 
 		it('merges tables from both chips', () => {
@@ -123,7 +133,7 @@ T 00 00 0F
 			expect(project.songs[1].patterns).toHaveLength(1);
 		});
 
-		it('creates unified sequential pattern order when play orders differ', () => {
+		it('keeps the play order and pattern numbers of each module', () => {
 			const vt2 = `[Module]
 Title=Chip 1
 Speed=3
@@ -161,17 +171,16 @@ T 00 00 0F
 
 			const project = convertVT2String(vt2);
 
-			expect(project.patternOrder).toEqual([0, 1, 2]);
-			const song1 = project.songs[0];
-			const song2 = project.songs[1];
-
-			expect(song1.patterns).toHaveLength(3);
-			expect(song2.patterns).toHaveLength(3);
-			expect(song1.patterns.map((p) => p.id).sort((a, b) => a - b)).toEqual([0, 1, 2]);
-			expect(song2.patterns.map((p) => p.id).sort((a, b) => a - b)).toEqual([0, 1, 2]);
+			expect(project.songs.map((song) => song.sequence?.patternOrder)).toEqual([
+				[2, 3, 1],
+				[3, 2, 1]
+			]);
+			for (const song of project.songs) {
+				expect(song.patterns.map((p) => p.id)).toEqual([1, 2, 3]);
+			}
 		});
 
-		it('duplicates patterns when same VT pattern maps to multiple unified IDs', () => {
+		it('does not duplicate patterns that one module repeats', () => {
 			const vt2 = `[Module]
 Title=Chip 1
 Speed=3
@@ -207,24 +216,18 @@ T 00 00 0F
 
 			const project = convertVT2String(vt2);
 
-			expect(project.patternOrder).toEqual([0, 1, 2]);
-			const song1 = project.songs[0];
-			const song2 = project.songs[1];
-
-			expect(song1.patterns).toHaveLength(3);
-			expect(song2.patterns).toHaveLength(3);
-
-			const s1p0 = song1.patterns.find((p) => p.id === 0);
-			const s1p2 = song1.patterns.find((p) => p.id === 2);
-			expect(s1p0).toBeDefined();
-			expect(s1p2).toBeDefined();
+			expect(project.songs.map((song) => song.sequence?.patternOrder)).toEqual([
+				[0, 1, 0],
+				[0, 1, 2]
+			]);
+			expect(project.songs.map((song) => song.patterns.length)).toEqual([2, 3]);
 		});
 
-		it('remaps chip 2 patterns when play orders differ', () => {
+		it('keeps separate order lengths, loop points, and speeds', () => {
 			const vt2 = `[Module]
 Title=Chip 1
 Speed=3
-PlayOrder=0,1,2,0
+PlayOrder=0,1,L2,0
 NoteTable=0
 ChipFreq=1773400
 IntFreq=50
@@ -240,8 +243,8 @@ T 00 00 0F
 
 [Module]
 Title=Chip 2
-Speed=3
-PlayOrder=0,1,3,0
+Speed=5
+PlayOrder=0,L1,3
 NoteTable=0
 ChipFreq=1773400
 IntFreq=50
@@ -258,15 +261,16 @@ T 00 00 0F
 
 			const project = convertVT2String(vt2);
 
-			expect(project.patternOrder).toEqual([0, 1, 2, 0]);
-			const song1 = project.songs[0];
-			const song2 = project.songs[1];
-
-			expect(song1.patterns).toHaveLength(3);
-			expect(song2.patterns).toHaveLength(3);
-			const chip2Pattern2 = song2.patterns.find((p) => p.id === 2);
-			expect(chip2Pattern2).toBeDefined();
-			expect(song2.patterns.some((p) => p.id === 3)).toBe(false);
+			expect(project.songs.map((song) => song.sequence)).toEqual([
+				{
+					patternOrder: [0, 1, 2, 0],
+					loopPointId: 2,
+					initialSpeed: 3,
+					patternOrderColors: {}
+				},
+				{ patternOrder: [0, 1, 3], loopPointId: 1, initialSpeed: 5, patternOrderColors: {} }
+			]);
+			expect(project.songs[1].patterns.map((p) => p.id)).toEqual([0, 1, 3]);
 		});
 
 		it('uses shared pattern order when both modules have same play order', () => {

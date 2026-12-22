@@ -121,6 +121,7 @@ export class TrackerWorkletSlot extends WorkletSlotBase {
 				channels.push({
 					rows: [
 						{
+							restoresPlayback: true,
 							note: { name: 0, octave: 0 },
 							effects: effects.length > 0 ? effects : [null],
 							...(channelFields?.[ch] ?? {})
@@ -322,12 +323,12 @@ export class TrackerWorkletSlot extends WorkletSlotBase {
 
 	handleInitSpeed({ speed }) {
 		if (!(speed > 0)) return;
-		if (this.chipIndex !== 0) return;
+		if (this.chipIndex !== 0 && !this.state.timeline.independent) return;
 		this.state.publishPlaybackSpeed(speed);
 	}
 
 	handleUpdateTempo({ tempo }) {
-		if (this.chipIndex !== 0) return;
+		if (this.chipIndex !== 0 && !this.state.timeline.independent) return;
 		this.state.setTempo(tempo);
 	}
 

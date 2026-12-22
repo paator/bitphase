@@ -3,6 +3,9 @@
 	import type { Pattern } from '../../models/song';
 	import { createChipPreviewPlayground } from '../base/preview-playground.svelte';
 	import { parseClampedHex, sanitizeHexInput } from '../base/preview-row-utils';
+	import { tableTerm } from './pt3-names';
+	import { projectStore } from '../../stores/project.svelte';
+	import { instrumentIdLabel } from '../../utils/instrument-id';
 	import { editorStateStore } from '../../stores/editor-state.svelte';
 	import { playbackStore } from '../../stores/playback.svelte';
 	import { formatNoteFromEnum, midiNoteToNoteString } from '../../utils/note-utils';
@@ -140,7 +143,7 @@
 			<div
 				class="flex h-7 w-8 items-center rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 uppercase"
 				title="Current instrument (select in Instruments panel)">
-				{instrumentId}
+				{instrumentIdLabel(instrumentId, projectStore.pt3Mode)}
 			</div>
 		</div>
 		<label class="flex flex-col gap-0.5">
@@ -213,7 +216,8 @@
 				}} />
 		</label>
 		<label class="flex flex-col gap-0.5">
-			<span class="text-[var(--color-app-text-muted)]">Table</span>
+			<span class="text-[var(--color-app-text-muted)]"
+				>{tableTerm(projectStore.pt3Mode)}</span>
 			<input
 				type="text"
 				class="h-7 w-8 rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 uppercase disabled:cursor-not-allowed disabled:opacity-50"

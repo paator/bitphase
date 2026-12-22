@@ -1,4 +1,5 @@
 import type { Project } from '../../../models/project';
+import { projectForSong } from '../../playback/project-sequences';
 import { downloadFile, sanitizeFilename } from '../../../utils/file-download';
 import JSZip from 'jszip';
 import {
@@ -34,19 +35,22 @@ export function resolveSingleAyTaymSongIndex(project: Project, songIndex: number
 }
 
 function buildTaymBuffer(
-	project: Project,
+	sourceProject: Project,
 	songIndex: number,
 	capture: SongCaptureResult,
 	options?: TaymExportOptions
 ): ArrayBuffer {
+	const project = projectForSong(sourceProject, songIndex);
 	const song = project.songs[songIndex];
 	const metadata = song ? buildTaymMetadata(project, song) : undefined;
-	const loopFrame = resolveLoopFrame(
-		capture.orderIndices,
-		project.loopPointId,
-		(project.patternOrder || [0]).length,
-		capture.songEnded
-	);
+	const loopFrame =
+		capture.loopFrame ??
+		resolveLoopFrame(
+			capture.orderIndices,
+			project.loopPointId,
+			(project.patternOrder || [0]).length,
+			capture.songEnded
+		);
 	return writeTaym(
 		buildTaymFromCapture(capture, {
 			metadata,

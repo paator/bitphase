@@ -31,6 +31,7 @@ class Project {
 
 class Table {
 	id: number;
+	songIndex?: number;
 	rows: number[];
 	loop: number;
 	name: string;

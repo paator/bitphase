@@ -1,16 +1,15 @@
-import { listen } from '@tauri-apps/api/event';
 import { confirm, message } from '@tauri-apps/plugin-dialog';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 
-export function listenForDesktopUpdates(
+export function createDesktopUpdateCheck(
 	prepareRestart: () => Promise<void>,
 	setStatus: (status: string) => void
-) {
+): () => Promise<void> {
 	let busy = false;
 	let downloadedUpdate: Update | null = null;
 
-	return listen('check-for-updates', async () => {
+	return async () => {
 		if (busy) return;
 		busy = true;
 		let update: Update | null = null;
@@ -71,5 +70,5 @@ export function listenForDesktopUpdates(
 					.catch((error) => console.error('Could not close the update', error));
 			}
 		}
-	});
+	};
 }

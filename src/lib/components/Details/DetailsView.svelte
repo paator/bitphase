@@ -4,13 +4,20 @@
 	import {
 		buildChipSettingsContext,
 		collectSettingSideEffects,
-		resolveChipSettingDisplayValue
+		resolveChipSettingDisplayValue,
+		settingConditionMet
 	} from '../../chips/base/chip-settings';
+	import { PT3_MODE_SETTING } from '../../chips/ay/song-settings';
 	import type { Song } from '../../models/song';
 	import { PROJECT_FIELDS } from '../../models/project-fields';
+	import { normalizeInitialSpeed } from '../../models/project';
 	import { getChipByType } from '../../chips/registry';
 	import Card from '../Card/Card.svelte';
 	import CardElement from '../Card/CardElement.svelte';
+	import ConfirmModal from '../Modal/ConfirmModal.svelte';
+	import Pt3ActivationModal from '../Modal/Pt3ActivationModal.svelte';
+	import Pt3ModeModal from '../Modal/Pt3ModeModal.svelte';
+	import { open } from '../../services/modal/modal-service';
 	import DynamicField from './DynamicField.svelte';
 	import IconCarbonChip from '~icons/carbon/chip';
 	import IconCarbonFolders from '~icons/carbon/folders';
@@ -28,6 +35,7 @@
 	} = $props();
 
 	const songs = $derived(projectStore.songs);
+	let rejectedChipSetting = $state(0);
 
 	const services: { audioService: AudioService } = getContext('container');
 
@@ -70,8 +78,16 @@
 		}));
 	});
 
+	const findProjectField = (key: string) => PROJECT_FIELDS.find((field) => field.key === key)!;
+	const initialSpeedSetting = findProjectField('initialSpeed');
+	const SONG_INFO_KEYS = ['title', 'author'] as const;
+	const perSongKeys: readonly string[] = [...SONG_INFO_KEYS, initialSpeedSetting.key];
 	const projectSettings = $derived([
-		...PROJECT_FIELDS,
+		...PROJECT_FIELDS.filter(
+			(setting) =>
+				!(projectStore.pt3Mode && setting.key === 'tempo') &&
+				!(projectStore.independentOrders && perSongKeys.includes(setting.key))
+		),
 		...chipsByType.flatMap(
 			(group) => group.chip.schema.settings?.filter((s) => s.group === 'project') || []
 		)
@@ -117,7 +133,10 @@
 	}
 
 	function handleSettingChange(key: string, value: unknown, setting: ChipSetting) {
-		const beforeSettings = { ...settingsHistorySnapshot };
+		const beforeSettings = {
+			...projectStore.settings,
+			[key]: settingsHistorySnapshot[key]
+		};
 		const normalized = setting.type === 'number' ? normalizeProjectNumber(value, setting) : value;
 		const writesSong = key !== 'initialSpeed' && key !== 'tempo';
 		const beforeSongs = writesSong ? projectStore.cloneForHistory(projectStore.songs) : null;
@@ -148,6 +167,34 @@
 				services.audioService.chipSettings.forChip(group.type).set(key, normalized);
 			}
 		}
+	}
+
+	function setProjectField(key: string, value: unknown): void {
+		if (key === 'title' || key === 'author') {
+			projectStore.setSongInfo(0, key, String(value ?? ''));
+		} else {
+			projectStore.settings[key] = value;
+		}
+	}
+
+	function handleLaneSpeedChange(index: number, value: unknown): void {
+		const before = projectStore.orderForSong(index).initialSpeed;
+		const after = normalizeInitialSpeed(value);
+		projectStore.setSongOrderField(index, 'initialSpeed', after);
+		projectStore.recordHistory(
+			{
+				type: 'settings.update',
+				label: `Update AY ${index + 1} initial speed`,
+				affectedDomains: ['songs']
+			},
+			[
+				projectStore.createSetDiff(
+					['songs', index, 'sequence', 'initialSpeed'],
+					before,
+					after
+				)
+			]
+		);
 	}
 
 	function resolveAndPushTuningTable(chipType: string) {
@@ -262,12 +309,30 @@
 		}
 	}
 
+	async function changePt3Mode(enabled: boolean): Promise<void> {
+		const issues = enabled ? projectStore.pt3ActivationIssues() : [];
+		if (issues.length > 0) {
+			rejectedChipSetting++;
+			await open(Pt3ActivationModal, { issues }).catch(() => {});
+			return;
+		}
+		const confirmed = await open(Pt3ModeModal, {
+			enabled,
+			songCount: songs.length
+		}).catch(() => false);
+		if (confirmed !== true || !projectStore.setPt3Mode(enabled)) rejectedChipSetting++;
+	}
+
 	function handleChipSettingChange(
 		chipType: string,
 		key: string,
 		value: unknown,
 		setting: ChipSetting
 	) {
+		if (key === PT3_MODE_SETTING) {
+			void changePt3Mode(value === true);
+			return;
+		}
 		const beforeSongs = projectStore.cloneForHistory(projectStore.songs);
 		const beforeSettings = { ...projectStore.settings };
 		const normalized = sanitizeChipSettingValue(setting, value);
@@ -368,6 +433,31 @@
 
 <div class="flex h-full flex-col gap-3 overflow-auto p-4">
 	<Card title="Project Info" icon={IconCarbonFolders} class="flex w-full flex-col gap-2 p-3">
+		{#if projectStore.independentOrders}
+			<div
+				class="grid grid-cols-[auto_minmax(0,3fr)_minmax(0,2fr)_3rem] items-center gap-x-2 gap-y-1.5 text-[10px] text-[var(--color-app-text-tertiary)]">
+				<span></span>
+				<span>Title:</span>
+				<span>Author:</span>
+				<span>Speed:</span>
+				{#each songs as _, index}
+					<span class="text-xs text-[var(--color-app-text-primary)]">AY {index + 1}</span>
+					{#each SONG_INFO_KEYS as key (key)}
+						<DynamicField
+							setting={findProjectField(key)}
+							maxlength={32}
+							bind:value={
+								() => projectStore.songInfo(index)[key],
+								(value) => projectStore.setSongInfo(index, key, String(value ?? ''))
+							} />
+					{/each}
+					<DynamicField
+						setting={initialSpeedSetting}
+						value={projectStore.orderForSong(index).initialSpeed}
+						onChange={(_key, value) => handleLaneSpeedChange(index, value)} />
+				{/each}
+			</div>
+		{/if}
 		<div class="flex flex-wrap gap-2">
 			{#each projectSettings as setting (setting.key)}
 				{#if setting.startNewRow}
@@ -383,7 +473,14 @@
 						{#key getDependsOnKey(setting, projectContext)}
 							<DynamicField
 								{setting}
-								bind:value={projectStore.settings[setting.key]}
+								bind:value={
+									() => projectStore.settings[setting.key],
+									(value) => setProjectField(setting.key, value)
+								}
+								maxlength={projectStore.pt3Mode &&
+								(setting.key === 'title' || setting.key === 'author')
+									? 32
+									: undefined}
 								context={projectContext}
 								hintOverride={setting.computedHint
 									? setting.computedHint(projectStore.settings[setting.key], projectContext)
@@ -402,7 +499,7 @@
 				group.chip.schema.settings?.filter((s) => s.group === 'chip') || []}
 			{#if chipSettings.length > 0}
 				<Card
-					title="{group.chip.name} Settings{group.count > 1
+					title="{group.chip.name} Module Settings{group.count > 1
 						? ` (${group.count} songs)`
 						: ''}"
 					icon={IconCarbonChip}
@@ -420,10 +517,7 @@
 									setting,
 									context
 								)}
-								{@const settingVisible =
-									!setting.showWhen ||
-									context[setting.showWhen.key] == setting.showWhen.value}
-								{#if settingVisible}
+								{#if settingConditionMet(setting.showWhen, context)}
 									<div
 										class={setting.fullWidth
 											? 'w-full basis-full'
@@ -431,18 +525,20 @@
 												? ''
 												: 'flex-1'}>
 										<CardElement label={setting.label}>
-											<DynamicField
-												{setting}
-												value={currentValue}
-												{context}
-												onChange={(key, value, s) => {
-													handleChipSettingChange(
-														group.chipType,
-														key,
-														value,
-														s
-													);
-												}} />
+											{#key rejectedChipSetting}
+												<DynamicField
+													{setting}
+													value={currentValue}
+													{context}
+													onChange={(key, value, s) => {
+														handleChipSettingChange(
+															group.chipType,
+															key,
+															value,
+															s
+														);
+													}} />
+											{/key}
 										</CardElement>
 									</div>
 								{/if}

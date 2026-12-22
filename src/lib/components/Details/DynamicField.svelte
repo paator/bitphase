@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { ChipSetting } from '../../chips/base/schema';
+	import { settingConditionMet } from '../../chips/base/chip-settings';
 	import Input from '../Input/Input.svelte';
 	import Select from '../AppLayout/Select.svelte';
 	import { CommitNumericInput } from '../CommitNumericInput';
@@ -9,13 +10,15 @@
 		value = $bindable(),
 		onChange,
 		context = {},
-		hintOverride = undefined
+		hintOverride = undefined,
+		maxlength = undefined
 	}: {
 		setting: ChipSetting;
 		value: unknown;
 		onChange?: (key: string, newValue: unknown, setting: ChipSetting) => void;
 		context?: Record<string, unknown>;
 		hintOverride?: string | null;
+		maxlength?: number;
 	} = $props();
 
 	function handleChange(newValue: unknown) {
@@ -29,7 +32,7 @@
 			label: opt.label,
 			value: typeof opt.value === 'number' ? opt.value : parseFloat(String(opt.value))
 		}));
-		if (setting.dynamicOption) {
+		if (setting.dynamicOption && settingConditionMet(setting.dynamicOption.showWhen, context)) {
 			base.push({
 				label: setting.dynamicOption.label(context),
 				value: setting.dynamicOption.value
@@ -38,9 +41,7 @@
 		return base;
 	});
 
-	const visible = $derived(
-		!setting.showWhen || context[setting.showWhen.key] == setting.showWhen.value
-	);
+	const visible = $derived(settingConditionMet(setting.showWhen, context));
 
 	const disabled = $derived(
 		setting.disabledWhen != null &&
@@ -70,7 +71,7 @@
 
 {#if visible}
 	{#if setting.type === 'text'}
-		<Input bind:value={value as string} />
+		<Input bind:value={value as string} {maxlength} {disabled} />
 	{:else if setting.type === 'toggle' && setting.options}
 		<button
 			type="button"
@@ -102,6 +103,7 @@
 		<div class="flex w-full min-w-0 items-center gap-2">
 			<CommitNumericInput
 				value={numberValue}
+				{disabled}
 				min={setting.min}
 				max={setting.max}
 				live={false}

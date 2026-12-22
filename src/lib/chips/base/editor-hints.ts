@@ -10,6 +10,7 @@ export type DescribableEffect = {
 
 export interface ChipEditorHints {
 	describeEffect?: (effect: DescribableEffect) => string | null;
+	displayEffect?: (value: unknown) => unknown;
 	listEffectStatusHints?: () => EffectStatusHint[];
 	patternColumnTooltip?: (fieldKey: string, value: number) => PatternColumnTooltip | null;
 	patternColumnHelp?: (fieldKey: string) => string | null;

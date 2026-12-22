@@ -18,6 +18,7 @@
 	import { AyTimerEffectsController } from './ay-timer-effects-controller.svelte.js';
 	import { setAyTimerEffectsContext } from './ay-timer-effects-context';
 	import { type AyInstrumentFields } from './instrument';
+	import { projectStore } from '../../stores/project.svelte';
 	import { instrumentHasSample } from './sample-region';
 	import { AY_MIXER_MACRO_FIELDS } from './mixer-macros';
 	import { AY_TIMER_MACRO_FIELDS } from './ay-timer-macros';
@@ -51,7 +52,9 @@
 
 	const extendedInstrument = $derived(instrument as Instrument & Partial<AyInstrumentFields>);
 	const hasSample = $derived(instrumentHasSample(extendedInstrument));
-	const classicEditor = $derived(settingsStore.classicInstrumentEditor);
+	const pt3Mode = $derived(projectStore.pt3Mode);
+	const visibleTab = $derived(pt3Mode ? 'mixer' : activeTab);
+	const classicEditor = $derived(pt3Mode || settingsStore.classicInstrumentEditor);
 
 	const instrumentTabs = $derived.by((): PillTab[] => [
 		{ id: 'mixer', label: 'Mixer', icon: IconCarbonVolumeUp, disabled: hasSample },
@@ -143,8 +146,9 @@
 	});
 
 	$effect(() => {
-		if (hasSample && activeTab !== 'sample') {
-			activeTab = 'sample';
+		const requiredTab = pt3Mode ? 'mixer' : hasSample ? 'sample' : activeTab;
+		if (activeTab !== requiredTab) {
+			activeTab = requiredTab;
 			timerEffects.closeWaveformEditor();
 		}
 	});
@@ -153,29 +157,31 @@
 <div class="w-full max-w-full min-w-0 overflow-x-auto outline-none focus:outline-none" tabindex="-1">
 	<InstrumentEditorIdentity {instrument} {onInstrumentChange} />
 
-	<div class="mt-3 ml-2 mr-2 flex items-center justify-between gap-2">
-		<PillTabs
-			bind:activeTabId={activeTab}
-			tabs={instrumentTabs}
-			onSelect={(tabId) => {
-				if (tabId === 'sample') {
-					timerEffects.closeWaveformEditor();
-				}
-			}} />
-		<InstrumentClassicModeToggle />
-	</div>
+	{#if !pt3Mode}
+		<div class="mt-3 ml-2 mr-2 flex items-center justify-between gap-2">
+			<PillTabs
+				bind:activeTabId={activeTab}
+				tabs={instrumentTabs}
+				onSelect={(tabId) => {
+					if (tabId === 'sample') {
+						timerEffects.closeWaveformEditor();
+					}
+				}} />
+			<InstrumentClassicModeToggle />
+		</div>
+	{/if}
 
-	{#if activeTab === 'timer' && timerEffects.waveformEditorRowIndex !== null}
+	{#if visibleTab === 'timer' && timerEffects.waveformEditorRowIndex !== null}
 		<AYTimerWaveformDrawer rowIndex={timerEffects.waveformEditorRowIndex} {isExpanded} />
 	{/if}
 
-	{#if activeTab === 'sample'}
+	{#if visibleTab === 'sample'}
 		<div class="mt-3 mr-2 ml-2 box-border min-w-0">
 			<AYInstrumentSamplePanel {instrument} {isExpanded} {onInstrumentChange} />
 		</div>
-	{:else if activeTab === 'mixer'}
+	{:else if visibleTab === 'mixer'}
 		{#if classicEditor}
-			<AYInstrumentClassicMixer {instrument} {asHex} {isExpanded} {onInstrumentChange} />
+			<AYInstrumentClassicMixer {instrument} {asHex} {isExpanded} {pt3Mode} {onInstrumentChange} />
 		{:else}
 			<InstrumentMacrosEditor
 				{instrument}

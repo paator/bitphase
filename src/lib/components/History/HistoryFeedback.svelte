@@ -1,8 +1,16 @@
 <script lang="ts">
 	import { fly, scale } from 'svelte/transition';
+	import IconCarbonWarning from '~icons/carbon/warning';
 	import IconCarbonRedo from '~icons/carbon/redo';
 	import IconCarbonUndo from '~icons/carbon/undo';
-	import { historyFeedbackStore } from '../../stores/history-feedback.svelte';
+	import { historyFeedbackStore, type HistoryToast } from '../../stores/history-feedback.svelte';
+
+	const TOAST_TITLES: Record<HistoryToast['kind'], string> = {
+		undo: 'Undo applied',
+		redo: 'Redo applied',
+		blocked: '.pt3 edit blocked',
+		notice: 'Loop is not exact'
+	};
 
 	const toasts = $derived([...historyFeedbackStore.toasts].reverse());
 </script>
@@ -31,15 +39,17 @@
 							: 'bg-[var(--color-app-secondary)]/20 text-[var(--color-app-secondary)]'}">
 						{#if toast.kind === 'undo'}
 							<IconCarbonUndo class="h-3.5 w-3.5" />
+						{:else if toast.kind === 'blocked' || toast.kind === 'notice'}
+							<IconCarbonWarning class="h-3.5 w-3.5" />
 						{:else}
 							<IconCarbonRedo class="h-3.5 w-3.5" />
 						{/if}
 					</div>
 					<div class="min-w-0 flex-1">
 						<div class="font-semibold text-[var(--color-app-text-primary)]">
-							{toast.kind === 'undo' ? 'Undo applied' : 'Redo applied'}
+							{TOAST_TITLES[toast.kind]}
 						</div>
-						<div class="mt-0.5 truncate text-[var(--color-app-text-tertiary)]">
+						<div class="mt-0.5 text-[var(--color-app-text-tertiary)]">
 							{toast.message}
 						</div>
 					</div>

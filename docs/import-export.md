@@ -52,6 +52,7 @@ Open **File → Export** and pick a format. Availability:
 | Format         | When it appears                                    |
 | -------------- | -------------------------------------------------- |
 | **WAV**        | Always                                             |
+| **PT3**        | One to three AY songs                              |
 | **PSG**        | Exactly one AY song                                |
 | **TAYM**       | Exactly one AY song                                |
 | **SNDH**       | Exactly one AY song                                |
@@ -78,6 +79,32 @@ Opens **WAV Export Settings**, then renders the song (or songs) to audio.
 **Separate channels** packs the WAVs into a ZIP (handy for oscilloscope or DAW stems).
 
 From the command line you can also run `pnpm btp-to-wav` on a `.btp` file (see the project README).
+
+### PT3
+
+**File → Export → PT3** downloads a ProTracker 3.7 module for one three-channel AY song, a six-channel TurboSound module for two AY songs, or a nine-channel module for three AY songs. TurboSound export keeps the pattern order, pattern lengths, loop point, and speed of each AY, and keeps the instrument and ornament numbers of each AY. Turn on **PT3 compatibility mode** in **AY Module Settings** first. Export reports incompatible settings and content, such as a custom tuning table, samples longer than 64 ticks, or an encoded module larger than 64 KiB.
+
+PT3 compatibility mode has one effect column per channel. When you turn the mode on, extra speed commands and envelope slides move to a free channel on the same row. Bitphase does not turn the mode on if a row's effects do not fit.
+
+An empty noise cell (`..`) means noise `00` in PT3 compatibility mode, and "keep the previous value" when the mode is off. Bitphase rewrites the noise cells when you change the mode so the noise stays the same. If a pattern is used in several places and starts with an empty noise cell, turning the mode on uses the value it most often starts with.
+
+TurboSound `.pt3` files import as two or three AY songs. Bitphase reads the usual form with a separate module for each AY, and the older ProTracker 3.6 and 3.7 form with both AYs in one module. In the older form both AYs share speed changes, and each AY gets its own copy of the instruments and tables. Export always writes the usual form. Three-AY files use the Vortex Tracker II `03TS` layout, which not every player supports. Each AY has its own 31 instruments (`1`-`V`) and 15 ornaments (`1`-`F`), as in Vortex Tracker II. In this mode the Tables panel is called **Ornaments**. The **AY 1**, **AY 2**, and **AY 3** buttons at the top of the Instruments and Ornaments panels show whose set you are editing, and switch between them. Projects saved with the older shared numbering are converted when you open them. Turning PT3 mode off joins the sets into one list and renumbers where needed.
+
+Bitphase plays PT3 modules by the ProTracker 3.7 rules. Commands in older `.pt3` and `.vt2` files are corrected on import: before 3.7, a tone slide with delay `0` did not move, and before 3.6, `3XYZ` without a note did nothing. One difference remains: before 3.6, `3XYZ` dropped a tone slide that was still running.
+
+In PT3 compatibility mode, an envelope slide with delay `0` does not move, and a tone slide with delay `0` moves one step.
+
+In PT3 compatibility mode, the table column has no `0`. An empty cell (`.`) turns the table off when the row has an envelope shape (`1`-`F`) in the same channel, and keeps the current table when it does not. To turn a table off without an envelope, enter shape `F`. Bitphase rewrites these cells when you change the mode. If a table stops while the channel's envelope is running, turning the mode on repeats that envelope on the same row.
+
+In PT3 compatibility mode, enter envelope slides in a channel effect column as `9XYZ` or `AXYZ`. The first parameter digit (`X`) is the delay, and `YZ` is the slide step. An envelope shape in a channel further right on the same row restarts the envelope and cancels the slide, so put the slide in that channel or to its right. Portamento uses `3XYZ`, and speed uses `B.YZ`.
+
+In a TurboSound project with PT3 compatibility mode on, each AY has its own title, author, pattern order, pattern lengths, loop point, and initial speed. Set the title, author, and speed of each AY in **Details**. An AY you haven't named uses the title and author of AY 1. Each name holds up to 32 characters. PT3 stores one byte per character, so export writes letters such as `ł` or `ś` as plain `l` and `s`, and `?` for characters without a plain form. The project keeps your spelling. The order panel shows all of them side by side, and during playback each column follows its own AY. Click a column, or its **AY 1**, **AY 2**, or **AY 3** label, to choose the order you edit. The buttons on the right change that order. When you move to another position or row, the other AYs jump to the same moment of the song, whatever their speeds and pattern lengths. If an AY's song has already ended by then, it shows where its loop would be. A speed command changes only the AY it is on. When you start playback from one AY, the other AYs start at the same moment of the song. Turning the mode on copies the shared order to every AY. Removing an AY also removes its patterns, instruments, and ornaments, and the other AYs keep theirs. Turning it off joins the orders into one shared order.
+
+PT3 instruments have at most 64 steps, so PT3 compatibility mode allows `4XY` positions up to `3F`, and `5XY` positions up to `FE`.
+
+In PT3 compatibility mode, as in Vortex Tracker II, an instrument number works only on a row that also has a note or OFF. On a row without a note it does nothing, and export leaves it out.
+
+PT3 stores tracker speed, the tuning table index, and the song data. Vortex Tracker II opens the **Natural** tuning table, but ZX Spectrum players only have the first four tables and play such a file with **ProTracker 3.3** tuning. Set the AY clock, interrupt rate, and stereo layout in the player for your target machine.
 
 ### PSG
 

@@ -130,19 +130,43 @@ function reconstructTable(data: FileRecord): Table {
 	const rows = Array.isArray(data.rows)
 		? data.rows.filter((row): row is number => typeof row === 'number')
 		: [];
-	return new Table(
+	const table = new Table(
 		id,
 		rows,
 		numberValue(data.loop, 0),
 		text(data.name, `Table ${(id + 1).toString(36).toUpperCase()}`),
 		data.additive === true
 	);
+	if (Number.isInteger(data.songIndex)) table.songIndex = data.songIndex as number;
+	return table;
 }
 
 function reconstructSong(data: FileRecord, getChip: (chipType: string) => Chip | null): Song {
 	const chip = typeof data.chipType === 'string' ? getChip(data.chipType) : null;
 	const schema = chip?.schema;
 	const song = new Song(schema);
+	if (typeof data.title === 'string') song.title = data.title;
+	if (typeof data.author === 'string') song.author = data.author;
+
+	const sequence = data.sequence as FileRecord | undefined;
+	if (sequence && Array.isArray(sequence.patternOrder)) {
+		const patternOrder = sequence.patternOrder.filter((id): id is number =>
+			Number.isInteger(id)
+		);
+		song.sequence = {
+			patternOrder,
+			loopPointId: Math.min(
+				Math.max(0, numberValue(sequence.loopPointId, 0)),
+				Math.max(0, patternOrder.length - 1)
+			),
+			initialSpeed: normalizeInitialSpeed(sequence.initialSpeed),
+			patternOrderColors: Object.fromEntries(
+				Object.entries(sequence.patternOrderColors ?? {}).filter(
+					([, color]) => typeof color === 'string'
+				)
+			)
+		};
+	}
 
 	const rawVirtualChannelMap = numberRecord(data.virtualChannelMap);
 	const hwLabels =
@@ -333,6 +357,7 @@ function reconstructInstrument(data: FileRecord): Instrument {
 		const color = parseHexColor(data.color);
 		if (color) instrument.color = color;
 	}
+	if (Number.isInteger(data.songIndex)) instrument.songIndex = data.songIndex as number;
 	const legacy: LegacyInstrument = { ...instrument, ...spec.readPayload(data) };
 	if (Array.isArray(data.rows)) {
 		legacy.rows = data.rows.map(

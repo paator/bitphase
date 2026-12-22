@@ -115,14 +115,16 @@ export class SongTransposeService {
 			)
 		);
 
-		projectStore.recordHistory(
+		const entry = projectStore.recordHistory(
 			{
 				type: 'song.transpose',
 				label: `Transpose song by ${semitones}`,
 				affectedDomains: ['patterns']
 			},
-			diffs
+			diffs,
+			'pending'
 		);
+		if (projectStore.pt3Mode && !entry) return false;
 		projectStore.updatePatterns(songIndex, transposed);
 		return true;
 	}

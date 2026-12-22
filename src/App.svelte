@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { isTauri } from '@tauri-apps/api/core';
+	import { invoke, isTauri } from '@tauri-apps/api/core';
 	import MenuBar from './lib/components/Menu/MenuBar.svelte';
 	import './app.css';
 	import { buildMenuItems } from './lib/config/app-menu';
@@ -92,24 +92,35 @@
 
 	const projectService = new ProjectService(container.audioService);
 
-	$effect(() => {
-		if (!desktop) return;
-		const subscription = import('./lib/services/desktop/updates').then(({ listenForDesktopUpdates }) =>
-			listenForDesktopUpdates(
-				async () => {
-					container.audioService.stop();
-					if (projectStore.initialized) {
-						await autobackupService.flushAutobackup(() => projectStore.getCurrentProject());
-					}
-				},
-				(status) => (desktopUpdateStatus = status)
-			)
+	async function openDocumentation(): Promise<void> {
+		if (desktop) await invoke('open_documentation');
+		else window.open('/docs/', '_blank', 'noopener,noreferrer');
+	}
+
+	let desktopUpdateCheck: Promise<() => Promise<void>> | null = null;
+
+	async function checkForUpdates(): Promise<void> {
+		desktopUpdateCheck ??= import('./lib/services/desktop/updates').then(
+			({ createDesktopUpdateCheck }) =>
+				createDesktopUpdateCheck(
+					async () => {
+						container.audioService.stop();
+						if (projectStore.initialized) {
+							await autobackupService.flushAutobackup(() =>
+								projectStore.getCurrentProject()
+							);
+						}
+					},
+					(status) => (desktopUpdateStatus = status)
+				)
 		);
-		void subscription.catch((error) => console.error('Could not register the update menu', error));
-		return () => {
-			void subscription.then((unlisten) => unlisten(), () => {});
-		};
-	});
+		try {
+			await (await desktopUpdateCheck)();
+		} catch (error) {
+			desktopUpdateCheck = null;
+			throw error;
+		}
+	}
 
 	onDestroy(() => {
 		void container.audioService.dispose();
@@ -155,7 +166,8 @@
 			.filter((t): t is string => t !== undefined);
 		return buildMenuItems(
 			buildChipConfiguration(chipTypes),
-			settingsStore.experimentalFeatures
+			settingsStore.experimentalFeatures,
+			desktop
 		);
 	});
 
@@ -320,6 +332,8 @@
 			patternEditor?.resetToBeginning?.();
 		},
 		syncChipProcessors,
+		checkForUpdates,
+		openDocumentation,
 		toggleExpandPanel: () => {
 			songView?.toggleExpandPanel?.();
 		},

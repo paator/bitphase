@@ -1,50 +1,39 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod documentation;
 mod midi;
 
-use tauri::{
-    menu::{Menu, MenuItem, Submenu},
-    Emitter, Manager,
-};
+#[cfg(target_os = "macos")]
+use tauri::menu::{Menu, MenuItem, Submenu};
+use tauri::Manager;
 
-const CHECK_FOR_UPDATES: &str = "check-for-updates";
 #[cfg(target_os = "macos")]
 const QUIT: &str = "quit-bitphase";
 
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             app.manage(midi::MidiSelection::start(app.handle().clone())?);
             Ok(())
-        })
+        });
+
+    #[cfg(target_os = "macos")]
+    let builder = builder
         .menu(|app| {
-            let check = MenuItem::with_id(
-                app,
-                CHECK_FOR_UPDATES,
-                "Check for Updates…",
-                true,
-                None::<&str>,
-            )?;
-            #[cfg(target_os = "macos")]
             let quit = MenuItem::with_id(app, QUIT, "Quit Bitphase", true, Some("Cmd+Q"))?;
-            #[cfg(not(target_os = "macos"))]
-            let quit = tauri::menu::PredefinedMenuItem::quit(app, None)?;
-            let app_menu = Submenu::with_items(app, "Bitphase", true, &[&check, &quit])?;
+            let app_menu = Submenu::with_items(app, "Bitphase", true, &[&quit])?;
             Menu::with_items(app, &[&app_menu])
         })
         .on_menu_event(|app, event| {
-            #[cfg(target_os = "macos")]
             if event.id() == QUIT {
                 app.exit(0);
-                return;
             }
-            if event.id() == CHECK_FOR_UPDATES {
-                let _ = app.emit_to("main", CHECK_FOR_UPDATES, ());
-            }
-        })
+        });
+
+    builder
         .on_window_event(|_window, _event| {
             #[cfg(target_os = "macos")]
             if _window.label() == "main" {
@@ -54,8 +43,13 @@ fn main() {
                     }
                 }
             }
+            #[cfg(not(target_os = "macos"))]
+            if _window.label() == "main" && matches!(_event, tauri::WindowEvent::Destroyed) {
+                _window.app_handle().exit(0);
+            }
         })
         .invoke_handler(tauri::generate_handler![
+            documentation::open_documentation,
             midi::list_midi_inputs,
             midi::select_midi_input
         ])
@@ -63,14 +57,12 @@ fn main() {
         .expect("could not build Bitphase")
         .run(|_app, _event| {
             #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Reopen {
-                has_visible_windows: false,
-                ..
-            } = _event
-            {
+            if let tauri::RunEvent::Reopen { .. } = _event {
                 if let Some(window) = _app.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.set_focus();
+                    if !window.is_visible().unwrap_or(true) {
+                        let _ = window.show();
+                        let _ = window.set_focus();
+                    }
                 }
             }
         });

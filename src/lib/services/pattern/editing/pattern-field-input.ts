@@ -194,6 +194,9 @@ export class PatternFieldInput {
 		fieldInfo: FieldInfo,
 		key: string
 	): PatternEditingResult | null {
+		if (fieldInfo.charOffset === 0 && context.schema.excludedEffectCommands?.includes(key)) {
+			return null;
+		}
 		const currentValue = PatternValueUpdates.getFieldValue(context, fieldInfo);
 		let currentStr = EffectField.formatValue(currentValue);
 		if (currentStr === null) {

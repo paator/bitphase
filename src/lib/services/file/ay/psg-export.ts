@@ -1,3 +1,8 @@
+import {
+	planIndependentPlayback,
+	projectForSong,
+	type IndependentPlaybackPlan
+} from '../../playback/project-sequences';
 import type { Project } from '../../../models/project';
 import { EffectType, NoteName, type Pattern, type Song } from '../../../models/song';
 import { downloadFile, sanitizeFilename } from '../../../utils/file-download';
@@ -22,10 +27,11 @@ import {
 	type SongCaptureFrame
 } from './ay-export-utils';
 import { filterInstrumentsForChip } from '../../instrument/instrument-filter';
+import { itemsForSong } from '../../../utils/song-bank';
 import { DEFAULT_CHIP_TYPE } from '../../../chips/chip-registration';
 import { chipCount, type ChipConfiguration } from '../chip-configuration';
 import { isPitchedNoteName } from '../../../utils/note-utils';
-import { ayIsYmChip } from '../../../chips/ay/song-settings';
+import { PT3_MODE_SETTING, ayIsYmChip } from '../../../chips/ay/song-settings';
 import type {
 	AyAudioDriver,
 	AyPatternProcessor,
@@ -47,6 +53,7 @@ export type SongCaptureResult = {
 	chipFrequency: number;
 	interruptFrequency: number;
 	isYm: boolean;
+	loopFrame?: number;
 };
 
 export type PsgExportModules = AyTrackerModules;
@@ -401,8 +408,9 @@ class PsgExportService {
 		abortSignal?: AbortSignal,
 		captureOptions: CaptureRegisterOptions = {}
 	): Promise<SongCaptureResult> {
+		const songProject = projectForSong(project, songIndex);
 		const created = this.createSharedCaptureTick(
-			project,
+			songProject,
 			songIndex,
 			modules,
 			captureOptions,
@@ -410,7 +418,7 @@ class PsgExportService {
 			true
 		);
 		const song = project.songs[songIndex]!;
-		const totalRows = this.calculateTotalRows(song, project.patternOrder || [0]);
+		const totalRows = this.calculateTotalRows(song, songProject.patternOrder || [0]);
 		created.result.songEnded = await this.captureTicks(
 			[created.tick],
 			song,
@@ -453,18 +461,20 @@ class PsgExportService {
 
 		const filteredInstruments = filterInstrumentsForChip(
 			project.instruments,
-			song.chipType || DEFAULT_CHIP_TYPE
+			song.chipType || DEFAULT_CHIP_TYPE,
+			songIndex
 		);
 		const state = sharedTimeline
 			? new AyumiState(totalChannelCount, sharedTimeline)
 			: new AyumiState(totalChannelCount);
 		const timeline = state.timeline;
 
+		state.pt3Mode = song.getSetting(PT3_MODE_SETTING) === true;
 		state.setTuningTable(song.tuningTable);
 		state.setInstruments(filteredInstruments);
-		state.setTables(project.tables);
+		state.setTables(itemsForSong(project.tables, songIndex));
 		if (ownsTimeline) {
-			state.setPatternOrder(project.patternOrder || [0]);
+			state.setPatternOrder(project.patternOrder || [0], project.loopPointId || 0);
 			state.setSpeed(project.initialSpeed || DEFAULT_SPEED);
 			state.setTempo(project.tempo ?? 0);
 			if (song.interruptFrequency) {
@@ -583,6 +593,19 @@ class PsgExportService {
 			}
 		}
 
+		const plan = planIndependentPlayback(project, songIndices);
+		if (plan) {
+			return this.captureIndependentSongs(
+				project,
+				songIndices,
+				plan,
+				modules,
+				captureOptions,
+				onProgress,
+				abortSignal
+			);
+		}
+
 		const patternOrder = project.patternOrder || [0];
 		const created: Array<{ tick: AyCaptureTick; result: SongCaptureResult }> = [];
 		let sharedTimeline: unknown | null = null;
@@ -613,6 +636,46 @@ class PsgExportService {
 			abortSignal
 		);
 		return created.map((entry) => ({ ...entry.result, songEnded }));
+	}
+
+	private async captureIndependentSongs(
+		project: Project,
+		songIndices: number[],
+		plan: IndependentPlaybackPlan,
+		modules: PsgExportModules,
+		captureOptions: CaptureRegisterOptions,
+		onProgress?: (progress: number, message: string) => void,
+		abortSignal?: AbortSignal
+	): Promise<SongCaptureResult[]> {
+		const lanes = songIndices.map((songIndex) =>
+			this.createSharedCaptureTick(
+				projectForSong(project, songIndex),
+				songIndex,
+				modules,
+				captureOptions,
+				null,
+				true
+			)
+		);
+		const totalTicks = plan.loopStartTick + plan.loopTicks;
+		for (let elapsed = 0; elapsed < totalTicks; elapsed++) {
+			if (abortSignal?.aborted) throw new Error('Export cancelled');
+			if (elapsed % 1000 === 0) {
+				onProgress?.(
+					50 + (elapsed / totalTicks) * 50,
+					`Capturing... ${elapsed}/${totalTicks} frames`
+				);
+				await new Promise((resolve) => setTimeout(resolve, 0));
+			}
+			for (const { tick } of lanes) {
+				this.pushCaptureFrame(tick);
+				if (tick.state.advancePosition()) {
+					tick.state.currentPattern =
+						tick.patterns[tick.state.timeline.currentPatternOrderIndex];
+				}
+			}
+		}
+		return lanes.map(({ result }) => ({ ...result, loopFrame: plan.loopStartTick }));
 	}
 
 	async runCaptureWithModules(

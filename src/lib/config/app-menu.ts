@@ -15,6 +15,8 @@ export type NewSongOption = {
 	examples: string;
 };
 
+export const ACTION_CHECK_FOR_UPDATES = 'check-for-updates';
+
 const NEW_SONG_ACTION_PREFIX = 'new-song-';
 
 export function newSongAction(chipType: string): string {
@@ -40,7 +42,8 @@ export const newSongMenuItems: MenuItem[] = newSongOptions.map((option) => ({
 
 export function buildMenuItems(
 	chipConfig: ChipConfiguration,
-	experimentalFeatures = false
+	experimentalFeatures = false,
+	desktop = false
 ): MenuItem[] {
 	return [
 		{
@@ -120,6 +123,15 @@ export function buildMenuItems(
 				},
 				{ label: 'Documentation', type: 'normal', action: 'documentation' },
 				{ label: 'Effects', type: 'normal', action: 'effects' },
+				...(desktop
+					? [
+							{
+								label: 'Check for Updates…',
+								type: 'normal' as const,
+								action: ACTION_CHECK_FOR_UPDATES
+							}
+						]
+					: []),
 				{ label: 'About', type: 'normal', action: 'about' }
 			]
 		}

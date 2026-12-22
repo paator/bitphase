@@ -77,7 +77,7 @@ export abstract class PatternFollowingVgmCodec<
 			layout: resolveVirtualChannelLayout(song, this.hardwareChannelCount),
 			interruptFrequency: resolveInterruptFrequency(song),
 			samplesPerInterrupt,
-			instruments: filterInstrumentsForChip(project.instruments, this.chipType)
+			instruments: filterInstrumentsForChip(project.instruments, this.chipType, songIndex)
 		};
 		const patterns = patternsInOrder(song, patternOrder, songIndex);
 

@@ -1,3 +1,9 @@
+import { defaultTableName } from '../../../chips/ay/pt3-names';
+import { MAX_PT3_INSTRUMENT_STEPS } from '../../../chips/ay/pt3-compatibility';
+import { PT3_TABLE_SLOTS } from '../../../chips/ay/pt3-banks';
+import { copySharedSpeedCommands } from '../../../chips/ay/pt3-turbosound-orders';
+import { upgradePatternsToPt37 } from '../../../chips/ay/pt3-version';
+import { PT3_MODE_SETTING } from '../../../chips/ay/song-settings';
 import { Project, Table } from '../../../models/project';
 import {
 	Song,
@@ -10,13 +16,21 @@ import {
 	InstrumentRow
 } from '../../../models/song';
 import { PT3TuneTables, generate12TETTuningTable } from '../../../models/pt3/tuning-tables';
-import { numberToInstrumentId } from '../../../utils/instrument-id';
+import { noteStringToEnvelopePeriod } from '../../../utils/envelope-note-conversion';
+import { instrumentIdLabel, numberToInstrumentId } from '../../../utils/instrument-id';
 import {
 	migrateLegacyInstrument,
 	instrumentFromLegacy
 } from '../../instrument/instrument-legacy-migration';
-import { convertPT3ToVT2, isTurboSoundPT3, splitTurboSoundPT3 } from './pt3-to-vt2';
+import {
+	convertPT3ToVT2,
+	isTurboSoundPT3,
+	splitLegacyTurboSoundPT3,
+	splitTurboSoundPT3
+} from './pt3-to-vt2';
 import { syncSharedEffectColumnLayout } from '../../../chips/base/channel-effect-columns';
+
+const ENVELOPE_AS_NOTE = /^[A-G][-#][1-8]$/;
 
 interface VT2Module {
 	title: string;
@@ -96,6 +110,8 @@ class VT2Converter {
 		'4': EffectType.SamplePosition,
 		'5': EffectType.OrnamentPosition,
 		'6': EffectType.OnOff,
+		'9': EffectType.EnvelopeSlideUp,
+		A: EffectType.EnvelopeSlideDown,
 		B: EffectType.Speed,
 		D: EffectType.Detune
 	} as const;
@@ -103,7 +119,7 @@ class VT2Converter {
 	/**
 	 * Converts a VT2 file content to a Project object
 	 */
-	convert(vt2Content: string): Project {
+	convert(vt2Content: string, sharesOneModule = false): Project {
 		const normalized = vt2Content.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 		const lines = normalized.split('\n').map((line) => line.trim());
 
@@ -111,13 +127,13 @@ class VT2Converter {
 		const isTurboSound = moduleSections.length > 1;
 
 		if (isTurboSound) {
-			return this.convertTurboSoundModules(moduleSections);
+			return this.convertTurboSoundModules(moduleSections, sharesOneModule);
 		}
 
 		const module = this.parseModule(lines);
 		const tables = this.parseTables(lines);
 		const samples = this.parseSamples(lines);
-		const patterns = this.parsePatterns(lines);
+		const patterns = this.parsePatterns(lines, this.resolveTuningTable(module).tuningTable);
 
 		const convertedTables = this.convertTables(tables);
 
@@ -137,7 +153,7 @@ class VT2Converter {
 
 			return instrumentFromLegacy(
 				instrumentId,
-				`Instrument ${instrumentId}`,
+				`Instrument ${instrumentIdLabel(instrumentId, true)}`,
 				'ay',
 				{
 					rows: sample.data.map((line) => {
@@ -198,235 +214,113 @@ class VT2Converter {
 		return sections;
 	}
 
-	private convertTurboSoundModules(moduleSections: string[][]): Project {
-		if (moduleSections.length < 2) {
-			throw new Error('TurboSound file must contain at least 2 modules');
+	private convertTurboSoundModules(sections: string[][], sharesOneModule: boolean): Project {
+		const modules = sections.map((lines) => this.parseModule(lines));
+		const patterns = sections.map((lines, index) =>
+			this.parsePatterns(lines, this.resolveTuningTable(modules[index]).tuningTable)
+		);
+		const banks = sections.map((lines, index) =>
+			this.convertBank(sharesOneModule ? sections[0] : lines, index)
+		);
+		const songs = modules.map((module, index) =>
+			this.createTurboSoundSong(module, patterns[index])
+		);
+		for (const song of songs) song.interruptFrequency = songs[0].interruptFrequency;
+		const [leader] = modules;
+		for (const [index, { title, author }] of modules.entries()) {
+			if (title !== leader.title) songs[index].title = title;
+			if (author !== leader.author) songs[index].author = author;
 		}
-
-		const firstModuleLines = moduleSections[0];
-		const secondModuleLines = moduleSections[1];
-
-		const module1 = this.parseModule(firstModuleLines);
-		const module2 = this.parseModule(secondModuleLines);
-
-		const tables1 = this.parseTables(firstModuleLines);
-		const samples1 = this.parseSamples(firstModuleLines);
-		const patterns1 = this.parsePatterns(firstModuleLines);
-
-		const tables2 = this.parseTables(secondModuleLines);
-		const samples2 = this.parseSamples(secondModuleLines);
-		const patterns2 = this.parsePatterns(secondModuleLines);
-
-		const { tuningTable, tuningTableIndex, a4TuningHz } = this.resolveTuningTable(module1);
-
-		const { instruments: mergedInstruments, instrumentRemap } = this.mergeInstrumentsWithRemap(
-			samples1,
-			samples2
-		);
-		const { tables: mergedTables, tableRemap } = this.mergeTablesWithRemap(tables1, tables2);
-
-		const { patternOrder, unifiedToVt1, unifiedToVt2 } = this.computeUnifiedPatternOrder(
-			module1.playOrder,
-			module2.playOrder
-		);
-
-		const song1 = this.createSongWithUnifiedPatterns(
-			module1, patterns1, tuningTable, tuningTableIndex, a4TuningHz,
-			unifiedToVt1, new Map(), new Map()
-		);
-		const song2 = this.createSongWithUnifiedPatterns(
-			module2, patterns2, tuningTable, tuningTableIndex, a4TuningHz,
-			unifiedToVt2, instrumentRemap, tableRemap
-		);
-		song2.interruptFrequency = song1.interruptFrequency;
+		if (sharesOneModule) {
+			copySharedSpeedCommands(
+				songs.map((song) => song.patterns),
+				songs[0].sequence!
+			);
+		}
 
 		return new Project(
-			module1.title,
-			module1.author,
-			[song1, song2],
-			module1.loopPoint || 0,
-			patternOrder,
-			mergedTables,
+			leader.title,
+			leader.author,
+			songs,
+			leader.loopPoint || 0,
+			[...leader.playOrder],
+			banks.flatMap((bank) => bank.tables),
 			{},
-			mergedInstruments,
-			module1.speed >= 1 && module1.speed <= 255 ? Math.floor(module1.speed) : 3
+			banks.flatMap((bank) => bank.instruments),
+			leader.speed >= 1 && leader.speed <= 255 ? Math.floor(leader.speed) : 3
 		);
 	}
 
-	private mergeInstrumentsWithRemap(
-		samples1: VT2Sample[],
-		samples2: VT2Sample[]
-	): { instruments: Instrument[]; instrumentRemap: Map<number, number> } {
-		const maxId1 = samples1.length > 0 ? Math.max(...samples1.map((s) => s.id)) : 0;
-		const instrumentRemap = new Map<number, number>();
-		for (const s of samples2) {
-			if (s.id > 0) {
-				instrumentRemap.set(s.id, s.id + maxId1);
-			}
-		}
-
-		const convertSample = (sample: VT2Sample, offset: number): Instrument => {
-			let loopPoint = 0;
-			for (let i = 0; i < sample.data.length; i++) {
-				if (sample.data[i].loop) {
-					loopPoint = i;
-					break;
-				}
-			}
-			const numericId = sample.id + offset;
-			const instrumentId = numberToInstrumentId(numericId);
-			return instrumentFromLegacy(
-				instrumentId,
-				`Instrument ${instrumentId}`,
-				'ay',
-				{
-					rows: sample.data.map((line) => {
-						return new InstrumentRow({
-							tone: line.tone,
-							noise: line.noise,
-							envelope: line.envelope,
-							toneAdd: line.toneAdd,
-							noiseAdd: line.noiseAdd,
-							volume: line.volume,
-							loop: line.loop,
-							amplitudeSliding: line.amplitudeSliding || false,
-							amplitudeSlideUp: line.amplitudeSlideUp || false,
-							envelopeAdd: line.noiseAdd,
-							envelopeAccumulation: line.noiseAccumulation || false,
-							toneAccumulation: line.toneAccumulation || false,
-							noiseAccumulation: line.noiseAccumulation || false,
-							retriggerEnvelope: false
-						});
-					}),
-					loop: loopPoint
-				}
-			);
-		};
-
-		const instruments1 = samples1.map((s) => convertSample(s, 0));
-		const instruments2 = samples2.map((s) => convertSample(s, maxId1));
-		const merged = this.initializeInstrumentsArray([...instruments1, ...instruments2]);
-
-		return { instruments: merged, instrumentRemap };
+	private convertBank(
+		lines: string[],
+		songIndex: number
+	): { instruments: Instrument[]; tables: Table[] } {
+		const instruments = this.initializeInstrumentsArray(
+			this.parseSamples(lines).map((sample) => this.convertSample(sample))
+		);
+		const tables = this.convertTables(
+			this.parseTables(lines).filter(({ id }) => id <= PT3_TABLE_SLOTS)
+		);
+		if (tables.length === 0) tables.push(new Table(0, [], 0, defaultTableName(0, true)));
+		for (const item of [...instruments, ...tables]) item.songIndex = songIndex;
+		return { instruments, tables };
 	}
 
-	private mergeTablesWithRemap(
-		tables1: VT2Table[],
-		tables2: VT2Table[]
-	): { tables: Table[]; tableRemap: Map<number, number> } {
-		const maxId1 = tables1.length > 0 ? Math.max(...tables1.map((t) => t.id)) : 0;
-		const tableRemap = new Map<number, number>();
-		for (const t of tables2) {
-			if (t.id > 0) {
-				tableRemap.set(t.id, t.id + maxId1);
-			}
-		}
-
-		const converted1 = this.convertTables(tables1);
-		const converted2 = tables2.map((table) => {
-			const newId = table.id + maxId1 - 1;
-			return new Table(
-				newId,
-				table.data,
-				table.loop ? table.loopPoint : 0,
-				`Table ${newId.toString(36).toUpperCase()}`
-			);
+	private convertSample(sample: VT2Sample): Instrument {
+		const instrumentId = numberToInstrumentId(sample.id);
+		return instrumentFromLegacy(instrumentId, `Instrument ${instrumentIdLabel(instrumentId, true)}`, 'ay', {
+			rows: sample.data.map(
+				(line) =>
+					new InstrumentRow({
+						tone: line.tone,
+						noise: line.noise,
+						envelope: line.envelope,
+						toneAdd: line.toneAdd,
+						noiseAdd: line.noiseAdd,
+						volume: line.volume,
+						loop: line.loop,
+						amplitudeSliding: line.amplitudeSliding || false,
+						amplitudeSlideUp: line.amplitudeSlideUp || false,
+						envelopeAdd: line.noiseAdd,
+						envelopeAccumulation: line.noiseAccumulation || false,
+						toneAccumulation: line.toneAccumulation || false,
+						noiseAccumulation: line.noiseAccumulation || false,
+						retriggerEnvelope: false
+					})
+			),
+			loop: Math.max(
+				0,
+				sample.data.findIndex((line) => line.loop)
+			)
 		});
-
-		return { tables: [...converted1, ...converted2], tableRemap };
 	}
 
-	private computeUnifiedPatternOrder(
-		order1: number[],
-		order2: number[]
-	): {
-		patternOrder: number[];
-		unifiedToVt1: Map<number, number>;
-		unifiedToVt2: Map<number, number>;
-	} {
-		const sameOrder =
-			order1.length === order2.length && order1.every((v, i) => v === (order2[i] ?? v));
-		if (sameOrder) {
-			const identity1 = new Map<number, number>();
-			const identity2 = new Map<number, number>();
-			for (const id of new Set(order1)) {
-				identity1.set(id, id);
-				identity2.set(id, id);
-			}
-			return { patternOrder: order1, unifiedToVt1: identity1, unifiedToVt2: identity2 };
-		}
-
-		const len = Math.max(order1.length, order2.length);
-		const pairToUnifiedId = new Map<string, number>();
-		let nextUnifiedId = 0;
-		const patternOrder: number[] = [];
-		const unifiedToVt1 = new Map<number, number>();
-		const unifiedToVt2 = new Map<number, number>();
-
-		for (let i = 0; i < len; i++) {
-			const id1 = order1[i] ?? 0;
-			const id2 = order2[i] ?? 0;
-			const key = `${id1},${id2}`;
-			let unifiedId = pairToUnifiedId.get(key);
-			if (unifiedId === undefined) {
-				unifiedId = nextUnifiedId++;
-				pairToUnifiedId.set(key, unifiedId);
-				unifiedToVt1.set(unifiedId, id1);
-				unifiedToVt2.set(unifiedId, id2);
-			}
-			patternOrder.push(unifiedId);
-		}
-
-		return { patternOrder, unifiedToVt1, unifiedToVt2 };
-	}
-
-	private createSongWithUnifiedPatterns(
+	private createTurboSoundSong(
 		module: VT2Module,
-		vtPatterns: VT2Pattern[],
-		tuningTable: number[],
-		tuningTableIndex: number,
-		a4TuningHz: number,
-		unifiedToVtId: Map<number, number>,
-		instrumentRemap: Map<number, number>,
-		tableRemap: Map<number, number>
+		vtPatterns: VT2Pattern[]
 	): Song {
 		const song = new Song();
-		song.tuningTable = tuningTable;
-		song.tuningTableIndex = tuningTableIndex;
-		song.a4TuningHz = a4TuningHz;
-		const chipVariant = this.detectChipType(module);
-		song.chipType = chipVariant === 'AY' || chipVariant === 'YM' ? 'ay' : undefined;
-		song.chipVariant = chipVariant;
+		const tuning = this.resolveTuningTable(module);
+		song.setSetting(PT3_MODE_SETTING, true);
+		song.sequence = {
+			patternOrder: [...module.playOrder],
+			loopPointId: module.loopPoint ?? 0,
+			initialSpeed: module.speed >= 1 && module.speed <= 255 ? Math.floor(module.speed) : 3,
+			patternOrderColors: {}
+		};
+		song.tuningTable = tuning.tuningTable;
+		song.tuningTableIndex = tuning.tuningTableIndex;
+		song.a4TuningHz = tuning.a4TuningHz;
+		song.chipType = 'ay';
+		song.chipVariant = this.detectChipType(module);
 		song.chipFrequency = module.chipFrequency;
 		song.interruptFrequency = module.interruptFrequency;
-
-		const vtPatternsById = new Map(vtPatterns.map((p) => [p.id, p]));
-		const usedVtIds = new Set(unifiedToVtId.values());
-		const usedUnifiedIds = new Set(unifiedToVtId.keys());
-
-		const patterns: Pattern[] = [];
-		for (const [unifiedId, vtId] of unifiedToVtId) {
-			const vt2Pattern = vtPatternsById.get(vtId);
-			const rowCount = vt2Pattern?.rows.length ?? 64;
-			const pattern = new Pattern(unifiedId, rowCount);
-			if (vt2Pattern) {
-				this.convertPatternWithRemap(vt2Pattern, pattern, 0, instrumentRemap, tableRemap);
-			}
-			patterns.push(pattern);
-		}
-
-		let nextId = Math.max(...usedUnifiedIds, -1) + 1;
-		for (const vtPattern of vtPatterns) {
-			if (!usedVtIds.has(vtPattern.id)) {
-				const newId = usedUnifiedIds.has(vtPattern.id) ? nextId++ : vtPattern.id;
-				const pattern = new Pattern(newId, vtPattern.rows.length);
-				this.convertPatternWithRemap(vtPattern, pattern, 0, instrumentRemap, tableRemap);
-				patterns.push(pattern);
-				usedUnifiedIds.add(newId);
-			}
-		}
-
-		song.patterns = patterns.sort((a, b) => a.id - b.id);
+		song.patterns = vtPatterns.map((source) => {
+			const pattern = new Pattern(source.id, source.rows.length);
+			this.convertPattern(source, pattern, 0);
+			return pattern;
+		});
+		upgradePatternsToPt37(song.patterns, module.version);
 		syncSharedEffectColumnLayout(song.patterns);
 		return song;
 	}
@@ -500,7 +394,7 @@ class VT2Converter {
 
 			return instrumentFromLegacy(
 				instrumentId,
-				`Instrument ${instrumentId}`,
+				`Instrument ${instrumentIdLabel(instrumentId, true)}`,
 				'ay',
 				{
 					rows: sample.data.map((line) => {
@@ -533,6 +427,7 @@ class VT2Converter {
 			this.convertPattern(vt2Pattern, pattern, 0);
 			return pattern;
 		});
+		upgradePatternsToPt37(song.patterns, module.version);
 		syncSharedEffectColumnLayout(song.patterns);
 
 		return { song, instruments: instrumentsArray };
@@ -544,7 +439,7 @@ class VT2Converter {
 				table.id - 1,
 				table.data,
 				table.loop ? table.loopPoint : 0,
-				`Table ${table.id.toString(36).toUpperCase()}`
+				defaultTableName(table.id - 1, true)
 			);
 		});
 	}
@@ -567,6 +462,7 @@ class VT2Converter {
 		a4TuningHz: number
 	): Project {
 		const song = new Song();
+		song.setSetting(PT3_MODE_SETTING, true);
 		song.tuningTable = tuningTable;
 		song.tuningTableIndex = tuningTableIndex;
 		song.a4TuningHz = a4TuningHz;
@@ -576,6 +472,7 @@ class VT2Converter {
 			this.convertPattern(vt2Pattern, pattern, 0);
 			return pattern;
 		});
+		upgradePatternsToPt37(song.patterns, module.version);
 		syncSharedEffectColumnLayout(song.patterns);
 
 		const chipVariant = this.detectChipType(module);
@@ -747,7 +644,8 @@ class VT2Converter {
 				id,
 				data: content
 					.map((line) => this.parseSampleLine(line))
-					.filter(Boolean) as VT2SampleLine[]
+					.filter((line) => line !== null)
+					.slice(0, MAX_PT3_INSTRUMENT_STEPS)
 			};
 			samples.push(sample);
 		}
@@ -793,7 +691,7 @@ class VT2Converter {
 		return str.includes('-') ? -value : value;
 	}
 
-	private parsePatterns(lines: string[]): VT2Pattern[] {
+	private parsePatterns(lines: string[], tuningTable: number[]): VT2Pattern[] {
 		const patterns: VT2Pattern[] = [];
 		const patternSections = this.extractSections(lines, /^\[Pattern(\d+)\]$/);
 
@@ -807,7 +705,10 @@ class VT2Converter {
 			};
 
 			for (const line of content) {
-				const { channelRows, envelopeValue, noiseValue } = this.parsePatternRow(line);
+				const { channelRows, envelopeValue, noiseValue } = this.parsePatternRow(
+					line,
+					tuningTable
+				);
 				if (channelRows) {
 					pattern.rows.push(channelRows);
 					pattern.envelopeValues.push(envelopeValue);
@@ -821,7 +722,7 @@ class VT2Converter {
 		return patterns;
 	}
 
-	private parsePatternRow(line: string) {
+	private parsePatternRow(line: string, tuningTable: number[]) {
 		const channels = line.split('|');
 		if (channels.length < 4) {
 			return { channelRows: null, envelopeValue: 0, noiseValue: 0 };
@@ -829,7 +730,9 @@ class VT2Converter {
 
 		const [envelopePart, noisePart, ...channelParts] = channels;
 
-		const envelopeValue = this.parseHexValue(envelopePart, 4);
+		const envelopeValue = ENVELOPE_AS_NOTE.test(envelopePart.trim())
+			? noteStringToEnvelopePeriod(envelopePart.trim(), tuningTable, 0)
+			: this.parseHexValue(envelopePart, 4);
 		const noiseValue = this.parseHexValue(noisePart, 2);
 
 		const channelRows = channelParts.map((channelData) =>
@@ -887,8 +790,6 @@ class VT2Converter {
 		instrumentRemap: Map<number, number>,
 		tableRemap: Map<number, number>
 	): void {
-		const ZERO_VALUE = -1;
-
 		for (
 			let rowIndex = 0;
 			rowIndex < Math.min(vt2Pattern.rows.length, pattern.length);
@@ -904,9 +805,7 @@ class VT2Converter {
 				pattern.patternRows[rowIndex].envelopeValue =
 					vt2Pattern.envelopeValues[rowIndex] || 0;
 
-				const noiseValue = vt2Pattern.noiseValues[rowIndex];
-				pattern.patternRows[rowIndex].noiseValue =
-					noiseValue === 0 ? ZERO_VALUE : noiseValue;
+				pattern.patternRows[rowIndex].noiseValue = vt2Pattern.noiseValues[rowIndex] ?? 0;
 			}
 
 			for (let channelIndex = 0; channelIndex < 3; channelIndex++) {
@@ -936,14 +835,11 @@ class VT2Converter {
 				row.table = tableValue;
 				row.envelopeShape = vt2ChannelData.envelopeShape ?? 0;
 
-				const { channelEffect, envelopeEffect } = this.parseEffects(
-					vt2ChannelData.effects || ''
+				row.effects = this.parseEffects(vt2ChannelData.effects || '');
+				pattern.channels[channelIndex].effectColumnCount = Math.max(
+					pattern.channels[channelIndex].effectColumnCount,
+					row.effects.length
 				);
-				row.effects = channelEffect;
-
-				if (envelopeEffect && rowIndex < pattern.patternRows.length) {
-					pattern.patternRows[rowIndex].envelopeEffect = envelopeEffect;
-				}
 			}
 		}
 	}
@@ -984,20 +880,24 @@ class VT2Converter {
 		};
 	}
 
-	private parseEffects(effectsStr: string): {
-		channelEffect: (Effect | null)[];
-		envelopeEffect: Effect | null;
-	} {
+	private parseEffects(effectsStr: string): (Effect | null)[] {
+		const effects = effectsStr.trim().split(/\s+/)
+			.map((token) => this.parseEffect(token))
+			.filter((effect) => effect !== null);
+		return effects.length ? effects : [null];
+	}
+
+	private parseEffect(effectsStr: string): Effect | null {
 		const trimmed = effectsStr.trim();
 
 		if (!trimmed || trimmed.length < 1 || trimmed.length > 4) {
-			return { channelEffect: [null], envelopeEffect: null };
+			return null;
 		}
 
 		const effectTypeChar = trimmed[0];
 
 		if (effectTypeChar === '.') {
-			return { channelEffect: [null], envelopeEffect: null };
+			return null;
 		}
 
 		let delay = 0;
@@ -1015,21 +915,10 @@ class VT2Converter {
 			parameter = (param1 << 4) | param2;
 		}
 
-		if (effectTypeChar === '9') {
-			return {
-				channelEffect: [null],
-				envelopeEffect: new Effect(EffectType.SlideUp, delay, parameter)
-			};
-		} else if (effectTypeChar === 'A') {
-			return {
-				channelEffect: [null],
-				envelopeEffect: new Effect(EffectType.SlideDown, delay, parameter)
-			};
-		}
 
 		const effectType = this.effectTypeMap[effectTypeChar];
 		if (!effectType) {
-			return { channelEffect: [null], envelopeEffect: null };
+			return null;
 		}
 
 		const effectiveDelay =
@@ -1040,10 +929,7 @@ class VT2Converter {
 				? 0
 				: delay;
 
-		return {
-			channelEffect: [new Effect(effectType, effectiveDelay, parameter)],
-			envelopeEffect: null
-		};
+		return new Effect(effectType, effectiveDelay, parameter);
 	}
 
 	private parseHexDigit(char: string): number {
@@ -1154,9 +1040,7 @@ class VT2Converter {
  * Loads and converts a VT2 file to a Song object
  */
 export async function loadVT2File(file: File): Promise<Project> {
-	const content = await file.text();
-	const converter = new VT2Converter();
-	return converter.convert(content);
+	return convertVT2String(await file.text());
 }
 
 /**
@@ -1171,15 +1055,13 @@ export async function loadPT3File(file: File): Promise<Project> {
 	const buffer = await file.arrayBuffer();
 
 	if (isTurboSoundPT3(buffer)) {
-		const { module1, module2 } = splitTurboSoundPT3(buffer);
-		const vt2Module1 = convertPT3ToVT2(module1);
-		const vt2Module2 = convertPT3ToVT2(module2);
-		const combinedVT2 = vt2Module1 + '\n' + vt2Module2;
-		return convertVT2String(combinedVT2);
+		return convertVT2String(splitTurboSoundPT3(buffer).map(convertPT3ToVT2).join('\n'));
 	}
 
-	const vt2Content = convertPT3ToVT2(buffer);
-	return convertVT2String(vt2Content);
+	const legacy = splitLegacyTurboSoundPT3(buffer);
+	if (legacy) return new VT2Converter().convert(legacy.map(convertPT3ToVT2).join('\n'), true);
+
+	return convertVT2String(convertPT3ToVT2(buffer));
 }
 
 export { VT2Converter };
