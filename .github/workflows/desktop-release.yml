@@ -79,6 +79,7 @@ jobs:
           if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) {
             throw new Error('Use a desktop-vMAJOR.MINOR.PATCH tag.');
           }
+          appendFileSync(process.env.GITHUB_ENV, `RELEASE_VERSION=${version}\n`);
           const pubkey = process.env.UPDATER_PUBLIC_KEY?.trim();
           if (!pubkey || !process.env.UPDATER_PRIVATE_KEY) {
             throw new Error('Configure the TAURI_SIGNING_PUBLIC_KEY variable and TAURI_SIGNING_PRIVATE_KEY secret.');
@@ -125,7 +126,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: Bitphase Desktop ${{ github.ref_name }}
+          releaseName: Bitphase Desktop v${{ env.RELEASE_VERSION }}
           releaseDraft: true
           uploadUpdaterJson: true
           uploadWorkflowArtifacts: false
