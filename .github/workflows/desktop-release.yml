@@ -166,13 +166,20 @@ jobs:
             const asset = assets.find(({ url, browser_download_url }) =>
               item.url === url || item.url === browser_download_url
             );
-            if (!asset?.browser_download_url) {
+            if (!asset?.name) {
               throw new Error(`Updater URL for ${target} does not match an asset in this release`);
             }
-            // Tauri Action emits REST asset URLs. Use the public download URL for installed apps.
-            item.url = asset.browser_download_url;
+            // A draft's download URLs contain a temporary `untagged-...` name that stops working
+            // on publish, so build the public URL from the release tag.
+            const { GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_REF_NAME } = process.env;
+            item.url = `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${encodeURIComponent(asset.name)}`;
           }
           writeFileSync('latest.json', JSON.stringify(manifest, null, 2) + '\n');
           JS
           gh release upload "$GITHUB_REF_NAME" latest.json --repo "$GITHUB_REPOSITORY" --clobber
           gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          # Fail the run if installed apps would be sent to a link that does not download.
+          jq -r '.platforms[].url' latest.json | sort -u | while read -r url; do
+            echo "Checking $url"
+            curl --fail --silent --show-error --location --head --retry 5 --retry-all-errors --output /dev/null "$url"
+          done
