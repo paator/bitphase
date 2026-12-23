@@ -1,7 +1,7 @@
 {
   "name": "bitphase",
   "private": true,
-  "version": "0.1.3",
+  "version": "0.1.4",
   "type": "module",
   "scripts": {
     "build:wasm": "node -e \"require('child_process').execSync(process.platform === 'win32' ? 'powershell -ExecutionPolicy Bypass -File build-wasm.ps1' : 'bash build-wasm.sh', {stdio: 'inherit'})\"",
