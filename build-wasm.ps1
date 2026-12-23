@@ -28,7 +28,7 @@ $saaSoundArgs = "external/saasound/SAAAmp.cpp",
 	"external/saasound/SAASndC.cpp",
 	"external/saasound/SAASound.cpp",
     "-o", "public/saa/saasound.wasm",
-    "-s", "EXPORTED_FUNCTIONS=`"[\`"_newSAASND\`", \`"_deleteSAASND\`", \`"_SAASNDSetSoundParameters\`", \`"_SAASNDWriteAddress\`", \`"_SAASNDWriteData\`", \`"_SAASNDWriteAddressData\`", \`"_SAASNDClear\`", \`"_SAASNDGetCurrentSoundParameters\`", \`"_SAASNDGetCurrentBytesPerSample\`", \`"_SAASNDGetBytesPerSample\`", \`"_SAASNDGetCurrentSampleRate\`", \`"_SAASNDGetSampleRate\`", \`"_SAASNDGenerateMany\`", \`"_SAASNDSetClockRate\`", \`"_SAASNDSetSampleRate\`", \`"_SAASNDSetOversample\`", \`"_SAASNDSetHighpass\`", \`"_SAASNDGenerateManySeparate\`", \`"_SAASNDSetOutputMixerBitmask\`"]`""
+    "-s", "EXPORTED_FUNCTIONS=`"[\`"_newSAASND\`", \`"_deleteSAASND\`", \`"_SAASNDSetSoundParameters\`", \`"_SAASNDWriteAddress\`", \`"_SAASNDWriteData\`", \`"_SAASNDWriteAddressData\`", \`"_SAASNDClear\`", \`"_SAASNDGetCurrentSoundParameters\`", \`"_SAASNDGetCurrentBytesPerSample\`", \`"_SAASNDGetBytesPerSample\`", \`"_SAASNDGetCurrentSampleRate\`", \`"_SAASNDGetSampleRate\`", \`"_SAASNDGenerateMany\`", \`"_SAASNDSetClockRate\`", \`"_SAASNDSetSampleRate\`", \`"_SAASNDSetOversample\`", \`"_SAASNDSetHighpass\`", \`"_SAASNDGenerateManySeparate\`", \`"_SAASNDSetOutputMixerBitmask\`", \`"_malloc\`", \`"_free\`"]`""
 
 $python = $null
 foreach ($name in @('python', 'python3')) {
