@@ -13,12 +13,16 @@ import {
 } from '../chips/base/channel-effect-columns';
 import { emptyNoteBaselineYOffset, type EmptyNoteAlignment } from './empty-note-alignment';
 import type { ChannelHeaderRoute } from '../chips/base/header-route';
+import { RowBitmapCache } from './row-bitmap-cache';
+import { MonospaceTextRun } from './monospace-text-run';
 
 export const CHANNEL_LEVEL_STRIP_HEIGHT = 6;
 
 const HEADER_ARROW_LENGTH = 7;
 const HEADER_BUS_LANE_PITCH = 12;
 const HEADER_ARROW_BAR_GAP = 8;
+const ROW_BITMAP_CACHE_SIZE = 256;
+const MONOSPACE_PROBE_CHARS = ['i', 'W', '.', '-', ' '];
 
 function headerRouteSideLane(buttonWidth: number): number {
 	const preferred = Math.round(buttonWidth * 0.34);
@@ -166,6 +170,10 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 	private effectColumnCounts: number[] = [];
 	private virtualChannelMap: Record<number, number> | undefined;
 	private effectColumnControlsEnabled = true;
+	private rowBitmaps = new RowBitmapCache(ROW_BITMAP_CACHE_SIZE);
+	private glyphWidths = new Map<string, number>();
+	private glyphFont = '';
+	private isMonospace = false;
 
 	constructor(options: PatternEditorRenderOptions) {
 		super(options);
@@ -187,9 +195,122 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 	}
 
 	drawRow(data: RowRenderData): void {
+		if (!this.drawCachedRow(data)) {
+			this.paintRow(data);
+		}
+	}
+
+	invalidateFontCaches(): void {
+		this.rowBitmaps.clear();
+		this.glyphWidths.clear();
+		this.glyphFont = '';
+		this.layoutCacheKey = '';
+		this.emptyNoteBaselineOffset = null;
+	}
+
+	private paintRow(data: RowRenderData): void {
 		this.drawRowBackground(data);
 		this.drawRowText(data);
 		this.drawInvertedSelectionOverlay(data);
+	}
+
+	private drawCachedRow(data: RowRenderData): boolean {
+		if (typeof document === 'undefined' || !this.ctx.getTransform) return false;
+		const scale = this.ctx.getTransform().a;
+		const deviceY = data.y * scale;
+		const top = Math.floor(deviceY);
+		const offset = (deviceY - top) / scale;
+		const alpha = this.ctx.globalAlpha;
+		const key = this.rowBitmapKey(data, scale, offset, alpha);
+
+		let bitmap = this.rowBitmaps.get(key);
+		if (!bitmap) {
+			const created = this.rowBitmaps.create(
+				key,
+				Math.ceil(this.canvasWidth * scale),
+				Math.ceil((offset + this.lineHeight) * scale)
+			);
+			if (!created) return false;
+			bitmap = created;
+			this.paintRowBitmap(bitmap.ctx, { ...data, y: offset }, scale, alpha);
+		}
+
+		this.save();
+		this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+		this.ctx.globalAlpha = 1;
+		this.ctx.drawImage(bitmap.canvas, 0, top);
+		this.restore();
+		return true;
+	}
+
+	private paintRowBitmap(
+		target: CanvasRenderingContext2D,
+		data: RowRenderData,
+		scale: number,
+		alpha: number
+	): void {
+		const screen = this.ctx;
+		target.setTransform(scale, 0, 0, scale, 0, 0);
+		target.font = screen.font;
+		target.textAlign = screen.textAlign;
+		target.textBaseline = screen.textBaseline;
+		this.ctx = target;
+		try {
+			this.fillRect(
+				0,
+				data.y,
+				this.canvasWidth,
+				this.lineHeight,
+				this.patternColors.patternBg
+			);
+			target.globalAlpha = alpha;
+			this.paintRow(data);
+		} finally {
+			this.ctx = screen;
+		}
+	}
+
+	private rowBitmapKey(
+		data: RowRenderData,
+		scale: number,
+		offset: number,
+		alpha: number
+	): string {
+		const segments = data.segments
+			.map(({ start, end, color, fieldKey }) => `${start},${end},${color},${fieldKey}`)
+			.join(';');
+		return [
+			this.ctx.font,
+			scale,
+			offset,
+			alpha,
+			data.rowString,
+			data.rowIndex % 4,
+			data.isSelected ? data.selectedColumn : '',
+			data.selectionStartCol ?? '',
+			data.selectionEndCol ?? '',
+			data.channelMuted.join(),
+			this.effectColumnCounts.join(),
+			this.virtualMapKey(),
+			segments
+		].join('\0');
+	}
+
+	private measureGlyph(char: string): number {
+		let width = this.glyphWidths.get(char);
+		if (width === undefined) {
+			width = this.measureText(char);
+			this.glyphWidths.set(char, width);
+		}
+		return width;
+	}
+
+	private prepareGlyphCache(): void {
+		if (this.ctx.font === this.glyphFont) return;
+		this.glyphFont = this.ctx.font;
+		this.glyphWidths.clear();
+		const widths = MONOSPACE_PROBE_CHARS.map((char) => this.measureGlyph(char));
+		this.isMonospace = widths.every((width) => Math.abs(width - widths[0]) < 0.01);
 	}
 
 	drawChannelLabels(data: ChannelLabelData): void {
@@ -810,7 +931,11 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 				: centerOf(button);
 			docks.set(
 				index,
-				headerRouteDockX(button.x, button.width, focus < centerOf(button) ? 'left' : 'right')
+				headerRouteDockX(
+					button.x,
+					button.width,
+					focus < centerOf(button) ? 'left' : 'right'
+				)
 			);
 		}
 		const arrowXs = bus.arrow
@@ -1058,6 +1183,7 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 	}
 
 	private drawRowText(data: RowRenderData): void {
+		this.prepareGlyphCache();
 		let x = 10;
 		let segmentIndex = 0;
 		let currentSegment = data.segments[0];
@@ -1066,12 +1192,17 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 		const baseY = data.y + this.lineHeight / 2;
 		const emptyNoteYOffset =
 			this.emptyNoteAlignment === 'baseline' ? this.getEmptyNoteBaselineOffset() : 0;
+		const run = new MonospaceTextRun((text, textX, textY, color, alpha) => {
+			this.ctx.globalAlpha = alpha;
+			this.fillText(text, textX, textY, color);
+		});
 
 		for (let i = 0; i < data.rowString.length; i++) {
 			const char = data.rowString[i];
 
 			if (char === ' ') {
-				x += this.measureText(' ');
+				run.skip();
+				x += this.measureGlyph(' ');
 				continue;
 			}
 
@@ -1083,20 +1214,18 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 			const channelIndex = channelIndexByChar[i] ?? -1;
 			const isMuted = channelIndex >= 0 && data.channelMuted[channelIndex];
 
-			if (isMuted) {
-				this.ctx.globalAlpha = originalAlpha * 0.4;
-			} else {
-				this.ctx.globalAlpha = originalAlpha;
-			}
-
+			const alpha = isMuted ? originalAlpha * 0.4 : originalAlpha;
 			const color = this.determineCharColor(char, data, currentSegment, i);
 			const fieldText = currentSegment
 				? data.rowString.substring(currentSegment.start, currentSegment.end)
 				: '';
 			const y = fieldText === '---' ? baseY + emptyNoteYOffset : baseY;
-			this.fillText(char, x, y, color);
-			x += this.measureText(char);
+			run.add(char, x, y, color, alpha);
+			if (!this.isMonospace) run.flush();
+			x += this.measureGlyph(char);
 		}
+
+		run.flush();
 
 		this.ctx.globalAlpha = originalAlpha;
 	}

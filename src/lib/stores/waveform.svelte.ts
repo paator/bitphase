@@ -7,6 +7,11 @@ class WaveformStore {
 	private writeIndexByChip: number[] = $state([]);
 	private channelCountByChip: number[] = $state([]);
 	private channelLevelsByChip: number[][] = $state([]);
+	private waveformRevision = 0;
+
+	get revision(): number {
+		return this.waveformRevision;
+	}
 
 	get channels(): Float32Array[] {
 		return this.channelCountByChip.flatMap((count, chipIndex) => {
@@ -27,6 +32,7 @@ class WaveformStore {
 	}
 
 	prepareLayout(channelCounts: number[]): void {
+		this.waveformRevision++;
 		const ringSize = WAVEFORM_DISPLAY_LENGTH;
 		this.channelCountByChip = [...channelCounts];
 		this.channelDataByChip = channelCounts.map((count) =>
@@ -37,6 +43,7 @@ class WaveformStore {
 	}
 
 	setChannels(chipIndex: number, channels: Float32Array[]): void {
+		this.waveformRevision++;
 		while (this.channelDataByChip.length <= chipIndex) {
 			this.channelDataByChip = [...this.channelDataByChip, []];
 			this.writeIndexByChip = [...this.writeIndexByChip, 0];
@@ -77,6 +84,7 @@ class WaveformStore {
 	}
 
 	clear(): void {
+		this.waveformRevision++;
 		this.channelDataByChip = [];
 		this.writeIndexByChip = [];
 		this.channelCountByChip = [];

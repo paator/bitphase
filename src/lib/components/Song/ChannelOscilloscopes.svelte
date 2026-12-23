@@ -5,6 +5,7 @@
 	const channelMinRem = 3.8;
 	const triggerWidth = 0.1;
 	const STROKE_COLOR_CACHE_FRAMES = 60;
+	const MIN_REDRAW_INTERVAL_MS = 30;
 	const ZERO_SAMPLES = new Float32Array(512);
 
 	type OscilloscopeChannel = {
@@ -187,10 +188,12 @@
 
 		let rafId: number;
 		let frameCount = 0;
+		let lastDrawTime = -Infinity;
+		let lastDrawSignature = '';
 		let cachedStrokeColor = defaultStrokeColor;
 		let cachedMutedStrokeColor = defaultMutedStrokeColor;
 
-		function tick() {
+		function tick(now: number) {
 			rafId = requestAnimationFrame(tick);
 			frameCount++;
 			if (document.hidden) return;
@@ -203,10 +206,32 @@
 				cachedMutedStrokeColor = muted || defaultMutedStrokeColor;
 			}
 
-			const ch = waveformStore.channels;
+			if (now - lastDrawTime < MIN_REDRAW_INTERVAL_MS) return;
+
 			const mutedFlags = scopeGroups.flatMap((group) =>
 				group.channels.map((channel) => channel.muted)
 			);
+			const sizes = canvases.map((canvas) => {
+				const box = canvas?.parentElement;
+				return box ? `${box.clientWidth}x${box.clientHeight}` : '';
+			});
+			const signature = [
+				waveformStore.revision,
+				zoom,
+				amplify,
+				triggerWidth,
+				escapeBoundary,
+				window.devicePixelRatio,
+				cachedStrokeColor,
+				cachedMutedStrokeColor,
+				mutedFlags.join(),
+				sizes.join()
+			].join('|');
+			if (signature === lastDrawSignature) return;
+			lastDrawSignature = signature;
+			lastDrawTime = now;
+
+			const ch = waveformStore.channels;
 
 			for (let index = 0; index < canvases.length; index++) {
 				const canvas = canvases[index];

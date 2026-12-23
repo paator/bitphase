@@ -1285,6 +1285,7 @@
 									levelStripCtx.font = fontString;
 								}
 								clearAllCaches();
+								renderer?.invalidateFontCaches();
 								updateSize();
 								draw();
 								fontReady = true;
@@ -1292,6 +1293,7 @@
 						})
 						.catch((e) => {
 							console.warn(`Failed to load font: ${fontFamily}`, e);
+							renderer?.invalidateFontCaches();
 							if (ctx && canvas) draw();
 							fontReady = true;
 						});

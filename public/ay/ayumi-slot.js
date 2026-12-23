@@ -34,6 +34,7 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 		this.channelWaveformWriteIndex = 0;
 		this.waveformPostCounter = 0;
 		this.waveformPostInterval = 6;
+		this.postedSweepSignature = null;
 	}
 
 	async handleMessage(payload) {
@@ -286,6 +287,9 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 			const instrumentIndex = this.state.channelInstruments?.[i];
 			channelInstrumentIndex.push(typeof instrumentIndex === 'number' ? instrumentIndex : -1);
 		}
+		const signature = `${timerPwmSweepPhase.join()}|${channelInstrumentIndex.join()}`;
+		if (signature === this.postedSweepSignature) return;
+		this.postedSweepSignature = signature;
 		this._post({
 			type: 'channel_debug_update',
 			series: { timerPwmSweepPhase },
@@ -295,6 +299,7 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 
 	handleStop() {
 		this.resetChannelWaveformCapture();
+		this.postedSweepSignature = null;
 		super.handleStop();
 	}
 
