@@ -5,7 +5,7 @@ import SaaRegisterState from './saa-register-state.js';
 import { createSaaSoundEngine } from './saa-engine.js';
 import { saaChannelMeterLevel, saaPeriodFromCode, saaToneFrequency } from './saa-levels.js';
 import { SaaWaveformCapture } from './saa-waveform.js';
-import { SAA_CHANNEL_COUNT } from './saa-constants.js';
+import { SAA_CHANNEL_COUNT, SAA_LIVE_OVERSAMPLE } from './saa-constants.js';
 import { saaWasmImports } from './saa-wasm-imports.js';
 import TrackerPatternProcessor from '../tracker/tracker-pattern-processor.js';
 import { TrackerWorkletSlot } from '../tracker/tracker-worklet-slot.js';
@@ -125,7 +125,7 @@ export class SaaWorkletSlot extends TrackerWorkletSlot {
 		try {
 			const result = await WebAssembly.instantiate(wasmBuffer, saaWasmImports());
 			const wasmModule = result.instance.exports;
-			this.engine = createSaaSoundEngine(wasmModule, this.state.clockRate, sampleRate);
+			this.engine = this._createLiveEngine(wasmModule);
 			this.state.setWasmModule(wasmModule, this.engine.chipPtr, wasmBuffer);
 			this.state.updateSamplesPerTick(sampleRate);
 			this.audioDriver = new SaaAudioDriver();
@@ -217,14 +217,16 @@ export class SaaWorkletSlot extends TrackerWorkletSlot {
 		}
 	}
 
+	_createLiveEngine(wasmModule) {
+		const engine = createSaaSoundEngine(wasmModule, this.state.clockRate, sampleRate);
+		engine.setOversample(SAA_LIVE_OVERSAMPLE);
+		return engine;
+	}
+
 	ensurePlaybackWorkers() {
 		if (!this.audioDriver || !this.patternProcessor || !this.engine) {
 			if (!this.state.wasmModule) return;
-			this.engine = createSaaSoundEngine(
-				this.state.wasmModule,
-				this.state.clockRate,
-				sampleRate
-			);
+			this.engine = this._createLiveEngine(this.state.wasmModule);
 			this.state.chipPtr = this.engine.chipPtr;
 			this.audioDriver = new SaaAudioDriver();
 			this.patternProcessor = new TrackerPatternProcessor(

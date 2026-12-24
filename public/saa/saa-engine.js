@@ -79,6 +79,11 @@ class SaaSoundEngine {
 		}
 	}
 
+	/** @param {number} exponent SAASound takes the factor as a power of two */
+	setOversample(exponent) {
+		bindExport(this.wasmModule, 'SAASNDSetOversample')(this.chipPtr, exponent >>> 0);
+	}
+
 	write(register, value) {
 		const reg = register & 31;
 		const byte = value & 255;

@@ -12,3 +12,6 @@ export const SAA_REG_ENVELOPE_0 = 24;
 export const SAA_REG_ENVELOPE_1 = 25;
 export const SAA_REG_ENABLE = 28;
 export const SAA_ENABLE_OUTPUT = 0x01;
+
+/** SAASound oversampling as a power of two: 2 is 4x. Export keeps the library default of 64x. */
+export const SAA_LIVE_OVERSAMPLE = 2;
