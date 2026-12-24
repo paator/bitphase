@@ -9,6 +9,14 @@ export function darkenColor(hex: string, amount: number): string {
 	return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
 }
 
+export function isDarkColor(hex: string): boolean {
+	const num = parseInt(hex.replace('#', ''), 16);
+	const r = (num >> 16) & 0xff;
+	const g = (num >> 8) & 0xff;
+	const b = num & 0xff;
+	return 0.299 * r + 0.587 * g + 0.114 * b < 128;
+}
+
 export function getColors(): PatternEditorColors {
 	const style = getComputedStyle(document.documentElement);
 

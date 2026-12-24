@@ -1,6 +1,7 @@
 import type { Theme, ThemeColors } from '../../types/theme';
 import { BUILTIN_THEMES } from '../../config/themes';
 import { CSS_VAR_MAP } from '../../config/theme-colors';
+import { isDarkColor } from '../../utils/colors';
 
 function mergeThemeColors(colors: ThemeColors): ThemeColors {
 	return { ...BUILTIN_THEMES[0].colors, ...colors };
@@ -14,15 +15,7 @@ export class ThemeService {
 	applyTheme(theme: Theme | null): void {
 		if (!theme) return;
 
-		const root = document.documentElement;
-		const colors = mergeThemeColors(theme.colors);
-
-		for (const [key, cssVar] of Object.entries(CSS_VAR_MAP)) {
-			const colorKey = key as keyof ThemeColors;
-			root.style.setProperty(cssVar, colors[colorKey]);
-		}
-
-		this.notifyColorChange();
+		this.applyColors(mergeThemeColors(theme.colors));
 	}
 
 	applyPreviewColors(colors: ThemeColors | null): void {
@@ -30,13 +23,19 @@ export class ThemeService {
 			return;
 		}
 
+		this.applyColors(mergeThemeColors(colors));
+	}
+
+	private applyColors(colors: ThemeColors): void {
 		const root = document.documentElement;
-		const merged = mergeThemeColors(colors);
 
 		for (const [key, cssVar] of Object.entries(CSS_VAR_MAP)) {
 			const colorKey = key as keyof ThemeColors;
-			root.style.setProperty(cssVar, merged[colorKey]);
+			root.style.setProperty(cssVar, colors[colorKey]);
 		}
+
+		// Native scrollbars and form controls default to light unless told otherwise.
+		root.style.colorScheme = isDarkColor(colors.appBackground) ? 'dark' : 'light';
 
 		this.notifyColorChange();
 	}
