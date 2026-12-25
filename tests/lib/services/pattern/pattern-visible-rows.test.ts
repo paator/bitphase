@@ -36,6 +36,18 @@ function rowSpan(canvasHeight: number, lineHeight: number) {
 }
 
 describe('PatternVisibleRowsService', () => {
+	it('refreshes ghost rows when playback jumps to another occurrence of the same pattern', () => {
+		const ctx = context(400, 16);
+		ctx.patternOrder = [0, 1, 0];
+		ctx.selectedRow = 0;
+		const pattern = ctx.patterns[0];
+		const { cache } = PatternVisibleRowsService.getVisibleRows(pattern, ctx, null);
+		ctx.currentPatternOrderIndex = 2;
+		const { rows } = PatternVisibleRowsService.getVisibleRows(pattern, ctx, cache);
+		expect(rows.find((row) => row.isSelected)?.orderIndex).toBe(2);
+		expect(rows[0]).toMatchObject({ isGhost: true, orderIndex: 1, patternIndex: 1 });
+	});
+
 	it('puts previous-pattern ghost rows first when the cursor is at the top of a shorter pattern', () => {
 		const previous = new Pattern(0, 64);
 		const current = new Pattern(1, 16);

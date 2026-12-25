@@ -45,11 +45,8 @@
 		PatternEditorRenderer
 	} from '../../ui-rendering/pattern-editor-renderer';
 	import { PatternEditorTextParser } from '../../ui-rendering/pattern-editor-text-parser';
-	import {
-		applyInstrumentColorsToSegments,
-		createInstrumentCarryLookup,
-		instrumentColorsById
-	} from '../../ui-rendering/instrument-pattern-colors';
+	import { createPatternGridRows } from '../../ui-rendering/pattern-grid-rows';
+	import { instrumentColorsById } from '../../ui-rendering/instrument-pattern-colors';
 	import { columnHoverFieldAtX, getColumnAtX } from '../../ui-rendering/pattern-editor-hit-test';
 	import { Cache } from '../../utils/memoize';
 	import { channelMuteStore } from '../../stores/channel-mute.svelte';
@@ -415,6 +412,7 @@
 	let selectionPointerY = 0;
 	let isEnterKeyHeld = $state(false);
 
+	let gridRows: ReturnType<typeof createPatternGridRows> | undefined;
 	const rowStringCache = new Cache<string, string>(500);
 	const patternGenericCache = new Cache<string, ReturnType<typeof converter.toGeneric>>(100);
 	const cellPositionsCache = new Cache<
@@ -467,6 +465,7 @@
 	});
 
 	function clearAllCaches(): void {
+		gridRows = undefined;
 		PatternRowDataService.clearAllCaches(
 			rowStringCache,
 			patternGenericCache,
@@ -514,6 +513,7 @@
 
 	$effect(() => {
 		instrumentColorFingerprint;
+		gridRows = undefined;
 		untrack(() => scheduleDraw());
 	});
 
@@ -559,6 +559,7 @@
 
 	function updatePatternInArray(updatedPattern: Pattern): void {
 		updatePatterns(PatternService.updatePatternInArray(patterns, updatedPattern));
+		gridRows = undefined;
 		const patternCachePrefix = `${updatedPattern.id}:`;
 		patternGenericCache.invalidate((key) => key.startsWith(patternCachePrefix));
 		rowStringCache.invalidate((key) => key.startsWith(patternCachePrefix));
@@ -1223,6 +1224,7 @@
 	}
 
 	function setupCanvas(): boolean {
+		gridRows = undefined;
 		if (!canvas) return false;
 
 		ctx = canvas.getContext('2d')!;
@@ -1456,23 +1458,17 @@
 
 		const visibleRows = getVisibleRows(patternToDraw);
 		const bounds = getSelectionBounds();
-		const channelMutedByPatternId = new Map<number, boolean[]>();
-		const instrumentColors = instrumentColorsById(instruments);
-		const instrumentCarry =
-			instrumentColors.size > 0
-				? createInstrumentCarryLookup(patternOrder, (patternId) =>
-						patterns.find((pattern) => pattern.id === patternId)
-					)
-				: null;
-
-		function getCachedChannelMuted(pattern: Pattern): boolean[] {
-			let muted = channelMutedByPatternId.get(pattern.id);
-			if (muted === undefined) {
-				muted = getChannelMutedState(pattern);
-				channelMutedByPatternId.set(pattern.id, muted);
-			}
-			return muted;
-		}
+		gridRows ??= createPatternGridRows(
+			patternOrder,
+			patterns,
+			instrumentColorsById(instruments),
+			textParser,
+			getPatternRowData
+		);
+		const getRow = gridRows;
+		let patternToRender = patternToDraw;
+		let channelMuted = getChannelMutedState(patternToRender);
+		applyChannelEffectColumnCounts(patternToRender);
 
 		for (const row of visibleRows) {
 			const y = row.displayIndex * lineHeight;
@@ -1487,24 +1483,13 @@
 				ctx.globalAlpha = 1.0;
 			}
 
-			const patternToRender = findOrCreatePattern(row.patternIndex);
-			applyChannelEffectColumnCounts(patternToRender);
+			if (patternToRender.id !== row.patternIndex) {
+				patternToRender = findOrCreatePattern(row.patternIndex);
+				channelMuted = getChannelMutedState(patternToRender);
+				applyChannelEffectColumnCounts(patternToRender);
+			}
 			if (row.rowIndex >= 0 && row.rowIndex < patternToRender.length) {
-				const rowString = getPatternRowData(patternToRender, row.rowIndex);
-
-				if (!textParser || !renderer) continue;
-				const parsedSegments = textParser.parseRowString(rowString, row.rowIndex);
-				const segments = instrumentCarry
-					? applyInstrumentColorsToSegments(
-							parsedSegments,
-							rowString,
-							instrumentColors,
-							instrumentCarry.idsAt(row.orderIndex, row.rowIndex)
-						)
-					: parsedSegments;
-				const cellPositions = getCellPositions(rowString, row.rowIndex);
-				const channelMuted = getCachedChannelMuted(patternToRender);
-
+				const content = getRow(patternToRender, row.orderIndex, row.rowIndex);
 				const isCurrentPattern = row.patternIndex === patternId;
 				const isInSelection =
 					isCurrentPattern &&
@@ -1523,7 +1508,7 @@
 				const cursorOverride = pressOnInactiveEditor ? mouseDownCell : null;
 
 				renderer.drawRow({
-					rowString,
+					...content,
 					y,
 					isSelected:
 						isActive &&
@@ -1531,8 +1516,6 @@
 						(cursorOverride ? row.rowIndex === cursorOverride.row : row.isSelected),
 					rowIndex: row.rowIndex,
 					selectedColumn: cursorOverride?.column ?? selectedColumn,
-					segments,
-					cellPositions,
 					channelMuted,
 					selectionStartCol,
 					selectionEndCol
@@ -3730,11 +3713,17 @@
 					(rowChanged || columnChanged) &&
 					!orderChanged &&
 					!patternChanged &&
-					!sizeChanged
+					!sizeChanged &&
+					!playbackStore.isPlaying
 				) {
 					scheduleDraw();
 				} else {
-					draw();
+					// Playback positions already arrive inside requestAnimationFrame.
+					if (pendingDrawRaf !== null) {
+						cancelAnimationFrame(pendingDrawRaf);
+						pendingDrawRaf = null;
+					}
+					untrack(draw);
 				}
 			}
 			lastDrawnRow = selectedRow;

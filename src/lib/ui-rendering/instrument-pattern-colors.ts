@@ -1,3 +1,4 @@
+import { Cache } from '../utils/memoize';
 import type { Pattern } from '../models/song';
 import { numberToInstrumentId } from '../utils/instrument-id';
 import { parseHexColor } from '../utils/hex-color';
@@ -96,7 +97,7 @@ export function createInstrumentCarryLookup(
 	idsAt(orderIndex: number, rowIndex: number): (string | null)[] | undefined;
 } {
 	const incomingByOrder = new Map<number, readonly (string | null)[]>();
-	const rowsByOrder = new Map<number, (string | null)[][]>();
+	const rowsByOrder = new Cache<number, (string | null)[][]>(4);
 
 	function incomingFor(orderIndex: number): readonly (string | null)[] | undefined {
 		if (orderIndex <= 0) return undefined;

@@ -12,6 +12,8 @@ export interface VisibleRow {
 
 export interface VisibleRowsCache {
 	patternId: number;
+	orderIndex: number;
+	lineHeight: number;
 	patternLength: number;
 	selectedRow: number;
 	canvasHeight: number;
@@ -37,6 +39,8 @@ export class PatternVisibleRowsService {
 		if (
 			cache &&
 			cache.patternId === pattern.id &&
+			cache.orderIndex === context.currentPatternOrderIndex &&
+			cache.lineHeight === context.lineHeight &&
 			cache.patternLength === pattern.length &&
 			cache.selectedRow === context.selectedRow &&
 			cache.canvasHeight === context.canvasHeight
@@ -56,6 +60,8 @@ export class PatternVisibleRowsService {
 
 		const rows: VisibleRow[] = [];
 		let displayIndex = 0;
+		let prevPattern: Pattern | undefined;
+		let nextPattern: Pattern | undefined;
 
 		for (let i = startRow; i <= endRow; i++) {
 			let rowAdded = false;
@@ -77,7 +83,7 @@ export class PatternVisibleRowsService {
 					prevPatternOrderIndex < context.patternOrder.length
 				) {
 					const prevPatternIndex = context.patternOrder[prevPatternOrderIndex];
-					let prevPattern = context.patterns.find((p) => p.id === prevPatternIndex);
+					prevPattern ??= context.patterns.find((p) => p.id === prevPatternIndex);
 					if (!prevPattern) {
 						prevPattern = context.createPatternIfMissing(prevPatternIndex);
 					}
@@ -98,7 +104,7 @@ export class PatternVisibleRowsService {
 				const nextPatternOrderIndex = context.currentPatternOrderIndex + 1;
 				if (nextPatternOrderIndex < context.patternOrder.length) {
 					const nextPatternIndex = context.patternOrder[nextPatternOrderIndex];
-					let nextPattern = context.patterns.find((p) => p.id === nextPatternIndex);
+					nextPattern ??= context.patterns.find((p) => p.id === nextPatternIndex);
 					if (!nextPattern) {
 						nextPattern = context.createPatternIfMissing(nextPatternIndex);
 					}
@@ -134,6 +140,8 @@ export class PatternVisibleRowsService {
 
 		const newCache: VisibleRowsCache = {
 			patternId: pattern.id,
+			orderIndex: context.currentPatternOrderIndex,
+			lineHeight: context.lineHeight,
 			patternLength: pattern.length,
 			selectedRow: context.selectedRow,
 			canvasHeight: context.canvasHeight,

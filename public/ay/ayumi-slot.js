@@ -23,6 +23,11 @@ import { Ay8910WorkletSlot } from './ay8910-worklet-slot.js';
 export class AyumiSlot extends Ay8910WorkletSlot {
 	constructor(port, chipIndex, sharedTimeline) {
 		super(port, chipIndex, sharedTimeline);
+		this.outputViews = null;
+		this.resolveAyumiChannelIndex = (channelIndex) =>
+			this.virtualChannelMixer?.hasVirtualChannels?.()
+				? this.virtualChannelMixer.getHardwareChannelIndex(channelIndex)
+				: channelIndex;
 		this.fadeInSamples = 0;
 		this.fadeInDuration = 0.002;
 		this.stereoLayout = 'ABC';
@@ -357,33 +362,33 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 			return;
 		}
 		if (this.audioDriver) {
-			const resolveAyumiChannelIndex = this.virtualChannelMixer?.hasVirtualChannels?.()
-				? (channelIndex) => this.virtualChannelMixer.getHardwareChannelIndex(channelIndex)
-				: (channelIndex) => channelIndex;
 			this.audioDriver.updateSamplePlayback(
 				this.state,
 				this.registerState,
 				this.ayumiEngine,
 				sampleRate,
-				resolveAyumiChannelIndex
+				this.resolveAyumiChannelIndex
 			);
 		}
 		this.ayumiEngine.process();
 		this.ayumiEngine.removeDC();
 
 		const { wasmModule, ayumiPtr } = this.state;
-		const leftOffset = ayumiPtr + AYUMI_STRUCT_LEFT_OFFSET;
-		const rightOffset = ayumiPtr + AYUMI_STRUCT_RIGHT_OFFSET;
-		const channelOutOffset = ayumiPtr + AYUMI_STRUCT_CHANNEL_OUT_OFFSET;
+		// A memory growth or a new chip allocation invalidates the cached views.
+		const buffer = wasmModule.memory.buffer;
+		if (!this.outputViews || this.outputViews.buffer !== buffer || this.outputViews.ptr !== ayumiPtr) {
+			this.outputViews = {
+				buffer,
+				ptr: ayumiPtr,
+				left: new Float64Array(buffer, ayumiPtr + AYUMI_STRUCT_LEFT_OFFSET, 1),
+				right: new Float64Array(buffer, ayumiPtr + AYUMI_STRUCT_RIGHT_OFFSET, 1),
+				channels: new Float64Array(buffer, ayumiPtr + AYUMI_STRUCT_CHANNEL_OUT_OFFSET, 3)
+			};
+		}
+		this._writeWaveformSamples(sampleIndex, this.outputViews.channels);
 
-		const leftValue = new Float64Array(wasmModule.memory.buffer, leftOffset, 1)[0];
-		const rightValue = new Float64Array(wasmModule.memory.buffer, rightOffset, 1)[0];
-
-		const channelOut = new Float64Array(wasmModule.memory.buffer, channelOutOffset, 3);
-		this._writeWaveformSamples(sampleIndex, channelOut);
-
-		let l = leftValue;
-		let r = rightValue;
+		let l = this.outputViews.left[0];
+		let r = this.outputViews.right[0];
 		if (this.fadeInSamples > 0) {
 			const fadeInFactor = 1 - this.fadeInSamples / (sampleRate * this.fadeInDuration);
 			l *= fadeInFactor;

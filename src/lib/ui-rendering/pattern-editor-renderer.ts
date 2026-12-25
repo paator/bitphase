@@ -1,3 +1,4 @@
+import { segmentKey } from './pattern-grid-rows';
 import type { PatternEditorTextParser, FieldSegment } from './pattern-editor-text-parser';
 import type { Chip } from '../chips/types';
 import { BaseCanvasRenderer, type BaseRenderOptions } from './base-canvas-renderer';
@@ -87,6 +88,7 @@ export interface RowRenderData {
 	rowIndex: number;
 	selectedColumn: number;
 	segments: FieldSegment[];
+	segmentKey?: string;
 	cellPositions: ReturnType<PatternEditorTextParser['getCellPositions']>;
 	channelMuted: boolean[];
 	selectionStartCol?: number | null;
@@ -276,9 +278,6 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 		offset: number,
 		alpha: number
 	): string {
-		const segments = data.segments
-			.map(({ start, end, color, fieldKey }) => `${start},${end},${color},${fieldKey}`)
-			.join(';');
 		return [
 			this.ctx.font,
 			scale,
@@ -292,7 +291,7 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 			data.channelMuted.join(),
 			this.effectColumnCounts.join(),
 			this.virtualMapKey(),
-			segments
+			data.segmentKey ?? segmentKey(data.segments)
 		].join('\0');
 	}
 
