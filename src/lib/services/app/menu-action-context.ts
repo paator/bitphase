@@ -43,7 +43,7 @@ export interface MenuActionContext {
 	modals: MenuModals;
 	open: (component: unknown, props?: Record<string, unknown>) => Promise<unknown>;
 	handleFileImport: (action: string) => Promise<Project | null>;
-	handleFileExport: (action: string, project: Project) => Promise<void>;
+	handleFileExport: (action: string, project: Project) => Promise<boolean>;
 	readPreservedBackup: () => Promise<Project | null>;
 	clearAutobackup: () => Promise<void>;
 	resetPatternEditor: () => void;

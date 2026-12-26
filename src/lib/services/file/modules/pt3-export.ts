@@ -443,7 +443,7 @@ export async function exportToPt3(
 	if (abortSignal.aborted) throw new Error('Export cancelled');
 	onProgress(10, 'Encoding PT3 module…');
 	const bytes = encodePt3(project);
-	downloadFile(
+	await downloadFile(
 		new Blob([bytes], { type: 'application/octet-stream' }),
 		`${sanitizeFilename(project.name || 'project')}.pt3`
 	);

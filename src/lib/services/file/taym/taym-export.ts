@@ -124,7 +124,7 @@ export async function exportToTaym(
 			onProgress?.(95, 'Creating ZIP archive...');
 			const zipBlob = await zip.generateAsync({ type: 'blob' });
 			onProgress?.(99, 'Downloading...');
-			downloadFile(zipBlob, `${sanitizedFilename}_taym.zip`);
+			await downloadFile(zipBlob, `${sanitizedFilename}_taym.zip`);
 			onProgress?.(100, 'Complete!');
 			return;
 		}
@@ -142,7 +142,7 @@ export async function exportToTaym(
 		}
 
 		onProgress?.(99, 'Downloading...');
-		downloadFile(
+		await downloadFile(
 			new Blob([taym], { type: 'application/octet-stream' }),
 			`${sanitizedFilename}.taym`
 		);

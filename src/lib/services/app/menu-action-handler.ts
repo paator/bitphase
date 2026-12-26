@@ -355,8 +355,8 @@ export function createMenuActionHandler(ctx: MenuActionContext) {
 				}
 				const project = ctx.getCurrentProject();
 				const snapshot = unsavedChanges.snapshot(project);
-				await ctx.handleFileExport(data.action, project);
-				if (data.action === 'save') unsavedChanges.markSaved(snapshot);
+				const saved = await ctx.handleFileExport(data.action, project);
+				if (saved && data.action === 'save') unsavedChanges.markSaved(snapshot);
 				return;
 			}
 

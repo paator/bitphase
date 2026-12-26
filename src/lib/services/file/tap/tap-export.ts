@@ -55,7 +55,7 @@ export async function exportToTap(
 			? psgTap(project, captures, settings, headerName || name)
 			: tapForSong(project, indices[0]!, captures[0]!, settings, headerName || name);
 	onProgress?.(96, 'Saving TAP...');
-	downloadFile(new Blob([file], { type: 'application/octet-stream' }), `${name}.tap`);
+	await downloadFile(new Blob([file], { type: 'application/octet-stream' }), `${name}.tap`);
 	onProgress?.(100, 'TAP export complete');
 }
 

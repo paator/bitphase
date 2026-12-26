@@ -167,6 +167,7 @@ name = "bitphase"
 version = "0.1.0"
 dependencies = [
  "midir",
+ "percent-encoding",
  "serde",
  "serde_json",
  "tauri",

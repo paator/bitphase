@@ -2,6 +2,7 @@
 
 mod documentation;
 mod midi;
+mod save;
 
 #[cfg(target_os = "macos")]
 use tauri::menu::{Menu, MenuItem, Submenu};
@@ -17,11 +18,8 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             app.manage(midi::MidiSelection::start(app.handle().clone())?);
-            let main_window =
-                WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?;
-            #[cfg(target_os = "macos")]
-            let main_window = main_window.on_download(|_webview, _event| true);
-            main_window.build()?;
+            WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?
+                .build()?;
             Ok(())
         });
 
@@ -56,7 +54,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             documentation::open_documentation,
             midi::list_midi_inputs,
-            midi::select_midi_input
+            midi::select_midi_input,
+            save::save_file
         ])
         .build(tauri::generate_context!())
         .expect("could not build Bitphase")

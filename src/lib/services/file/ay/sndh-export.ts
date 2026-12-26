@@ -82,7 +82,7 @@ export async function exportToSNDH(
 	onProgress?.(99, 'Downloading...');
 	const filename = project.name || 'export';
 	const sanitizedFilename = sanitizeFilename(filename);
-	downloadFile(blob, `${sanitizedFilename}.sndh`);
+	await downloadFile(blob, `${sanitizedFilename}.sndh`);
 
 	onProgress?.(100, 'Complete!');
 }

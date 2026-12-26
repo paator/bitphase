@@ -542,7 +542,7 @@ class WavExportService {
 			if (onOutput) {
 				await onOutput(zipOutput as ArrayBuffer, `${sanitizedBase}_channels.zip`);
 			} else {
-				downloadFile(zipOutput as Blob, `${sanitizedBase}_channels.zip`);
+				await downloadFile(zipOutput as Blob, `${sanitizedBase}_channels.zip`);
 			}
 
 			onProgress?.(COMPLETE_PROGRESS, 'Complete!');
@@ -645,7 +645,10 @@ class WavExportService {
 		if (onOutput) {
 			await onOutput(wavBuffer, `${sanitizedFilename}.wav`);
 		} else {
-			downloadFile(new Blob([wavBuffer], { type: 'audio/wav' }), `${sanitizedFilename}.wav`);
+			await downloadFile(
+				new Blob([wavBuffer], { type: 'audio/wav' }),
+				`${sanitizedFilename}.wav`
+			);
 		}
 
 		onProgress?.(COMPLETE_PROGRESS, 'Complete!');

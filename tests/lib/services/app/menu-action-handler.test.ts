@@ -20,7 +20,7 @@ function setup(current: Project, answer: boolean | undefined = false) {
 	const readPreservedBackup = vi.fn(async (): Promise<Project | null> => new Project('Earlier'));
 	const clearAutobackup = vi.fn(async () => undefined);
 	const handleFileImport = vi.fn(async (): Promise<Project | null> => new Project('Imported'));
-	const handleFileExport = vi.fn(async () => undefined);
+	const handleFileExport = vi.fn(async () => true);
 	const context = {
 		getPatternEditor: () => null,
 		getCurrentProject: () => state.project,
@@ -130,6 +130,16 @@ describe('replacing the current project', () => {
 		await session.run({ action: 'new-project' });
 		expect(session.open).toHaveBeenCalledOnce();
 		expect(session.state.project.name).toBe('');
+	});
+
+	it('still asks when the save dialog was cancelled', async () => {
+		const session = setup(new Project('Work'));
+		session.handleFileExport.mockResolvedValue(false);
+
+		await session.run({ action: 'save' });
+		await session.run({ action: 'new-project' });
+
+		expect(session.open).toHaveBeenCalledOnce();
 	});
 
 	it('still asks when saving failed', async () => {

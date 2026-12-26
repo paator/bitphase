@@ -176,7 +176,7 @@ export async function exportToVGM(
 
 		onProgress?.(99, 'Downloading...');
 		const filename = `${sanitizeFilename(project.name || 'export')}.vgm`;
-		downloadFile(
+		await downloadFile(
 			new Blob([new Uint8Array(buffer)], { type: 'application/octet-stream' }),
 			filename
 		);

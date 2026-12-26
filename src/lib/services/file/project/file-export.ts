@@ -26,21 +26,21 @@ export class FileExportService {
 		return new Blob(chunks, { type: 'application/gzip' });
 	}
 
-	static async saveProject(project: Project): Promise<void> {
+	static async saveProject(project: Project): Promise<boolean> {
 		const serialized = this.serializeProject(project);
 		const blob = await this.compressData(serialized);
 		const filename = project.name || 'project';
 		const sanitizedFilename = sanitizeFilename(filename);
-		downloadFile(blob, `${sanitizedFilename}.btp`);
+		return downloadFile(blob, `${sanitizedFilename}.btp`);
 	}
 }
 
-export async function handleFileExport(action: string, project: Project): Promise<void> {
+export async function handleFileExport(action: string, project: Project): Promise<boolean> {
 	switch (action) {
 		case 'save':
-			await FileExportService.saveProject(project);
-			break;
+			return FileExportService.saveProject(project);
 		default:
 			console.warn('Unknown export action:', action);
+			return false;
 	}
 }

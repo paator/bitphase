@@ -134,7 +134,7 @@ export async function exportToNSF(
 
 		onProgress?.(99, 'Downloading...');
 		const filename = `${sanitizeFilename(project.name || 'export')}.nsf`;
-		downloadFile(new Blob([bytes], { type: 'application/octet-stream' }), filename);
+		await downloadFile(new Blob([bytes], { type: 'application/octet-stream' }), filename);
 		onProgress?.(100, 'Complete!');
 	} catch (error) {
 		if (error instanceof Error && error.message === 'Export cancelled') {

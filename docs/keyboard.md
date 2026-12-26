@@ -2,6 +2,12 @@
 
 Shortcuts are customizable under **Settings → Keyboard**. Defaults below use `Mod` for Ctrl on Windows/Linux and ⌘ on macOS.
 
+## File
+
+| Action | Default |
+| ------ | ------- |
+| Save   | `Mod+S` |
+
 ## Playback
 
 | Action                  | Default |

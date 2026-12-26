@@ -4,6 +4,7 @@ import { playbackStore } from '../stores/playback.svelte';
 import { settingsStore } from '../stores/settings.svelte';
 import { undoRedoStore } from '../stores/undo-redo.svelte';
 
+export const ACTION_SAVE = 'save';
 export const ACTION_UNDO = 'undo';
 export const ACTION_REDO = 'redo';
 export const ACTION_COPY = 'copy';
@@ -50,6 +51,7 @@ export interface BindableAction {
 }
 
 export const BINDABLE_ACTIONS: BindableAction[] = [
+	{ id: ACTION_SAVE, label: 'Save', defaultShortcut: 'Mod+S' },
 	{ id: ACTION_UNDO, label: 'Undo', defaultShortcut: 'Mod+Z' },
 	{ id: ACTION_REDO, label: 'Redo', defaultShortcut: 'Mod+Y' },
 	{ id: ACTION_COPY, label: 'Copy', defaultShortcut: 'Mod+C' },
@@ -147,6 +149,7 @@ export const BINDABLE_ACTIONS: BindableAction[] = [
 ];
 
 export const GLOBAL_ACTION_IDS = new Set([
+	ACTION_SAVE,
 	ACTION_APPLY_SCRIPT,
 	ACTION_TRANSPOSE_SONG,
 	ACTION_CHANGE_INSTRUMENT,
@@ -165,6 +168,7 @@ export const GLOBAL_ACTION_IDS = new Set([
 export const PATTERN_EDITOR_ACTION_IDS = new Set(
 	BINDABLE_ACTIONS.filter(
 		(a) =>
+			a.id !== ACTION_SAVE &&
 			a.id !== ACTION_APPLY_SCRIPT &&
 			a.id !== ACTION_TRANSPOSE_SONG &&
 			a.id !== ACTION_CHANGE_INSTRUMENT &&

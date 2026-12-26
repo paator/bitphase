@@ -756,7 +756,7 @@ class PsgExportService {
 				}
 
 				onProgress?.(99, 'Downloading...');
-				downloadFile(zipBlob, `${sanitizedFilename}.zip`);
+				await downloadFile(zipBlob, `${sanitizedFilename}.zip`);
 				onProgress?.(100, 'Complete!');
 				return;
 			}
@@ -782,7 +782,7 @@ class PsgExportService {
 			}
 
 			onProgress?.(99, 'Downloading...');
-			downloadFile(blob, `${sanitizedFilename}.psg`);
+			await downloadFile(blob, `${sanitizedFilename}.psg`);
 			onProgress?.(100, 'Complete!');
 		} catch (error) {
 			throw error;

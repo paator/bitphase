@@ -1,6 +1,22 @@
+import { invoke, isTauri } from '@tauri-apps/api/core';
+import { message } from '@tauri-apps/plugin-dialog';
+
 const DOWNLOAD_URL_LIFETIME_MS = 60_000;
 
-export function downloadFile(blob: Blob, filename: string): void {
+async function saveWithNativeDialog(blob: Blob, filename: string): Promise<boolean> {
+	try {
+		return await invoke<boolean>('save_file', new Uint8Array(await blob.arrayBuffer()), {
+			headers: { 'x-file-name': encodeURIComponent(filename) }
+		});
+	} catch (error) {
+		await message(`Could not save ${filename}: ${error}`, { kind: 'error' });
+		return false;
+	}
+}
+
+/** Resolves to false when the desktop save dialog is cancelled or the file cannot be written. */
+export async function downloadFile(blob: Blob, filename: string): Promise<boolean> {
+	if (isTauri()) return saveWithNativeDialog(blob, filename);
 	const url = URL.createObjectURL(blob);
 	const link = document.createElement('a');
 	link.href = url;
@@ -9,11 +25,12 @@ export function downloadFile(blob: Blob, filename: string): void {
 	link.click();
 	document.body.removeChild(link);
 	setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_LIFETIME_MS);
+	return true;
 }
 
-export function downloadJson(filename: string, data: unknown): void {
+export function downloadJson(filename: string, data: unknown): Promise<boolean> {
 	const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-	downloadFile(blob, filename.endsWith('.json') ? filename : `${filename}.json`);
+	return downloadFile(blob, filename.endsWith('.json') ? filename : `${filename}.json`);
 }
 
 export function pickFileAsText(accept = '.json'): Promise<string> {

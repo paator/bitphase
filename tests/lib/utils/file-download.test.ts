@@ -1,5 +1,11 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { invoke, isTauri } from '@tauri-apps/api/core';
+import { message } from '@tauri-apps/plugin-dialog';
 import { downloadFile } from '@/lib/utils/file-download';
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), isTauri: vi.fn(() => false) }));
+vi.mock('@tauri-apps/plugin-dialog', () => ({ message: vi.fn() }));
 
 describe('downloadFile', () => {
 	const link = { href: '', download: '', click: vi.fn() };
@@ -30,5 +36,42 @@ describe('downloadFile', () => {
 		expect(revoke).not.toHaveBeenCalled();
 		vi.runAllTimers();
 		expect(revoke).toHaveBeenCalledWith('blob:song');
+	});
+});
+
+describe('downloadFile in the desktop app', () => {
+	beforeEach(() => {
+		vi.mocked(isTauri).mockReturnValue(true);
+		vi.mocked(invoke).mockReset();
+		vi.mocked(message).mockReset();
+	});
+
+	afterEach(() => {
+		vi.mocked(isTauri).mockReturnValue(false);
+	});
+
+	it('hands the file to the native save dialog', async () => {
+		vi.mocked(invoke).mockResolvedValue(true);
+
+		expect(await downloadFile(new Blob(['song']), 'żółw.btp')).toBe(true);
+		expect(invoke).toHaveBeenCalledWith('save_file', new TextEncoder().encode('song'), {
+			headers: { 'x-file-name': encodeURIComponent('żółw.btp') }
+		});
+	});
+
+	it('reports a cancelled dialog as not saved', async () => {
+		vi.mocked(invoke).mockResolvedValue(false);
+
+		expect(await downloadFile(new Blob(['song']), 'song.btp')).toBe(false);
+		expect(message).not.toHaveBeenCalled();
+	});
+
+	it('shows an error when the file cannot be written', async () => {
+		vi.mocked(invoke).mockRejectedValue('access denied');
+
+		expect(await downloadFile(new Blob(['song']), 'song.btp')).toBe(false);
+		expect(message).toHaveBeenCalledWith('Could not save song.btp: access denied', {
+			kind: 'error'
+		});
 	});
 });
