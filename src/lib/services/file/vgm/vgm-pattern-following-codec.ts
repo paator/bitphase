@@ -50,7 +50,7 @@ export abstract class PatternFollowingVgmCodec<
 {
 	abstract readonly chipType: string;
 	abstract readonly systemName: string;
-	protected abstract readonly hardwareChannelCount: number;
+	protected abstract hardwareChannelCount(song: Song): number;
 
 	abstract loadModules(): Promise<TModules>;
 	abstract assertDualCompatible(first: Song, second: Song): void;
@@ -74,7 +74,7 @@ export abstract class PatternFollowingVgmCodec<
 			song,
 			songIndex,
 			sharedTimeline,
-			layout: resolveVirtualChannelLayout(song, this.hardwareChannelCount),
+			layout: resolveVirtualChannelLayout(song, this.hardwareChannelCount(song)),
 			interruptFrequency: resolveInterruptFrequency(song),
 			samplesPerInterrupt,
 			instruments: filterInstrumentsForChip(project.instruments, this.chipType, songIndex)

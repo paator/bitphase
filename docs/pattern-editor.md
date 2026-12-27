@@ -4,7 +4,7 @@ The pattern editor is where most of the music gets written. Think of it as a spr
 
 Which pattern you are looking at comes from the [order list](/order-list). Change the order slot, and the grid updates to that pattern.
 
-In Bitphase a **song is per chip**, so the columns match that chip (AY, NES, SAA1099, and so on). A project can hold several songs side by side - each one gets its own pattern editor.
+In Bitphase a **song is per chip**, so the columns match that chip (AY, NES, SAA1099, YM2413 (WIP), and so on). A project can hold several songs side by side - each one gets its own pattern editor.
 
 The same patterns can also be edited on a pitch grid. That view is experimental; see [Piano roll](/piano-roll).
 
@@ -83,6 +83,27 @@ Each channel is:
 | Effect     | 4 chars, or `....` | Pattern effect - see [SAA1099 effects](/effects#saa1099) |
 
 Song fields for an SAA song are the chip clock (**SAM Coupé** at 8 MHz, or **CMS / Game Blaster** at 7.159 MHz), the interrupt rate (50 Hz or 60 Hz), and A4 tuning.
+
+### YM2413 (OPLL)
+
+Work in progress. The **Channels** setting in the Details tab picks one of two layouts:
+
+| Channels       | Columns                                                                 |
+| -------------- | ----------------------------------------------------------------------- |
+| 9 FM           | **FM 1** through **FM 9**                                               |
+| 6 FM + 5 drums | **FM 1** through **FM 6**, then **Bass drum**, **Snare**, **Tom**, **Cymbal**, and **Hi-hat** |
+
+Changing it keeps the notes of FM 1 to FM 6. When anything on the other channels would be lost, Bitphase asks first, and undo brings them back.
+
+Each channel is:
+
+`note` - `instrument` + `table` + `volume` - `effect`
+
+`OFF` lets the note ring out with the release of its patch. Each volume step is 3 dB.
+
+A drum plays when its channel has a note. The sound of each drum is built into the chip. By default the note does not change its pitch, and **Drums follow the note** in the instrument turns that on. The snare and the hi-hat share one pitch, and so do the tom and the cymbal.
+
+Song fields for a YM2413 song are the channel layout, the chip clock, the interrupt rate, and A4 tuning.
 
 ## Entering data
 

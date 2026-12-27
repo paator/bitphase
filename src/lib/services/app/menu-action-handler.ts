@@ -51,7 +51,7 @@ async function createNewSongFromMenu(ctx: MenuActionContext, chip: Chip): Promis
 	const { patternOrder } = projectStore.orderForSong(0);
 	if (patternOrder.length > 0) {
 		const refPatterns = project.songs[0]?.patterns ?? [];
-		const schema = chip.schema;
+		const schema = newSong.getSchema();
 		const uniquePatternIds = [...new Set(patternOrder)];
 		newSong.patterns = uniquePatternIds.map((id) => {
 			const refPattern = refPatterns.find((p) => p.id === id);

@@ -102,6 +102,11 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 		return [...Object.values(instrument?.macros ?? {}), ...Object.values(timerMacros ?? {})];
 	}
 
+	function chipReleaseTailMs(): number {
+		const instrument = currentInstrument();
+		return (instrument && options.getChip().releaseTailMs?.(instrument)) ?? 0;
+	}
+
 	function interruptHz(): number {
 		const chip = options.getChip();
 		const index = audioService.chipProcessors.findIndex((processor) => processor.chip === chip);
@@ -143,8 +148,9 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 
 	function armReleaseTail(): void {
 		cancelReleaseTail();
-		const ms = previewReleaseTailMs(currentInstrumentMacros(), interruptHz());
-		if (ms == null) return;
+		const macroMs = previewReleaseTailMs(currentInstrumentMacros(), interruptHz());
+		const ms = Math.max(macroMs ?? 0, chipReleaseTailMs());
+		if (ms === 0) return;
 		releaseTimer = window.setTimeout(() => {
 			releaseTimer = 0;
 			playbackNotes = [];
@@ -176,7 +182,9 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 			lastPlayedNotes = activeNotes.map((note) => note.note);
 		}
 		activeNotes = nextNotes;
-		if (isPreviewPlaying || !previewMacrosReleaseOnKeyUp(currentInstrumentMacros())) {
+		const ringsOut =
+			chipReleaseTailMs() > 0 || previewMacrosReleaseOnKeyUp(currentInstrumentMacros());
+		if (isPreviewPlaying || !ringsOut) {
 			playbackNotes = nextNotes.map((note) => note.note);
 			return;
 		}

@@ -2804,11 +2804,11 @@
 	}
 
 	function hardwareLabelsForChip(chipIdx: number): string[] {
+		const fromSong = projectStore.songs[chipIdx]?.getSchema()?.channelLabels;
+		if (fromSong && fromSong.length > 0) return fromSong;
 		const processor = services.audioService.chipProcessors[chipIdx];
 		const fromProcessor = processor?.chip.schema.channelLabels;
 		if (fromProcessor && fromProcessor.length > 0) return fromProcessor;
-		const fromSong = projectStore.songs[chipIdx]?.getSchema()?.channelLabels;
-		if (fromSong && fromSong.length > 0) return fromSong;
 		return ['A', 'B', 'C'];
 	}
 

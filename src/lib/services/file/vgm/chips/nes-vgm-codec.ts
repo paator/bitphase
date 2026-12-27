@@ -66,7 +66,10 @@ class NesVgmStream implements VgmChipStream {
 export class NesVgmCodec extends PatternFollowingVgmCodec<NesExportModules, NesCaptureResult> {
 	readonly chipType = 'nes';
 	readonly systemName = 'NES';
-	protected readonly hardwareChannelCount = NES_HW_CHANNEL_COUNT;
+
+	protected hardwareChannelCount(): number {
+		return NES_HW_CHANNEL_COUNT;
+	}
 
 	async loadModules(): Promise<NesExportModules> {
 		const baseUrl = import.meta.env.BASE_URL;

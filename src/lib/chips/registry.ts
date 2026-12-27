@@ -2,12 +2,14 @@ import type { Chip } from './types';
 import type { ChipType } from './chip-registration';
 import { AY_CHIP } from './ay';
 import { NES_CHIP } from './nes';
+import { OPLL_CHIP } from './opll';
 import { SAA_CHIP } from './saa';
 
 const CHIPS = {
 	ay: AY_CHIP,
 	nes: NES_CHIP,
-	saa: SAA_CHIP
+	saa: SAA_CHIP,
+	opll: OPLL_CHIP
 } satisfies Record<ChipType, Chip>;
 
 export function getChipByType(chipType: string): Chip | null {

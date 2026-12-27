@@ -24,6 +24,10 @@
 	import { getContext } from 'svelte';
 	import type { AudioService } from '../../services/audio/audio-service';
 	import { projectStore } from '../../stores/project.svelte';
+	import {
+		planChannelLayoutChange,
+		settingChangesChannels
+	} from '../../services/project/channel-layout';
 	import { ProjectService } from '../../services/project/project-service';
 
 	let {
@@ -323,6 +327,34 @@
 		if (confirmed !== true || !projectStore.setPt3Mode(enabled)) rejectedChipSetting++;
 	}
 
+	async function changeChannelLayout(
+		chipType: string,
+		key: string,
+		value: unknown,
+		label: string
+	): Promise<void> {
+		const schema = getChipByType(chipType)!.schema;
+		const losses = songs
+			.map((song, index) => ({ song, patterns: projectStore.patterns[index] ?? [] }))
+			.filter(({ song }) => song.chipType === chipType)
+			.map(({ song, patterns }) =>
+				planChannelLayoutChange(song, patterns, schema, key, value)
+			)
+			.filter((change) => change.losesContent);
+		if (losses.length > 0) {
+			const names = losses[0]!.removedLabels.join(', ');
+			const confirmed = await open(ConfirmModal, {
+				message: `This removes the channels ${names} and everything in them. Undo brings them back.`
+			}).catch(() => false);
+			if (confirmed !== true) {
+				rejectedChipSetting++;
+				return;
+			}
+		}
+		services.audioService.stop();
+		projectStore.changeChannelLayout(chipType, key, value, label);
+	}
+
 	function handleChipSettingChange(
 		chipType: string,
 		key: string,
@@ -331,6 +363,12 @@
 	) {
 		if (key === PT3_MODE_SETTING) {
 			void changePt3Mode(value === true);
+			return;
+		}
+		const chipSchema = getChipByType(chipType)?.schema;
+		const firstSong = songs.find((song) => song.chipType === chipType);
+		if (chipSchema && firstSong && settingChangesChannels(chipSchema, firstSong, key, value)) {
+			void changeChannelLayout(chipType, key, value, setting.label);
 			return;
 		}
 		const beforeSongs = projectStore.cloneForHistory(projectStore.songs);

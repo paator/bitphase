@@ -82,7 +82,10 @@ class SaaVgmStream implements VgmChipStream {
 export class SaaVgmCodec extends PatternFollowingVgmCodec<SaaVgmModules, SaaCaptureResult> {
 	readonly chipType = 'saa';
 	readonly systemName = 'SAA1099';
-	protected readonly hardwareChannelCount = SAA_HW_CHANNEL_COUNT;
+
+	protected hardwareChannelCount(): number {
+		return SAA_HW_CHANNEL_COUNT;
+	}
 
 	async loadModules(): Promise<SaaVgmModules> {
 		const baseUrl = import.meta.env.BASE_URL;

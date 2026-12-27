@@ -109,6 +109,8 @@ export interface ChipSchema {
 	defaultChipVariant?: string;
 	resolveTuningTable?: (song: Record<string, unknown>) => number[];
 	tuningTableSettingKeys?: string[];
+	/** For chips whose settings change the channels. Must return the same object for the same channels. */
+	schemaForSettings?: (settings: Record<string, unknown>) => ChipSchema;
 	applySettingSideEffects?: (
 		key: string,
 		value: unknown,
@@ -122,6 +124,13 @@ export interface ChipSchema {
 		patternRow: Record<string, unknown>,
 		channelRows: Array<Record<string, unknown> | undefined>
 	) => GlobalStickyRowRead;
+}
+
+export function resolveSchemaForSettings(
+	schema: ChipSchema,
+	settings: Record<string, unknown> | undefined
+): ChipSchema {
+	return (settings && schema.schemaForSettings?.(settings)) ?? schema;
 }
 
 export interface ChipSettingsTarget {

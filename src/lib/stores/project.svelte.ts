@@ -27,6 +27,8 @@ import {
 	clearInstrumentsWithoutNotes,
 	writeNotesForPt3Instruments
 } from '../chips/ay/pt3-instruments';
+import { schemaForChip } from '../chips/chip-schemas';
+import { planChannelLayoutChange } from '../services/project/channel-layout';
 import { renameDefaultItems } from '../chips/ay/pt3-names';
 import {
 	hasSongBanks,
@@ -369,6 +371,41 @@ class ProjectStore {
 			]
 		);
 		return entry !== null;
+	}
+
+	/** Sets a chip setting that adds or removes channels, for all songs of the chip */
+	changeChannelLayout(chipType: string, key: string, value: unknown, label: string): void {
+		const beforeSongs = this.cloneForHistory(this.songs);
+		const beforePatterns = this.cloneForHistory(this.patterns);
+		const patterns = [...this.patterns];
+		for (const [index, song] of this.songs.entries()) {
+			if (song.chipType !== chipType) continue;
+			const change = planChannelLayoutChange(
+				song,
+				patterns[index] ?? [],
+				schemaForChip(chipType),
+				key,
+				value
+			);
+			song.setSetting(key, value);
+			song.virtualChannelMap = change.virtualChannelMap;
+			song.virtualChannelRoles = change.virtualChannelRoles;
+			patterns[index] = change.patterns;
+		}
+		this.patterns = patterns;
+		this.bindPatternsToSongs();
+		this.touchSongs();
+		this.recordHistory(
+			{
+				type: 'chipSettings.update',
+				label: `Update ${label}`,
+				affectedDomains: ['chipSettings', 'songs', 'patterns', 'virtualChannels']
+			},
+			[
+				this.createSetDiff(['songs'], beforeSongs, this.songs),
+				...this.diffPatterns(beforePatterns)
+			]
+		);
 	}
 
 	private pt3ActivationSettings(): Record<string, unknown> {

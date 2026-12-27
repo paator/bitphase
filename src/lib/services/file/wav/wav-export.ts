@@ -397,7 +397,8 @@ class WavExportService {
 		for (const songIndex of sortedSongIndices) {
 			const song = project.songs[songIndex];
 			const chip = song?.chipType ? resolveChip(song.chipType) : null;
-			const labels = chip?.schema?.channelLabels ?? ['L', 'R'];
+			const labels =
+				song?.getSchema?.()?.channelLabels ?? chip?.schema?.channelLabels ?? ['L', 'R'];
 			const channels = renderedBySongIndex.get(songIndex)!;
 			const chipType = song?.chipType ?? 'unknown';
 

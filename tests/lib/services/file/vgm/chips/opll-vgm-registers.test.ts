@@ -1,0 +1,75 @@
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { loadOpllRuntimeModules } from '@/lib/chips/opll/runtime';
+import { OPLL_NTSC_CLOCK } from '@/lib/chips/opll/schema';
+import { encodeCapturedVgm } from '@/lib/services/file/vgm/vgm-export';
+import { captureVgmProject } from '@/lib/services/file/vgm/vgm-shared-capture';
+import { VGM_HEADER_SIZE } from '@/lib/services/file/vgm/vgm-encoder';
+import { OPLL_VGM_CODEC } from '@/lib/services/file/vgm/chips/opll-vgm-codec';
+import { makeOpllProject, makeOpllSong } from '../../../../../helpers/opll-project';
+
+const YM2413_WRITE = 0x51;
+const SECOND_YM2413_WRITE = 0xa1;
+const WAIT_SAMPLES = 0x61;
+const RHYTHM = 0x0e;
+
+async function exportVgm(songs: ReturnType<typeof makeOpllSong>[]): Promise<DataView> {
+	const project = makeOpllProject(songs);
+	const opll = await loadOpllRuntimeModules(
+		(file) => import(path.join(process.cwd(), 'public', file))
+	);
+	const captured = await captureVgmProject(
+		project,
+		[{ codec: OPLL_VGM_CODEC, songIndices: songs.map((_, index) => index) }],
+		{ modules: { opll } }
+	);
+	return new DataView(encodeCapturedVgm(project, captured));
+}
+
+/** The register values that a chip holds after the first frame */
+function firstFrameRegisters(view: DataView, command: number): Map<number, number> {
+	const registers = new Map<number, number>();
+	for (let at = VGM_HEADER_SIZE; at < view.byteLength; at += 3) {
+		const code = view.getUint8(at);
+		if (code >= 0x70 && code <= 0x7f) {
+			at -= 2;
+			continue;
+		}
+		if (code === WAIT_SAMPLES) break;
+		if (code === command) registers.set(view.getUint8(at + 1), view.getUint8(at + 2));
+	}
+	return registers;
+}
+
+describe('opll vgm export', () => {
+	it('writes an A4 on the first channel', async () => {
+		const view = await exportVgm([makeOpllSong(false, [0])]);
+		expect(view.getUint32(0x10, true)).toBe(OPLL_NTSC_CLOCK);
+
+		const registers = firstFrameRegisters(view, YM2413_WRITE);
+		const high = registers.get(0x20)!;
+		const fnum = registers.get(0x10)! | ((high & 1) << 8);
+		const block = (high >> 1) & 7;
+		const frequency = (fnum * OPLL_NTSC_CLOCK) / 72 / 2 ** (19 - block);
+		expect(Math.abs(1200 * Math.log2(frequency / 440))).toBeLessThan(5);
+		expect(high & 0x10).toBe(0x10);
+		expect(registers.get(0x30)).toBe(0x80);
+		expect(registers.get(0x21)! & 0x10).toBe(0);
+		expect(registers.get(RHYTHM)).toBe(0);
+	});
+
+	it('plays drums through the rhythm register', async () => {
+		const registers = firstFrameRegisters(
+			await exportVgm([makeOpllSong(true, [6, 10])]),
+			YM2413_WRITE
+		);
+		expect(registers.get(RHYTHM)).toBe(0x20 | 0x10 | 0x01);
+	});
+
+	it('sends a second song to a second chip', async () => {
+		const view = await exportVgm([makeOpllSong(false, [0]), makeOpllSong(false, [1])]);
+		expect(view.getUint32(0x10, true)).toBe((OPLL_NTSC_CLOCK | 0x40000000) >>> 0);
+		expect(firstFrameRegisters(view, YM2413_WRITE).get(0x20)! & 0x10).toBe(0x10);
+		expect(firstFrameRegisters(view, SECOND_YM2413_WRITE).get(0x21)! & 0x10).toBe(0x10);
+	});
+});

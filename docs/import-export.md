@@ -62,7 +62,7 @@ Open **File → Export** and pick a format. Availability:
 | **SNDH**       | Exactly one AY song                                |
 | **PSG (ZIP)**  | More than one AY song                              |
 | **TAYM (ZIP)** | More than one AY song                              |
-| **VGM**        | AY, NES, and/or SAA, at most 2 of each type (one `.vgm`) |
+| **VGM**        | AY, NES, SAA, and/or YM2413 (WIP), at most 2 of each type (one `.vgm`) |
 | **NSF**        | Only AY and NES songs, at most one of each         |
 | **TAP**        | At least one AY song                               |
 
@@ -132,7 +132,7 @@ Available for a **single** AY song. Used for Atari ST hardware playback. Bitphas
 
 ### VGM
 
-One file for [VGM](https://vgmrips.net/wiki/VGM_Specification) players. The project can mix AY, NES, and SAA1099, up to two songs of each chip. Two SAA songs in one file need the same chip clock. NES APU writes and DPCM samples are included. AY timer effects are written into the file.
+One file for [VGM](https://vgmrips.net/wiki/VGM_Specification) players. The project can mix AY, NES, SAA1099, and YM2413 (work in progress), up to two songs of each chip. Two SAA songs or two YM2413 songs in one file need the same chip clock. NES APU writes and DPCM samples are included. AY timer effects are written into the file.
 
 ### NSF
 

@@ -54,6 +54,22 @@ export function runSharedTimelineQuantum(playSlots, allSlots, timeline, leaderLe
 }
 
 /**
+ * True while a chip has yet to start or to receive its pattern. Playing on without it
+ * would drop the rows it misses.
+ *
+ * @param {any[]} slots
+ * @param {ReadonlySet<any>} startedSlots
+ */
+export function isWaitingForSlots(slots, startedSlots) {
+	return slots.some(
+		(slot) =>
+			!startedSlots.has(slot) ||
+			Boolean(slot._pendingTransport) ||
+			(!slot.paused && !slot.shouldRunPlaybackAccumulation())
+	);
+}
+
+/**
  * @param {any[]} slots
  * @param {ReadonlySet<any>} startedSlots
  */
@@ -62,10 +78,5 @@ export function synchronizeIndependentTimelines(slots, startedSlots) {
 	const timelines = slots.map((slot) => slot.state.timeline);
 	const phase = Math.max(...timelines.map((timeline) => timeline.tickAccumulator));
 	for (const timeline of timelines) timeline.tickAccumulator = phase;
-	return slots.some(
-		(slot) =>
-			!startedSlots.has(slot) ||
-			Boolean(slot._pendingTransport) ||
-			(!slot.paused && !slot.shouldRunPlaybackAccumulation())
-	);
+	return isWaitingForSlots(slots, startedSlots);
 }

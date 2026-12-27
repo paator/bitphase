@@ -180,7 +180,10 @@ export class AyVgmCodec extends PatternFollowingVgmCodec<
 > {
 	readonly chipType = 'ay';
 	readonly systemName = 'AY-3-8910';
-	protected readonly hardwareChannelCount = TONE_CHANNELS;
+
+	protected hardwareChannelCount(): number {
+		return TONE_CHANNELS;
+	}
 
 	async loadModules(): Promise<PsgExportModules> {
 		const baseUrl = import.meta.env.BASE_URL;

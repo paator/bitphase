@@ -8,6 +8,7 @@ import {
 	pt3EffectStatusHint,
 	toPt3EditorEffect
 } from './pt3-effect-commands';
+import { resolveSchemaForSettings } from '../base/schema';
 import { AYConverter } from './adapter';
 import { pt3PatternColumnHelp } from './column-help';
 import { AY_PT3_PATTERN_SCHEMA } from './schema';
@@ -20,7 +21,11 @@ import {
 } from '../base/channel-effect-columns';
 
 export function patternEditingChip(chip: Chip, song: Song | undefined): Chip {
-	if (chip.type !== 'ay' || !isPt3Song(song)) return chip;
+	if (!song) return chip;
+	if (chip.type !== 'ay' || !isPt3Song(song)) {
+		const schema = resolveSchemaForSettings(chip.schema, song.settingValues());
+		return schema === chip.schema ? chip : { ...chip, schema };
+	}
 	return {
 		...chip,
 		schema: AY_PT3_PATTERN_SCHEMA,

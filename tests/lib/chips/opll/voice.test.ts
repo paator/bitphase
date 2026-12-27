@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { readOpllInstrument } from '@/lib/chips/opll/instrument-spec';
+import {
+	OPLL_ROM_PATCHES,
+	normalizeOpllInstrument,
+	opllBytesFromVoice,
+	opllRomVoice,
+	opllVoiceFromBytes
+} from '@/lib/chips/opll/patch';
+import { opllReleaseTailMs } from '@/lib/chips/opll/release-tail';
+import {
+	editOpllOperator,
+	editOpllVoice,
+	selectOpllPatch,
+	shownOpllVoice
+} from '@/lib/chips/opll/voice-edit';
+import {
+	envelopeShape,
+	opllWaveform,
+	rateFromSpan,
+	sustainFromY
+} from '@/lib/chips/opll/voice-shape';
+import { cloneInstrument } from '@/lib/services/instrument/instrument-copy';
+import { Instrument } from '@/lib/models/song';
+
+const PIANO = 3;
+const ORGAN = 8;
+
+describe('OPLL voices', () => {
+	it('survives the trip through the chip registers', () => {
+		for (const { bytes } of OPLL_ROM_PATCHES) {
+			// The chip has no use for bit 5 of the feedback register
+			const expected = bytes.map((byte, index) => (index === 3 ? byte & ~0x20 : byte));
+			expect(opllBytesFromVoice(opllVoiceFromBytes(bytes))).toEqual(expected);
+		}
+	});
+
+	it('repairs stored data and falls back to the piano', () => {
+		expect(normalizeOpllInstrument(undefined).patch).toBe(PIANO);
+		const repaired = normalizeOpllInstrument({
+			patch: 0,
+			voice: { feedback: 99, carrier: { ar: -4, am: 'yes' } }
+		});
+		expect(repaired.voice.feedback).toBe(7);
+		expect(repaired.voice.carrier.ar).toBe(0);
+		expect(repaired.voice.carrier.am).toBe(false);
+	});
+
+	it('turns a built-in patch into a custom voice on the first edit', () => {
+		const organ = normalizeOpllInstrument({ patch: ORGAN });
+		const edited = editOpllOperator(organ, 'carrier', { rr: 2 });
+		expect(edited.patch).toBe(0);
+		expect(edited.voice).toEqual({
+			...opllRomVoice(ORGAN),
+			carrier: { ...opllRomVoice(ORGAN).carrier, rr: 2 }
+		});
+	});
+
+	it('keeps an edited voice while built-in patches are tried out', () => {
+		const custom = editOpllVoice(normalizeOpllInstrument({ patch: ORGAN }), { feedback: 3 });
+		const browsing = selectOpllPatch(custom, PIANO);
+		expect(shownOpllVoice(browsing)).toEqual(opllRomVoice(PIANO));
+		expect(selectOpllPatch(browsing, 0)).toEqual(custom);
+	});
+
+	it('starts Custom from the selected patch when nothing was edited', () => {
+		const organ = selectOpllPatch(normalizeOpllInstrument({ patch: PIANO }), ORGAN);
+		expect(selectOpllPatch(organ, 0).voice).toEqual(opllRomVoice(ORGAN));
+	});
+
+	it('copies the voice with the instrument', () => {
+		const source = Object.assign(new Instrument('01', 'Lead', 'opll'), {
+			opll: normalizeOpllInstrument({ patch: 0, sustain: true })
+		});
+		const copy = cloneInstrument(source);
+		expect(readOpllInstrument(copy)).toEqual(source.opll);
+		expect((copy as typeof source).opll).not.toBe(source.opll);
+	});
+
+	it('lets a preview ring for longer with a slower release', () => {
+		const tail = (opll: object, macros = {}) =>
+			opllReleaseTailMs(Object.assign(new Instrument('01', '', 'opll'), { opll, macros }));
+		const organ = normalizeOpllInstrument({ patch: ORGAN });
+		const slow = editOpllOperator(organ, 'carrier', { rr: 5, sustained: true });
+		expect(tail(slow)).toBeGreaterThan(tail(organ));
+		expect(tail({ ...organ, sustain: true })).toBeGreaterThan(tail(organ));
+		const macros = { sustain: { values: [false, true], loop: 0 } };
+		expect(tail(organ, macros)).toBeGreaterThan(tail(organ));
+	});
+});
+
+describe('OPLL voice graphs', () => {
+	it('reads back the values that an envelope was drawn from', () => {
+		for (let value = 0; value <= 15; value++) {
+			const operator = { ar: value, dr: value, sl: value, rr: value, sustained: true };
+			const { attack, decay, keyOff, release } = envelopeShape(operator, 220, 64);
+			expect(rateFromSpan(attack.x, 220)).toBe(value);
+			expect(rateFromSpan(decay.x - attack.x, 220)).toBe(value);
+			expect(rateFromSpan(release.x - keyOff.x, 220)).toBe(value);
+			expect(sustainFromY(decay.y, 64)).toBe(value);
+			expect(release.x).toBeLessThanOrEqual(220);
+		}
+	});
+
+	it('draws a sine when nothing modulates the carrier', () => {
+		const voice = opllRomVoice(ORGAN);
+		const wave = opllWaveform(
+			{
+				...voice,
+				level: 63,
+				feedback: 0,
+				modulator: { ...voice.modulator, sl: 15 },
+				carrier: { ...voice.carrier, mult: 1, halfSine: false }
+			},
+			400
+		);
+		wave.forEach((value, index) =>
+			expect(value).toBeCloseTo(Math.sin((index / 400) * 4 * Math.PI), 2)
+		);
+	});
+});

@@ -462,6 +462,7 @@
 
 	function getHardwareChannelLabels(chipIndex: number): string[] {
 		return (
+			projectStore.songs[chipIndex]?.getSchema()?.channelLabels ??
 			chipProcessors[chipIndex]?.chip.schema.channelLabels ??
 			schemaForChip(projectStore.songs[chipIndex]?.chipType).channelLabels
 		);
@@ -732,7 +733,7 @@
 			const songPatterns = projectStore.patterns[index];
 			if (!song || !songPatterns) return;
 
-			const hwLabels = chipProcessor.chip.schema.channelLabels;
+			const hwLabels = getHardwareChannelLabels(index);
 			chipProcessor.sendVirtualChannelConfig(
 				song.virtualChannelMap ?? {},
 				hwLabels.length,
@@ -766,7 +767,7 @@
 			processor.updateOrder([...patternOrder], loopPointId, true);
 			processor.sendVirtualChannelConfig(
 				song.virtualChannelMap,
-				processor.chip.schema.channelLabels.length,
+				getHardwareChannelLabels(index).length,
 				song.virtualChannelRoles
 			);
 			processor.sendInitTables(itemsForSong(projectStore.tables, index));

@@ -30,7 +30,10 @@ function fakeTimeline(): VgmSongTimeline {
 class FakeCodec extends PatternFollowingVgmCodec<null, FakeCapture> {
 	readonly chipType = 'fake';
 	readonly systemName = 'Fake';
-	protected readonly hardwareChannelCount = 3;
+
+	protected hardwareChannelCount(): number {
+		return 3;
+	}
 	readonly calls: string[] = [];
 
 	async loadModules(): Promise<null> {

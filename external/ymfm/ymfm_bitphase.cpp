@@ -1,5 +1,6 @@
 // Bitphase's C API to ymfm
 
+#include "ymfm_opll_voices.h"
 #include "ymfm_opl.h"
 #include "ymfm_opm.h"
 #include "ymfm_opn.h"
@@ -31,6 +32,9 @@ enum ymfm_chip_type {
 	YM3438,
 	YMF276,
 
+	// ymfm_opl.h, one output per voice
+	YM2413_VOICES,
+
 	YMFM_CHIP_TYPE_MAX
 };
 
@@ -55,6 +59,7 @@ public:
 	virtual void write(uint32_t addr, uint8_t data) = 0;
 	virtual uint8_t read(uint32_t addr) = 0;
 	virtual void generate(int32_t *output, uint32_t num_samples) = 0;
+	virtual void reset() = 0;
 
 	ymfm_chip_type _type;
 };
@@ -92,6 +97,12 @@ public:
 
 	uint8_t read(uint32_t addr) override {
 		return _chip.read(addr);
+	}
+
+	void reset() override {
+		_chip.reset();
+		_timers[0] = _timers[1] = 0;
+		_busy_timer = 0;
 	}
 
 	void generate(int32_t *output, uint32_t num_samples) override {
@@ -189,6 +200,7 @@ ymfm_ptr ymfm_create(ymfm_chip_type type) {
 		case(YM2612): return (ymfm_ptr)(new ymfm_chip<ymfm::ym2612>(type));
 		case(YM3438): return (ymfm_ptr)(new ymfm_chip<ymfm::ym3438>(type));
 		case(YMF276): return (ymfm_ptr)(new ymfm_chip<ymfm::ymf276>(type));
+		case(YM2413_VOICES): return (ymfm_ptr)(new ymfm_chip<ym2413_voices>(type));
 		default: return nullptr;
 	}
 }
@@ -216,6 +228,7 @@ void ymfm_delete(ymfm_ptr obj) {
 		case(YM2612): delete (ymfm_chip<ymfm::ym2612>*)obj; break;
 		case(YM3438): delete (ymfm_chip<ymfm::ym3438>*)obj; break;
 		case(YMF276): delete (ymfm_chip<ymfm::ymf276>*)obj; break;
+		case(YM2413_VOICES): delete (ymfm_chip<ym2413_voices>*)obj; break;
 		default: break;
 	}
 }
@@ -242,6 +255,10 @@ uint8_t ymfm_read(ymfm_ptr obj, uint32_t addr) {
 
 void ymfm_generate(ymfm_ptr obj, int32_t *output, uint32_t num_samples) {
 	((ymfm_chip_base*)obj)->generate(output, num_samples);
+}
+
+void ymfm_reset(ymfm_ptr obj) {
+	((ymfm_chip_base*)obj)->reset();
 }
 
 } // extern "C"

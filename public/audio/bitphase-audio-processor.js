@@ -1,6 +1,7 @@
 import SongTimeline from '../tracker/song-timeline.js';
 import { createAudioSlot } from './audio-slot-registry.js';
 import {
+	isWaitingForSlots,
 	leaderPatternLengthFromSlots,
 	runSharedTimelineQuantum,
 	synchronizeIndependentTimelines,
@@ -59,6 +60,8 @@ class BitphaseAudioProcessor extends AudioWorkletProcessor {
 				return;
 			}
 			this.slots[chipIndex] = slot;
+			// A chip added during playback stays silent until the next start
+			if (this.startedSlots.size > 0) this.startedSlots.add(slot);
 			return;
 		}
 
@@ -172,6 +175,10 @@ class BitphaseAudioProcessor extends AudioWorkletProcessor {
 						timeline.tickAccumulator < 1.0
 					)
 						continue;
+					if (isWaitingForSlots(laneSlots, this.startedSlots)) {
+						timeline.tickAccumulator = 1.0;
+						continue;
+					}
 					this._songEndAnnounced = false;
 					runSharedTimelineQuantum(playing, laneSlots, timeline, leaderLength);
 					timeline.tickAccumulator -= 1.0;

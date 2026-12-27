@@ -1,5 +1,5 @@
 import type { ChipSchema, ChipField, ChipSettingsTarget } from '../chips/base/schema';
-import { getDefaultForFieldType } from '../chips/base/schema';
+import { getDefaultForFieldType, resolveSchemaForSettings } from '../chips/base/schema';
 import { DEFAULT_CHIP_TYPE } from '../chips/chip-registration';
 import { schemaForChip } from '../chips/chip-schemas';
 import {
@@ -218,7 +218,7 @@ class Song implements ChipSettingsTarget {
 	}
 
 	getSchema(): ChipSchema | undefined {
-		return this.#schema;
+		return this.#schema && resolveSchemaForSettings(this.#schema, this.settingValues());
 	}
 
 	settingValues(): Record<string, unknown> {
@@ -238,7 +238,7 @@ class Song implements ChipSettingsTarget {
 	}
 
 	getEffectiveChannelLabels(): string[] {
-		const hwLabels = this.#schema?.channelLabels ?? schemaForChip(this.chipType).channelLabels;
+		const hwLabels = this.getSchema()?.channelLabels ?? schemaForChip(this.chipType).channelLabels;
 		return computeEffectiveChannelLabels(hwLabels, this.virtualChannelMap);
 	}
 
@@ -248,7 +248,7 @@ class Song implements ChipSettingsTarget {
 		const pattern = new Pattern(
 			newId,
 			this.defaultPatternLength,
-			this.#schema,
+			this.getSchema(),
 			effectiveLabels
 		);
 		if (this.patterns.length > 0) {

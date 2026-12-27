@@ -2,6 +2,7 @@ import { AY_CHIP_SCHEMA } from './ay/schema';
 import type { ChipSchema } from './base/schema';
 import { DEFAULT_CHIP_TYPE, type ChipType } from './chip-registration';
 import { NES_CHIP_SCHEMA } from './nes/schema';
+import { OPLL_CHIP_SCHEMA } from './opll/schema';
 import { SAA_CHIP_SCHEMA } from './saa/schema';
 
 const CHIP_SCHEMAS = {
@@ -13,6 +14,9 @@ const CHIP_SCHEMAS = {
 	},
 	get saa() {
 		return SAA_CHIP_SCHEMA;
+	},
+	get opll() {
+		return OPLL_CHIP_SCHEMA;
 	}
 } satisfies Record<ChipType, ChipSchema>;
 

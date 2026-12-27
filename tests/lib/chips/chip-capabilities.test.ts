@@ -92,6 +92,26 @@ const EXPECTED: Record<
 			describePatternRowField: false
 		}
 	},
+	opll: {
+		capabilities: {
+			headerRoutes: false,
+			autoEnvelope: false,
+			pianoEffectGesture: false,
+			transposeAdditionalPitch: false,
+			playbackDebug: true,
+			loadEffectReference: true,
+			loadInstrumentEditor: true,
+			loadPreviewRow: true
+		},
+		schema: {
+			stickyChannelEffects: true,
+			globalStickyRows: false,
+			settingSideEffects: false,
+			patternColumnTooltip: false,
+			patternColumnHelp: true,
+			describePatternRowField: false
+		}
+	},
 	saa: {
 		capabilities: {
 			headerRoutes: true,

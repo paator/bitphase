@@ -259,6 +259,43 @@ Uses this channel's note as the envelope clock for its group. A–C clock channe
 | **With table** | `EATX` - ratio from table `X` each tick            |
 | **Example**    | `EA32` - ratio 3:2; `EA00` off; `EAT1` table 1     |
 
+## YM2413 (OPLL)
+
+YM2413 support is still work in progress. Chip commands are entered in the channel effect column and stay until the next command of the same kind. Each of them can step a table (`E1TX`), which replaces `XY` on each tick, starting with the first row. Drum channels ignore them.
+
+### E1 - Patch
+
+Plays a built-in patch instead of the instrument's own.
+
+|                |                                                       |
+| -------------- | ----------------------------------------------------- |
+| **Format**     | `E1XY` or `E1TX`                                      |
+| **Parameter**  | `01`-`0F` built-in patch, `00` follows the instrument |
+| **With table** | `E1TX` - patch from table `X` each tick               |
+| **Example**    | `E103` piano; `E100` instrument; `E1T1` table 1       |
+
+### E2 - Sustain
+
+Lets notes ring after key off, instead of the **Long release** setting and macro of the instrument.
+
+|                |                                                |
+| -------------- | ---------------------------------------------- |
+| **Format**     | `E2XY` or `E2TX`                               |
+| **Parameter**  | `00` off, `01` on, `02` follows the instrument |
+| **With table** | `E2TX` - on or off from table `X` each tick    |
+| **Example**    | `E201` on; `E202` instrument; `E2T1` table 1   |
+
+### E3 - Modulator level
+
+Sets how bright the custom voice is. Built-in patches ignore it. The chip holds one custom voice, so all channels that play it change.
+
+|                |                                                                            |
+| -------------- | -------------------------------------------------------------------------- |
+| **Format**     | `E3XY` or `E3TX`                                                           |
+| **Parameter**  | `00` the brightest, `3F` the dullest, `40` and above follow the instrument |
+| **With table** | `E3TX` - level from table `X` each tick                                    |
+| **Example**    | `E310` bright; `E340` instrument; `E3T1` table 1                           |
+
 ## 2A03 / 2A07 (NES)
 
 ### E1 - Pulse width

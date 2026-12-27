@@ -13,7 +13,7 @@ import {
 	InstrumentRow,
 	DEFAULT_PATTERN_LENGTH
 } from '../../../models/song';
-import type { ChipSchema } from '../../../chips/base/schema';
+import { resolveSchemaForSettings, type ChipSchema } from '../../../chips/base/schema';
 import { parseInstrumentMacros } from '../../../chips/base/instrument-macros';
 import { DEFAULT_CHIP_TYPE } from '../../../chips/chip-registration';
 import { schemaForChip } from '../../../chips/chip-schemas';
@@ -144,7 +144,7 @@ function reconstructTable(data: FileRecord): Table {
 
 function reconstructSong(data: FileRecord, getChip: (chipType: string) => Chip | null): Song {
 	const chip = typeof data.chipType === 'string' ? getChip(data.chipType) : null;
-	const schema = chip?.schema;
+	const schema = chip ? resolveSchemaForSettings(chip.schema, data) : undefined;
 	const song = new Song(schema);
 	if (typeof data.title === 'string') song.title = data.title;
 	if (typeof data.author === 'string') song.author = data.author;

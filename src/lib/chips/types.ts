@@ -1,3 +1,4 @@
+import type { Instrument } from '../models/song';
 import type { ChipProcessor } from './base/processor';
 import type { ChipSchema } from './base/schema';
 import type { PatternConverter } from './base/adapter';
@@ -36,6 +37,8 @@ export interface Chip {
 	loadInstrumentEditor?: () => Promise<ChipViewModule>;
 	loadPreviewRow?: () => Promise<ChipViewModule>;
 	loadEffectReference?: () => Promise<ChipViewModule>;
+	/** Time that a note rings after key off, for chips with their own release phase */
+	releaseTailMs?: (instrument: Instrument) => number;
 	playbackDebug?: ChipPlaybackDebugSpec;
 	instrument: ChipInstrumentSpec;
 	hints: ChipEditorHints;

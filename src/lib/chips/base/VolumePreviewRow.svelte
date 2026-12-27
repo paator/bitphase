@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Chip } from '../types';
-	import { resolveChannelTemplate } from '../base/channel-effect-columns';
-	import { createChipPreviewPlayground } from '../base/preview-playground.svelte';
+	import { resolveChannelTemplate } from './channel-effect-columns';
+	import { createChipPreviewPlayground } from './preview-playground.svelte';
 	import IconCarbonPlay from '~icons/carbon/play';
 	import IconCarbonPauseFilled from '~icons/carbon/pause-filled';
 	import { IconButton } from '../../components/IconButton';

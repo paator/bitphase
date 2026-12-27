@@ -68,10 +68,11 @@ em++ ${EMPP_ARGS} \
  	-Iexternal/ymfm/src \
  	external/chip_output_resampler/chip_output_resampler.c \
  	external/ymfm/ymfm_bitphase.cpp \
+ 	external/ymfm/ymfm_opll_voices.cpp \
 	external/ymfm/src/ymfm_adpcm.cpp \
 	external/ymfm/src/ymfm_opl.cpp \
 	external/ymfm/src/ymfm_opm.cpp \
 	external/ymfm/src/ymfm_opn.cpp \
 	external/ymfm/src/ymfm_pcm.cpp \
     -o public/ymfm/ymfm.wasm \
-    -s EXPORTED_FUNCTIONS='["_ymfm_create", "_ymfm_delete", "_ymfm_get_num_outputs", "_ymfm_get_sample_rate", "_ymfm_set_external_memory", "_ymfm_write", "_ymfm_read", "_ymfm_generate", "_chip_output_resampler_create", "_chip_output_resampler_destroy", "_chip_output_resampler_configure", "_chip_output_resampler_reset", "_chip_output_resampler_samples_for_frame", "_chip_output_resampler_process_frame", "_chip_output_resampler_source", "_chip_output_resampler_output", "_chip_output_resampler_max_source", "_malloc", "_free"]'
+    -s EXPORTED_FUNCTIONS='["_ymfm_create", "_ymfm_delete", "_ymfm_get_num_outputs", "_ymfm_get_sample_rate", "_ymfm_set_external_memory", "_ymfm_write", "_ymfm_read", "_ymfm_generate", "_ymfm_reset", "_chip_output_resampler_create", "_chip_output_resampler_destroy", "_chip_output_resampler_configure", "_chip_output_resampler_reset", "_chip_output_resampler_samples_for_frame", "_chip_output_resampler_process_frame", "_chip_output_resampler_source", "_chip_output_resampler_output", "_chip_output_resampler_max_source", "_malloc", "_free"]'
