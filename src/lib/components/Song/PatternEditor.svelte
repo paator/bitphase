@@ -111,6 +111,7 @@
 	import type { UserScript } from '../../services/user-scripts/types';
 	import { PatternTemplateParser } from '../../services/pattern/editing/pattern-template-parsing';
 	import { ContextMenu } from '../Menu';
+	import Modal from '../Modal/Modal.svelte';
 	import InstrumentMacroHoverTooltip from '../Instruments/InstrumentMacroHoverTooltip.svelte';
 	import {
 		patternFieldTooltip,
@@ -207,6 +208,7 @@
 
 	let contextMenuPosition = $state<{ x: number; y: number } | null>(null);
 	let channelContextMenuPosition = $state<{ x: number; y: number } | null>(null);
+	let touchChannelMenu = $state(false);
 	let channelContextMenuHwIndex = $state<number>(-1);
 	let channelContextMenuVirtualIndex = $state<number>(-1);
 	const editContextMenuItems = $derived(buildEditMenuItems());
@@ -1955,6 +1957,7 @@
 	const touchGestures = gridTouchGestures({
 		rowHeight: () => lineHeight,
 		onScroll: moveRow,
+		onLongPress: (position) => openChannelMenu(position, true),
 		onSelectStart: startTouchSelection,
 		onSelectMove: moveTouchSelection,
 		onSelectEnd: endTouchSelection
@@ -2503,47 +2506,37 @@
 		draw();
 	}
 
+	function openChannelMenu({ clientX, clientY }: PointerPosition, touch: boolean): boolean {
+		if (!canvas || !renderer || !currentPattern) return false;
+		const rect = canvas.getBoundingClientRect();
+		const y = clientY - rect.top;
+		if (y < 0 || y > lineHeight) return false;
+
+		const header = getHeaderRowContext(currentPattern);
+		if (!header) return false;
+		const x = clientX - rect.left;
+		const positions = renderer.calculateChannelPositions(header.rowString);
+		const index = positions.findIndex(
+			(left, i) => x >= left && x < (positions[i + 1] ?? canvasWidth)
+		);
+		if (index < 0) return false;
+		channelContextMenuHwIndex = getHardwareChannelIndex(
+			index,
+			schema.channelLabels,
+			projectStore.songs[songIndex]?.virtualChannelMap ?? {}
+		);
+		channelContextMenuVirtualIndex = index;
+		touchChannelMenu = touch;
+		channelContextMenuPosition = touch ? null : { x: clientX, y: clientY };
+		return true;
+	}
+
 	function handleContextMenu(event: MouseEvent): void {
 		event.preventDefault();
-		// A long press selects by touch, and Android also reports it as a right click.
-		if (isSelecting) return;
-
-		if (!canvas || !renderer) {
-			contextMenuPosition = { x: event.clientX, y: event.clientY };
-			return;
-		}
-
-		const rect = canvas.getBoundingClientRect();
-		const y = event.clientY - rect.top;
-		const x = event.clientX - rect.left;
-
-		if (y <= lineHeight && currentPattern) {
-			const patternToRender = findOrCreatePattern(currentPattern.id);
-			const header = getHeaderRowContext(patternToRender);
-			if (header) {
-				const channelPositions = renderer.calculateChannelPositions(header.rowString);
-				const song = projectStore.songs[songIndex];
-				const hwLabels = schema.channelLabels;
-
-				for (let i = 0; i < channelPositions.length; i++) {
-					const channelStart = channelPositions[i];
-					const channelEnd =
-						i < channelPositions.length - 1 ? channelPositions[i + 1] : canvasWidth;
-					if (x >= channelStart && x < channelEnd) {
-						const hwIndex = getHardwareChannelIndex(
-							i,
-							hwLabels,
-							song?.virtualChannelMap ?? {}
-						);
-						channelContextMenuHwIndex = hwIndex;
-						channelContextMenuVirtualIndex = i;
-						channelContextMenuPosition = { x: event.clientX, y: event.clientY };
-						return;
-					}
-				}
-			}
-		}
-
+		// Android may also send a contextmenu event for the same hold.
+		if (isSelecting || touchChannelMenu) return;
+		const touch = 'pointerType' in event && event.pointerType === 'touch';
+		if (openChannelMenu(event, touch)) return;
 		contextMenuPosition = { x: event.clientX, y: event.clientY };
 	}
 
@@ -2552,6 +2545,7 @@
 	}
 
 	function closeChannelContextMenu(): void {
+		touchChannelMenu = false;
 		channelContextMenuPosition = null;
 	}
 
@@ -3665,3 +3659,33 @@
 			onClose={closeChannelContextMenu} />
 	</div>
 </div>
+
+{#if touchChannelMenu}
+	{@const label = projectStore.songs[songIndex]?.getEffectiveChannelLabels()[channelContextMenuVirtualIndex]}
+	<Modal onClose={closeChannelContextMenu}>
+		<div class="w-80 max-w-full overflow-y-auto overscroll-contain text-sm text-[var(--color-app-text-primary)]">
+			<h2 class="px-4 py-3 font-semibold">Channel {label}</h2>
+			{#each getChannelContextMenuItems() as item (item.action)}
+				<button
+					type="button"
+					class={[
+						'block min-h-12 w-full border-t border-[var(--color-app-border)] px-4 py-2 text-left active:bg-[var(--color-app-surface-hover)] disabled:opacity-40',
+						item.action === 'remove_virtual_channel' && 'text-[var(--color-pattern-note-off)]'
+					]}
+					disabled={typeof item.disabled === 'function' ? item.disabled() : item.disabled}
+					onclick={() => item.action && handleChannelContextMenuAction({ action: item.action })}>
+					{item.label}
+				</button>
+			{/each}
+			{#if playbackStore.isPlaying && supportsVirtualChannels()}
+				<p class="px-4 py-2 text-xs text-[var(--color-app-text-muted)]">
+					Pause playback to edit virtual channels.
+				</p>
+			{/if}
+			<button
+				type="button"
+				class="min-h-12 w-full border-t border-[var(--color-app-border)] bg-[var(--color-app-surface-secondary)]"
+				onclick={closeChannelContextMenu}>Cancel</button>
+		</div>
+	</Modal>
+{/if}

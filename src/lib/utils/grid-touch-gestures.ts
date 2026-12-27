@@ -9,6 +9,8 @@ export interface GridTouchHandlers {
 	rowHeight: () => number;
 	/** Gets the number of rows to move the cursor. */
 	onScroll: (rows: number) => void;
+	/** Return true to consume the hold without starting a selection or a tap. */
+	onLongPress?: (position: PointerPosition) => boolean;
 	/** A long press. Return false if nothing can be selected there. */
 	onSelectStart: (position: PointerPosition) => boolean;
 	onSelectMove: (position: PointerPosition) => void;
@@ -30,7 +32,7 @@ const FLING_FRICTION_MS = 325;
  */
 export function gridTouchGestures(handlers: GridTouchHandlers) {
 	return (element: HTMLElement): (() => void) => {
-		let mode: 'idle' | 'pressing' | 'scrolling' | 'selecting' = 'idle';
+		let mode: 'idle' | 'pressing' | 'scrolling' | 'selecting' | 'consumed' = 'idle';
 		const along = ({ clientX, clientY }: PointerPosition) =>
 			handlers.axis === 'x' ? clientX : clientY;
 		let start: PointerPosition = { clientX: 0, clientY: 0 };
@@ -83,7 +85,8 @@ export function gridTouchGestures(handlers: GridTouchHandlers) {
 			leftover = 0;
 			mode = 'pressing';
 			pressTimer = window.setTimeout(() => {
-				if (handlers.onSelectStart(start)) mode = 'selecting';
+				if (handlers.onLongPress?.(start)) mode = 'consumed';
+				else if (handlers.onSelectStart(start)) mode = 'selecting';
 			}, LONG_PRESS_MS);
 		}
 
@@ -100,6 +103,7 @@ export function gridTouchGestures(handlers: GridTouchHandlers) {
 				if (mode === 'idle') return;
 			}
 			if (event.cancelable) event.preventDefault();
+			if (mode === 'consumed') return;
 			if (mode === 'selecting') {
 				handlers.onSelectMove({ clientX, clientY });
 				return;
@@ -116,7 +120,7 @@ export function gridTouchGestures(handlers: GridTouchHandlers) {
 		function handleEnd(event: TouchEvent): void {
 			const ended = mode;
 			stop();
-			if (ended !== 'scrolling' && ended !== 'selecting') return;
+			if (ended !== 'scrolling' && ended !== 'selecting' && ended !== 'consumed') return;
 			if (event.cancelable) event.preventDefault();
 			const rested = event.timeStamp - lastTime > FLING_MAX_REST_MS;
 			if (ended === 'scrolling' && !rested && Math.abs(speed) > FLING_MIN_SPEED) fling();

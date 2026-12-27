@@ -173,7 +173,7 @@ In AY, paste can also convert between a **note** and the **Env** period when tho
 
 - Click a **channel header** (A, B, C, ...) to mute or unmute that track.
 - `F8` solos the channel under the cursor. Press again (or use unmute all) when you want the full mix back.
-- Right-click a channel header for **Play solo**, **Unmute all**, and virtual-channel options.
+- Right-click a channel header or press and hold it on a touchscreen for **Play solo**, **Unmute all**, and virtual-channel options. Pause playback to add or remove a virtual channel or change its role. Virtual channels are unavailable in PT3 mode.
 
 **Virtual channels** let several editor tracks share one hardware voice - for example `A1` and `A2` both feed hardware channel A. That is useful for dense writing without inventing extra chip channels. Add or remove them from the channel header menu. The leftmost virtual channel takes priority over what's playing - if silent, it enables virtual channels on the right.
 

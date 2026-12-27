@@ -14,6 +14,7 @@ function setUp(canSelect = true, axis?: 'x' | 'y') {
 		axis,
 		rowHeight: () => ROW_HEIGHT,
 		onScroll: vi.fn(),
+		onLongPress: vi.fn(() => false),
 		onSelectStart: vi.fn(() => canSelect),
 		onSelectMove: vi.fn(),
 		onSelectEnd: vi.fn()
@@ -77,6 +78,36 @@ describe('gridTouchGestures', () => {
 		expect(send('touchmove', [[90, 205]]).preventDefault).not.toHaveBeenCalled();
 		send('touchmove', [[90, 100]]);
 		expect(handlers.onScroll).not.toHaveBeenCalled();
+	});
+
+	it('consumes a header hold without muting, selecting or scrolling on release', () => {
+		const { handlers, send } = setUp();
+		handlers.onLongPress.mockReturnValue(true);
+		send('touchstart', [[80, 8]]);
+		vi.advanceTimersByTime(500);
+		send('touchmove', [[80, 70]]);
+		const end = send('touchend', []);
+
+		expect(handlers.onLongPress).toHaveBeenCalledExactlyOnceWith({ clientX: 80, clientY: 8 });
+		expect(handlers.onSelectStart).not.toHaveBeenCalled();
+		expect(handlers.onSelectMove).not.toHaveBeenCalled();
+		expect(handlers.onSelectEnd).not.toHaveBeenCalled();
+		expect(handlers.onScroll).not.toHaveBeenCalled();
+		expect(end.preventDefault).toHaveBeenCalled();
+
+		send('touchstart', [[80, 8]]);
+		expect(send('touchend', []).preventDefault).not.toHaveBeenCalled();
+	});
+
+	it('cancels the header hold for taps, swipes and interrupted touches', () => {
+		const { handlers, send } = setUp();
+		handlers.onLongPress.mockReturnValue(true);
+		for (const type of ['touchend', 'touchcancel', 'touchmove']) {
+			send('touchstart', [[80, 8]]);
+			send(type, type === 'touchmove' ? [[120, 8]] : []);
+			vi.advanceTimersByTime(500);
+		}
+		expect(handlers.onLongPress).not.toHaveBeenCalled();
 	});
 
 	it('selects after a long press', () => {

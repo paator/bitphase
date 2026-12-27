@@ -17,6 +17,14 @@
 				</dd>
 			</div>
 			<div>
+				<dt>Channels</dt>
+				<dd>
+					Tap a channel name to mute or unmute it. Hold it to play solo or unmute all.
+					Pause playback and hold a channel name to add or remove virtual channels or
+					assign roles where supported. PT3 mode has no virtual channels.
+				</dd>
+			</div>
+			<div>
 				<dt>Order</dt>
 				<dd>
 					Swipe the number strip to browse. Tap a position to jump there. Hold and drag to
