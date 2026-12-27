@@ -123,7 +123,7 @@
 						type="button"
 						aria-label="Previous patch"
 						title="Previous patch"
-						class="cursor-pointer rounded border border-[var(--color-app-border)] px-2 py-1 text-xs text-[var(--color-app-text-secondary)] hover:bg-[var(--color-app-surface-hover)]"
+						class="cursor-pointer rounded border border-[var(--color-app-border)] px-2 py-1 text-xs pointer-coarse:h-9 pointer-coarse:w-9 text-[var(--color-app-text-secondary)] hover:bg-[var(--color-app-surface-hover)]"
 						onclick={() => stepPatch(-1)}>‹</button>
 					<NativeSelect
 						id="opll-patch"
@@ -137,7 +137,7 @@
 						type="button"
 						aria-label="Next patch"
 						title="Next patch"
-						class="cursor-pointer rounded border border-[var(--color-app-border)] px-2 py-1 text-xs text-[var(--color-app-text-secondary)] hover:bg-[var(--color-app-surface-hover)]"
+						class="cursor-pointer rounded border border-[var(--color-app-border)] px-2 py-1 text-xs pointer-coarse:h-9 pointer-coarse:w-9 text-[var(--color-app-text-secondary)] hover:bg-[var(--color-app-surface-hover)]"
 						onclick={() => stepPatch(1)}>›</button>
 				</div>
 				<label

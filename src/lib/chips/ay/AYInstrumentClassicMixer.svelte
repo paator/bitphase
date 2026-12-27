@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { viewModeStore } from '../../stores/view-mode.svelte';
+	import AYClassicPhoneTable from './AYClassicPhoneTable.svelte';
 	import type { Instrument } from '../../models/song';
 	import IconCarbonVolumeUp from '~icons/carbon/volume-up';
 	import IconCarbonArrowsVertical from '~icons/carbon/arrows-vertical';
@@ -32,6 +34,7 @@
 	import { CommitNumericInput } from '../../components/CommitNumericInput';
 	import { keybindingsStore } from '../../stores/keybindings.svelte';
 	import { ShortcutString } from '../../utils/shortcut-string';
+	import { touchPaint } from '../../utils/touch-paint';
 	import {
 		ACTION_INCREMENT_VALUE,
 		ACTION_DECREMENT_VALUE,
@@ -201,7 +204,7 @@
 					inputEl.closest('tr')?.nextElementSibling as HTMLTableRowElement | null,
 					inputEl
 				);
-			} else if (nextIndex === mixerSync.rows.length) {
+			} else if (nextIndex === mixerSync.rows.length && nextIndex < maxRows) {
 				mixerSync.addRow(() => coerceMixerRow(createDefaultAyMixerRow()));
 				setTimeout(() => {
 					focusRowEditorInputInRow(
@@ -274,11 +277,162 @@
 		container.addEventListener('keydown', handleKeyDown);
 		return () => container.removeEventListener('keydown', handleKeyDown);
 	});
+	const phonePanels = $derived(
+		pt3Mode ? ['Mix', 'Offsets', 'Volume'] : ['Mix', 'Offsets', 'Envelope', 'Volume']
+	);
+	let panel = $state('Mix');
+	const activePanel = $derived(phonePanels.includes(panel) ? panel : 'Mix');
+	const maxRows = $derived(pt3Mode ? MAX_PT3_INSTRUMENT_STEPS : ROW_EDITOR_MAX_ROWS);
+	const offsetFields = [
+		['toneAdd', 'toneAccumulation', 'Tone'],
+		['noiseAdd', 'noiseAccumulation', 'Noise'],
+		['envelopeAdd', 'envelopeAccumulation', 'Env']
+	] as const;
 </script>
 
+{#snippet toggle(index: number, field: BooleanInstrumentField, title: string, accumulate = false)}
+	<BooleanPaintableCell
+		active={mixerSync.rows[index][field]}
+		selected={false}
+		{title}
+		display={accumulate ? '↑' : '✓'}
+		variant={accumulate ? 'accent' : 'boolean'}
+		onPaintBegin={() =>
+			booleanDrag.begin(
+				() => mixerSync.rows[index][field],
+				(value) => updateBooleanRow(index, field, value)
+			)}
+		onPaintOver={() =>
+			booleanDrag.dragOver((value) => updateBooleanRow(index, field, value))} />
+{/snippet}
+
+{#snippet numberCell(index: number, field: (typeof numericFields)[number]['key'], label: string)}
+	{@const limits = numericFields.find((item) => item.key === field)!}
+	<td>
+		<CommitNumericInput
+			ariaLabel={`${label}, row ${formatRowEditorNumber(index, asHex)}`}
+			value={mixerSync.rows[index][field]}
+			{asHex}
+			min={limits.min}
+			max={limits.max}
+			maxDigits={asHex && limits.max === 15 ? 1 : undefined}
+			class={compactTableInputClass()}
+			onkeydown={(e) => handleNumericKeyDown(index, e)}
+			onValueChange={(v) => updateRow(index, field, v)} />
+	</td>
+{/snippet}
+
+{#if viewModeStore.showsPhoneView}
+	<div
+		class="sticky top-0 z-20 mt-2 flex gap-1 bg-[var(--color-app-surface)]"
+		role="group"
+		aria-label="Mixer columns">
+		{#each phonePanels as id (id)}
+			<button
+				type="button"
+				aria-pressed={activePanel === id}
+				class={[
+					'h-10 min-w-0 flex-1 rounded text-xs',
+					activePanel === id
+						? 'bg-[var(--color-app-primary)] text-[var(--color-app-on-primary)]'
+						: 'bg-[var(--color-app-surface-secondary)] text-[var(--color-app-text-secondary)]'
+				]}
+				onclick={() => (panel = id)}>{id}</button>
+		{/each}
+	</div>
+	{#key instrument.id}
+		<AYClassicPhoneTable
+			count={mixerSync.rows.length}
+			loop={mixerSync.loopRow}
+			{asHex}
+			{maxRows}
+			columns={activePanel === 'Volume' ? 16 : activePanel === 'Offsets' ? 6 : 5}
+			setLoop={(index) => mixerSync.setLoop(index)}
+			resize={(count) =>
+				mixerSync.setRowCount(
+					count,
+					() => coerceMixerRow(createDefaultAyMixerRow()),
+					maxRows
+				)}
+			remove={(index) => mixerSync.removeRow(index)}>
+			{#snippet headings()}
+				{#if activePanel === 'Mix'}
+					<th>Tone</th><th>Noise</th><th>Env</th><th>Vol</th><th>Slide</th>
+				{:else if activePanel === 'Offsets'}
+					{#each offsetFields as [field, , label] (field)}
+						<th>{label} ±</th><th class="w-9" aria-label={label + ' accumulation'}
+							>↑</th>
+					{/each}
+				{:else if activePanel === 'Envelope'}
+					<th>Env</th><th>Shape</th><th>Retrig</th><th>Env ±</th><th
+						class="w-9"
+						aria-label="Envelope accumulation">↑</th>
+				{:else}
+					{#each VOLUME_VALUES as value (value)}
+						<th class="text-[10px]">{formatRowEditorNumber(value, asHex)}</th>
+					{/each}
+				{/if}
+			{/snippet}
+			{#snippet cells(index)}
+				{@const row = mixerSync.rows[index]}
+				{#if activePanel === 'Mix'}
+					{@render toggle(index, 'tone', 'Tone')}
+					{@render toggle(index, 'noise', 'Noise')}
+					{@render toggle(index, 'envelope', 'Envelope')}
+					{@render numberCell(index, 'volume', 'Volume')}
+					<td>
+						<button
+							type="button"
+							class={[
+								'h-10 w-full rounded',
+								row.amplitudeSliding &&
+									(row.amplitudeSlideUp
+										? 'instrument-cell-boolean-on'
+										: 'instrument-cell-slide-negative')
+							]}
+							aria-label={`Volume slide, ${row.amplitudeSliding ? (row.amplitudeSlideUp ? 'up' : 'down') : 'off'}`}
+							onclick={() => cycleAmplitudeSlide(index)}
+							>{row.amplitudeSliding
+								? row.amplitudeSlideUp
+									? '↑'
+									: '↓'
+								: '–'}</button>
+					</td>
+				{:else if activePanel === 'Offsets'}
+					{#each offsetFields as [field, accumulation, label] (field)}
+						{@render numberCell(index, field, label + ' offset')}
+						{@render toggle(index, accumulation, label + ' accumulation', true)}
+					{/each}
+				{:else if activePanel === 'Envelope'}
+					{@render toggle(index, 'envelope', 'Envelope')}
+					{@render numberCell(index, 'envelopeShape', 'Envelope shape')}
+					{@render toggle(index, 'retriggerEnvelope', 'Retrigger envelope')}
+					{@render numberCell(index, 'envelopeAdd', 'Envelope offset')}
+					{@render toggle(index, 'envelopeAccumulation', 'Envelope accumulation', true)}
+				{:else}
+					{#each VOLUME_VALUES as value (value)}
+						<PaintableValueGridCell
+							{index}
+							{value}
+							currentValue={row.volume}
+							selected={false}
+							formatValue={(v) => formatRowEditorNumber(v, asHex)}
+							onPaintBegin={() =>
+								volumeDrag.begin(value, (v) => updateRow(index, 'volume', v))}
+							onPaintOver={() =>
+								volumeDrag.dragOverWithValue(value, (v) =>
+									updateRow(index, 'volume', v)
+								)} />
+					{/each}
+				{/if}
+			{/snippet}
+		</AYClassicPhoneTable>
+	{/key}
+{:else}
 <div
 	class="mt-3 flex items-start gap-2 overflow-x-auto outline-none focus:outline-none"
 	bind:this={editorContainerRef}
+	{@attach touchPaint}
 	tabindex="-1">
 	<div class="relative flex flex-col">
 		<LoopMarkerOverlay style={loopMarker.style} />
@@ -693,3 +847,4 @@
 		</table>
 	{/if}
 </div>
+{/if}

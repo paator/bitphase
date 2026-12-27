@@ -71,7 +71,7 @@
 
 {#if visible}
 	{#if setting.type === 'text'}
-		<Input bind:value={value as string} {maxlength} {disabled} />
+		<Input class="phone:text-xs" bind:value={value as string} {maxlength} {disabled} />
 	{:else if setting.type === 'toggle' && setting.options}
 		<button
 			type="button"

@@ -34,6 +34,8 @@ export interface SettingsItem {
 	max?: number;
 	step?: number;
 	options?: { value: string; label: string }[];
+	/** The phone view has no use for it, so it is not offered there. */
+	fullEditorOnly?: boolean;
 }
 
 export interface SettingsTabState {

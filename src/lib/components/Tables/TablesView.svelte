@@ -5,6 +5,8 @@
 	import IconCarbonHexagonSolid from '~icons/carbon/hexagon-solid';
 	import IconCarbonHexagonOutline from '~icons/carbon/hexagon-outline';
 	import IconCarbonDataTable from '~icons/carbon/data-table';
+	import IconCarbonCopy from '~icons/carbon/copy';
+	import IconCarbonTrashCan from '~icons/carbon/trash-can';
 	import IconCarbonAdd from '~icons/carbon/add';
 	import IconCarbonMaximize from '~icons/carbon/maximize';
 	import IconCarbonMinimize from '~icons/carbon/minimize';
@@ -17,7 +19,7 @@
 	import { ListResizeDivider } from '../ListResizeDivider';
 	import { downloadJson, pickFileAsText } from '../../utils/file-download';
 	import EditableIdField from '../EditableIdField/EditableIdField.svelte';
-	import { getContext, tick, untrack } from 'svelte';
+	import { getContext, tick, untrack, type ComponentProps } from 'svelte';
 	import type { AudioService } from '../../services/audio/audio-service';
 	import {
 		getNextAvailableTableId,
@@ -47,10 +49,15 @@
 
 	let {
 		isExpanded = $bindable(false),
+		canExpand = true,
+		extraActions = [],
 		activeEditorIndex = 0,
 		onSelectSong
 	}: {
 		isExpanded: boolean;
+		canExpand?: boolean;
+		/** More buttons for the header. */
+		extraActions?: ComponentProps<typeof Card>['actions'];
 		activeEditorIndex?: number;
 		onSelectSong?: (songIndex: number) => void;
 	} = $props();
@@ -385,18 +392,23 @@
 	const expandIcon = $derived(isExpanded ? IconCarbonMinimize : IconCarbonMaximize);
 
 	const cardActions = $derived([
+		...extraActions,
 		{
 			label: 'Hex',
 			icon: hexIcon,
 			onClick: () => settingsStore.set('hexNumerals', !asHex),
 			class: asHex ? 'text-[var(--color-app-primary)]' : ''
 		},
-		{
-			label: isExpanded ? 'Collapse panel' : 'Expand panel',
-			icon: expandIcon,
-			onClick: () => (isExpanded = !isExpanded),
-			class: ''
-		}
+		...(canExpand
+			? [
+					{
+						label: isExpanded ? 'Collapse panel' : 'Expand panel',
+						icon: expandIcon,
+						onClick: () => (isExpanded = !isExpanded),
+						class: ''
+					}
+				]
+			: [])
 	]);
 </script>
 
@@ -406,7 +418,7 @@
 		icon={IconCarbonDataTable}
 		fullHeight={true}
 		actions={cardActions}
-		class="flex flex-col">
+		class="phone:overflow-y-auto flex flex-col">
 		{#snippet children()}
 			<SongBankTabs activeSongIndex={activeEditorIndex} onSelect={onSelectSong} />
 			<div
@@ -467,7 +479,7 @@
 					{/each}
 				</div>
 				<div
-					class="flex shrink-0 items-center gap-2 border-t border-[var(--color-app-border)] px-2 py-1.5">
+					class="phone:gap-1 phone:px-1 flex shrink-0 items-center gap-2 overflow-x-auto border-t border-[var(--color-app-border)] px-2 py-1.5 pointer-coarse:py-0">
 					<ToolbarButton
 						icon={IconCarbonAdd}
 						label="Add"
@@ -478,6 +490,18 @@
 								? 'Maximum 15 ornaments per AY (1–F)'
 								: 'Maximum 35 tables'
 							: `Add new ${term}`} />
+					<ToolbarButton
+						class="hidden pointer-coarse:flex"
+						icon={IconCarbonCopy}
+						label="Copy"
+						onclick={() => void copyTable(selectedTableIndex)}
+						disabled={tables.length === 0 || tables.length >= maxTables} />
+					<ToolbarButton
+						class="hidden pointer-coarse:flex"
+						icon={IconCarbonTrashCan}
+						label="Delete"
+						onclick={() => removeTable(selectedTableIndex)}
+						disabled={tables.length <= 1} />
 					<ToolbarButton
 						icon={IconCarbonSave}
 						label="Save"
@@ -496,9 +520,10 @@
 			<ListResizeDivider
 				isResizing={tableListResize.isResizing}
 				label="Drag to resize {term} list"
-				onmousedown={tableListResize.beginResize} />
+				onpointerdown={tableListResize.beginResize} />
 
-			<div class="min-h-0 flex-1 overflow-auto p-4">
+			<div
+				class="phone:flex-none phone:overflow-visible phone:p-2 min-h-0 flex-1 overflow-auto p-4">
 				{#if tables[selectedTableIndex]}
 					{#key `${tables[selectedTableIndex].songIndex ?? ''}:${tables[selectedTableIndex].id}`}
 						<TableEditor

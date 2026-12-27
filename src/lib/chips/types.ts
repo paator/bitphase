@@ -26,6 +26,8 @@ export interface ChipNewSongOption {
 export interface Chip {
 	type: string;
 	name: string;
+	/** Used instead of the name where space is tight */
+	shortName?: string;
 	newSong: ChipNewSongOption;
 	wasmUrl: string;
 	audioSlotKind: string;

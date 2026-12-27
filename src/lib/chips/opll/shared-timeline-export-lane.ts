@@ -48,7 +48,7 @@ async function loadExportResources(
 		| OpllExportResources
 		| undefined;
 	if (cached) return cached;
-	onProgress?.(0, 'Loading OPLL (WIP) emulator...');
+	onProgress?.(0, 'Loading YM2413 (MSX-MUSIC/FM-PAC, WIP) emulator...');
 	const [modules, { OpllSoundEngine }, { opllWasmImports }, wasmBuffer] = await Promise.all([
 		loadOpllRuntimeModules((path) => loader.loadModule(path)),
 		loader.loadModule<Pick<OpllExportResources, 'OpllSoundEngine'>>('opll/opll-engine.js'),

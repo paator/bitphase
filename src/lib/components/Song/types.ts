@@ -1,9 +1,3 @@
-import type { SequencePosition } from '../../services/playback/sequence-clock';
-
-export interface LanePosition extends SequencePosition {
-	songIndex: number;
-}
-
 export const PATTERN_EDITOR_CONSTANTS = {
 	FONT_SIZE: 14,
 	LINE_HEIGHT_MULTIPLIER: 1.5,
@@ -14,3 +8,12 @@ export const PATTERN_EDITOR_CONSTANTS = {
 	CANVAS_TOP_MARGIN: 65,
 	ROWS_PER_PAGE: 16
 };
+
+export interface PatternEditorCursor {
+	column: number;
+	fieldKey: string | null;
+	/** -1 for a field that all channels share. */
+	channelIndex: number;
+	/** The character of the field under the cursor. */
+	charOffset: number;
+}

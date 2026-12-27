@@ -12,12 +12,15 @@ export interface PatternOrderRenderOptions extends Omit<BaseRenderOptions, 'colo
 	cellWidth: number;
 	cellHeight: number;
 	padding: number;
+	/** Positions run from left to right, as a flat strip without cell borders. */
+	horizontal?: boolean;
 }
 
 export interface PatternCell {
 	pattern: Pattern | undefined;
 	patternId: number;
-	y: number;
+	/** The middle of the cell along the list. */
+	center: number;
 	isSelected: boolean;
 	isHovered: boolean;
 	isEditing: boolean;
@@ -28,9 +31,20 @@ export interface PatternCell {
 	isLoopMarker?: boolean;
 	isMissingPattern?: boolean;
 	isDimmed?: boolean;
+	/** The list takes the input, and this is where it goes. */
+	isFocused?: boolean;
+}
+
+interface CellRect {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
 }
 
 const DIMMED_TEXT_ALPHA = 0.5;
+/** Keeps the marker of the current position beside its cell. */
+const MAX_MARKER_FONT_SIZE = 14;
 const CONTRAST_DARK = '#1a1a1a';
 const CONTRAST_LIGHT = '#f5f5f5';
 
@@ -53,6 +67,7 @@ export class PatternOrderRenderer extends BaseCanvasRenderer {
 	private cellWidth: number;
 	private cellHeight: number;
 	private padding: number;
+	private horizontal: boolean;
 	private orderColors: ReturnType<typeof getPatternOrderColors>;
 
 	constructor(options: PatternOrderRenderOptions) {
@@ -64,6 +79,7 @@ export class PatternOrderRenderer extends BaseCanvasRenderer {
 		this.cellWidth = options.cellWidth;
 		this.cellHeight = options.cellHeight;
 		this.padding = options.padding;
+		this.horizontal = options.horizontal ?? false;
 		this.orderColors = options.colors;
 	}
 
@@ -77,7 +93,7 @@ export class PatternOrderRenderer extends BaseCanvasRenderer {
 	}
 
 	drawPatternCell(cell: PatternCell): void {
-		const cellY = cell.y - this.cellHeight / 2;
+		const rect = this.cellRect(cell);
 		const isEmpty = cell.isMissingPattern === true;
 
 		if (cell.isDragging) {
@@ -85,10 +101,10 @@ export class PatternOrderRenderer extends BaseCanvasRenderer {
 			this.ctx.globalAlpha = 0.4;
 		}
 
-		this.drawCellBackground(cell, cellY);
-		this.drawCellLoopMarkerAccent(cell, cellY);
-		this.drawCellText(cell, isEmpty);
-		this.drawCellEditingIndicator(cell, cellY);
+		this.drawCellBackground(cell, rect);
+		this.drawCellLoopMarkerAccent(cell, rect);
+		this.drawCellText(cell, rect, isEmpty);
+		this.drawCellEditingIndicator(cell, rect);
 		this.drawCellSelectionIndicator(cell);
 
 		if (cell.isDragging) {
@@ -96,61 +112,35 @@ export class PatternOrderRenderer extends BaseCanvasRenderer {
 		}
 	}
 
-	private drawCellBackground(cell: PatternCell, cellY: number): void {
+	private cellRect({ center }: PatternCell): CellRect {
+		const size = { width: this.cellWidth, height: this.cellHeight };
+		return this.horizontal
+			? { x: center - this.cellWidth / 2, y: 0, ...size }
+			: { x: this.padding, y: center - this.cellHeight / 2, ...size };
+	}
+
+	private drawCellBackground(cell: PatternCell, { x, y, width, height }: CellRect): void {
 		const customColor = cell.orderIndexColor
 			? parseHexColor(cell.orderIndexColor) ?? undefined
 			: undefined;
-		let fillColor: string;
-		if (cell.isSelected) {
-			fillColor = customColor ?? this.orderColors.orderSelected;
-			this.fillRect(
-				this.padding,
-				cellY,
-				this.cellWidth,
-				this.cellHeight,
-				fillColor
-			);
-			this.strokeRectPixelPerfect(
-				this.padding,
-				cellY,
-				this.cellWidth,
-				this.cellHeight,
-				this.orderColors.orderBorder
-			);
-		} else if (cell.isHovered) {
-			fillColor = customColor ?? this.orderColors.orderHovered;
-			this.fillRect(
-				this.padding,
-				cellY,
-				this.cellWidth,
-				this.cellHeight,
-				fillColor
-			);
-			this.strokeRectPixelPerfect(
-				this.padding,
-				cellY,
-				this.cellWidth,
-				this.cellHeight,
-				this.orderColors.orderBorder
-			);
-		} else {
-			fillColor =
-				customColor ??
-				(cell.index % 2 === 0
-					? this.orderColors.orderBg
-					: this.orderColors.orderAlternate);
-			this.fillRect(this.padding, cellY, this.cellWidth, this.cellHeight, fillColor);
-			this.strokeRectPixelPerfect(
-				this.padding,
-				cellY,
-				this.cellWidth,
-				this.cellHeight,
-				this.orderColors.orderBorder
-			);
+		const { orderSelected, orderHovered, orderBg, orderAlternate, orderBorder, orderText } =
+			this.orderColors;
+		const stateColor = cell.isSelected
+			? orderSelected
+			: cell.isHovered
+				? orderHovered
+				: cell.index % 2 === 0
+					? orderBg
+					: orderAlternate;
+		this.fillRect(x, y, width, height, customColor ?? stateColor);
+		if (!this.horizontal) {
+			this.strokeRectPixelPerfect(x, y, width, height, orderBorder);
+		} else if (cell.isSelected) {
+			this.strokeRectPixelPerfect(x, y, width, height, cell.isFocused ? orderText : orderBorder);
 		}
 	}
 
-	private drawCellText(cell: PatternCell, isEmpty: boolean): void {
+	private drawCellText(cell: PatternCell, rect: CellRect, isEmpty: boolean): void {
 		let patternText: string;
 		if (cell.isEditing) {
 			patternText =
@@ -174,20 +164,25 @@ export class PatternOrderRenderer extends BaseCanvasRenderer {
 		if (cell.isDimmed) this.ctx.globalAlpha *= DIMMED_TEXT_ALPHA;
 		this.setTextAlign('center');
 		this.setTextBaseline('middle');
-		this.fillText(patternText, this.padding + this.cellWidth / 2, cell.y, textColor);
+		this.fillText(
+			patternText,
+			rect.x + rect.width / 2,
+			rect.y + rect.height / 2,
+			textColor
+		);
 		this.restore();
 	}
 
-	private drawCellEditingIndicator(cell: PatternCell, cellY: number): void {
+	private drawCellEditingIndicator(cell: PatternCell, rect: CellRect): void {
 		if (!cell.isEditing) return;
 
 		this.save();
 		const borderColor = this.orderColors.orderBorder;
 		this.strokeRect(
-			this.padding + 1,
-			cellY + 1,
-			this.cellWidth - 2,
-			this.cellHeight - 2,
+			rect.x + 1,
+			rect.y + 1,
+			rect.width - 2,
+			rect.height - 2,
 			borderColor,
 			2
 		);
@@ -198,8 +193,8 @@ export class PatternOrderRenderer extends BaseCanvasRenderer {
 				: cell.editingValue.padStart(2, '0');
 		const textWidth = this.measureText(patternText);
 		const charWidth = textWidth / 2;
-		const underlineY = cell.y + this.fontSize / 2 + 2;
-		const centerX = this.padding + this.cellWidth / 2;
+		const underlineY = rect.y + rect.height / 2 + this.fontSize / 2 + 2;
+		const centerX = rect.x + rect.width / 2;
 		const underlineX = centerX - charWidth;
 
 		const underlineColor = cell.orderIndexColor
@@ -218,15 +213,16 @@ export class PatternOrderRenderer extends BaseCanvasRenderer {
 		if (!cell.isSelected || this.padding === 0) return;
 
 		this.save();
+		this.setFont(`${Math.min(this.fontSize, MAX_MARKER_FONT_SIZE)}px ${this.fonts.mono}`);
 		this.setTextAlign('left');
 		this.setTextBaseline('middle');
-		this.fillText('►', 2, cell.y, this.orderColors.orderText);
+		this.fillText('►', 2, cell.center, this.orderColors.orderText);
 		this.restore();
 		this.setTextAlign('center');
 		this.setTextBaseline('middle');
 	}
 
-	private drawCellLoopMarkerAccent(cell: PatternCell, cellY: number): void {
+	private drawCellLoopMarkerAccent(cell: PatternCell, rect: CellRect): void {
 		if (!cell.isLoopMarker) return;
 
 		const markerColor = cell.orderIndexColor
@@ -234,17 +230,23 @@ export class PatternOrderRenderer extends BaseCanvasRenderer {
 			: this.orderColors.orderText;
 		this.save();
 		if (cell.isDimmed) this.ctx.globalAlpha *= DIMMED_TEXT_ALPHA;
-		this.fillRect(this.padding + 1, cellY + 1, 3, this.cellHeight - 2, markerColor);
+		this.fillRect(rect.x + 1, rect.y + 1, 3, rect.height - 2, markerColor);
 		this.restore();
 	}
 
-	drawDropIndicator(y: number): void {
-		const lineY = Math.round(y) + 0.5;
+	/** Marks the gap that a dragged position would drop into. */
+	drawDropIndicator(center: number): void {
+		const line = Math.round(center) + 0.5;
 		this.save();
 		this.ctx.setLineDash([4, 2]);
 		this.beginPath();
-		this.moveTo(this.padding, lineY);
-		this.lineTo(this.padding + this.cellWidth, lineY);
+		if (this.horizontal) {
+			this.moveTo(line, 0);
+			this.lineTo(line, this.cellHeight);
+		} else {
+			this.moveTo(this.padding, line);
+			this.lineTo(this.padding + this.cellWidth, line);
+		}
 		this.stroke(this.orderColors.orderText, 2);
 		this.restore();
 	}

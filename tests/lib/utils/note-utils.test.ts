@@ -4,6 +4,7 @@ import {
 	isTrackerNoteStringInTuningTable,
 	midiNoteToNoteNameAndOctave,
 	midiNoteToNoteString,
+	noteStringToMidiNote,
 	noteToTuningTableIndex,
 	parseNoteFromString,
 	formatNoteFromEnum,
@@ -13,6 +14,19 @@ import {
 import { NoteName } from '@/lib/models/song';
 
 describe('note-utils MIDI', () => {
+	describe('noteStringToMidiNote', () => {
+		it('reverses midiNoteToNoteString for every tracker note', () => {
+			for (let midiNote = 24; midiNote < 24 + TUNING_TABLE_NOTE_COUNT; midiNote++) {
+				expect(noteStringToMidiNote(midiNoteToNoteString(midiNote)!)).toBe(midiNote);
+			}
+		});
+
+		it('returns null for a row without a pitch', () => {
+			expect(noteStringToMidiNote('OFF')).toBeNull();
+			expect(noteStringToMidiNote('---')).toBeNull();
+		});
+	});
+
 	describe('midiNoteToNoteNameAndOctave', () => {
 		it('returns null for midiNote less than 0', () => {
 			expect(midiNoteToNoteNameAndOctave(-1)).toBeNull();

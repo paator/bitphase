@@ -40,7 +40,7 @@
 		onkeydown={handleKeyDown}>
 		<div
 			bind:this={modalElement}
-			class="max-h-[90vh] max-w-[90vw] overflow-x-auto overflow-y-hidden rounded-sm border border-[var(--color-app-border)] bg-[var(--color-app-surface)] text-xs shadow-xl transition-transform duration-200"
+			class="max-h-[90vh] max-w-[90vw] overflow-x-auto overflow-y-hidden phone:overflow-y-auto rounded-sm border border-[var(--color-app-border)] bg-[var(--color-app-surface)] text-xs shadow-xl transition-transform duration-200"
 			onclick={(e) => e.stopPropagation()}
 			onkeydown={(e) => {
 				if (e.key === 'Escape') {

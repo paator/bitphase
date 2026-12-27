@@ -3,6 +3,7 @@ import { Project } from '@/lib/models/project';
 import type { MenuActionContext } from '@/lib/services/app/menu-action-context';
 import { createMenuActionHandler } from '@/lib/services/app/menu-action-handler';
 import { loadDemoProject } from '@/lib/config/demo-songs';
+import { projectOpeningStore } from '@/lib/stores/project-opening.svelte';
 
 vi.mock('@/lib/config/demo-songs', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@/lib/config/demo-songs')>()),
@@ -19,9 +20,19 @@ function setup(current: Project, answer: boolean | undefined = false) {
 	const restoreChipProcessorsForSongs = vi.fn(async (_songs: unknown) => undefined);
 	const readPreservedBackup = vi.fn(async (): Promise<Project | null> => new Project('Earlier'));
 	const clearAutobackup = vi.fn(async () => undefined);
-	const handleFileImport = vi.fn(async (): Promise<Project | null> => new Project('Imported'));
+	const handleFileImport = vi.fn(
+		async (_action: string, _onFilePicked?: () => void): Promise<Project | null> =>
+			new Project('Imported')
+	);
 	const handleFileExport = vi.fn(async () => true);
+	const playback = {
+		togglePlayback: vi.fn(),
+		playFromCursor: vi.fn(),
+		playPattern: vi.fn(),
+		moveToBeginning: vi.fn()
+	};
 	const context = {
+		playback,
 		getPatternEditor: () => null,
 		getCurrentProject: () => state.project,
 		applyProject: (project: Project) => {
@@ -42,6 +53,7 @@ function setup(current: Project, answer: boolean | undefined = false) {
 		syncChipProcessors
 	} as unknown as MenuActionContext;
 	return {
+		playback,
 		state,
 		open,
 		stop,
@@ -66,6 +78,7 @@ describe('replacing the current project', () => {
 		'new-project',
 		'open',
 		'import-module',
+		'open-any',
 		'open-demo:song.btp',
 		'recover-session'
 	];
@@ -174,7 +187,8 @@ describe('opening a project that fails', () => {
 
 	it.each([
 		{ action: 'open', text: 'This file could not be read' },
-		{ action: 'import-module', text: 'Unknown format. Your current project' }
+		{ action: 'import-module', text: 'Unknown format. Your current project' },
+		{ action: 'open-any', text: 'could not be opened. Unknown format. Your current' }
 	])('explains a file that cannot be read on $action', async ({ action, text }) => {
 		const work = new Project('Work');
 		const session = setup(work);
@@ -233,5 +247,56 @@ describe('recovering the previous session', () => {
 		await session.run({ action: 'new-project' });
 		expect(session.open).toHaveBeenCalledOnce();
 		expect(session.state.project.name).toBe('Earlier');
+	});
+});
+
+describe('playback commands', () => {
+	it('plays from the beginning without a pattern editor on screen', async () => {
+		const session = setup(new Project('Work'));
+
+		await session.run({ action: 'playFromBeginning' });
+
+		expect(session.playback.moveToBeginning).toHaveBeenCalledOnce();
+		expect(session.playback.togglePlayback).toHaveBeenCalledOnce();
+	});
+});
+
+describe('showing that a project is opening', () => {
+	it('lasts from picking a demo until its sound is ready', async () => {
+		const action = 'open-demo:song.btp';
+		vi.mocked(loadDemoProject).mockImplementation(async () => {
+			expect(projectOpeningStore.action).toBe(action);
+			return new Project('Demo');
+		});
+		const session = setup(new Project());
+		session.restoreChipProcessorsForSongs.mockImplementation(async () => {
+			expect(projectOpeningStore.action).toBe(action);
+			return undefined;
+		});
+
+		await session.run({ action });
+
+		expect(session.restoreChipProcessorsForSongs).toHaveBeenCalledOnce();
+		expect(session.state.project.name).toBe('Demo');
+		expect(projectOpeningStore.action).toBeNull();
+	});
+
+	it('starts for a file only once the file is picked, and ends before an error is shown', async () => {
+		const session = setup(new Project('Work'));
+		session.handleFileImport.mockImplementation(async (action, onFilePicked) => {
+			expect(projectOpeningStore.action).toBeNull();
+			onFilePicked?.();
+			expect(projectOpeningStore.action).toBe(action);
+			throw new Error('Unknown format');
+		});
+		session.open.mockImplementation(async () => {
+			expect(projectOpeningStore.action).toBeNull();
+			return undefined;
+		});
+
+		await session.run({ action: 'open-any' });
+
+		expect(session.open).toHaveBeenCalledOnce();
+		expect(projectOpeningStore.action).toBeNull();
 	});
 });

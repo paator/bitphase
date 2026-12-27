@@ -8,8 +8,8 @@ Bitphase can be accessed via [bitphase.app](https://bitphase.app/), which always
 
 - **Node.js** (v18 or higher; v20 recommended)
 - **pnpm** (v10.11.0 or higher)
-- **Emscripten SDK** - required for building WebAssembly modules (AY, NES, SAA, and the work in progress YM2413)
-- **Git submodules** - the Ayumi emulator lives in `external/ayumi`. NES APU sources ship in `external/nsfplug`. SAA1099 sources ship in `external/saasound`. YM2413 (WIP) sources ship in `external/ymfm`
+- **Emscripten SDK** - required for building WebAssembly modules (AY, NES, SAA, and the work in progress YM2413 (MSX-MUSIC/FM-PAC))
+- **Git submodules** - the Ayumi emulator lives in `external/ayumi`. NES APU sources ship in `external/nsfplug`. SAA1099 sources ship in `external/saasound`. YM2413 (MSX-MUSIC/FM-PAC, WIP) sources ship in `external/ymfm`
 
 ### Installing Emscripten
 
@@ -96,7 +96,7 @@ Regardless whether you built your own instance or you went to bitphase.app, you 
     - **AY-3-8910 / YM2149F** - recommended starting point
     - **NES (2A03 / 2A07)** - NES, Famicom
     - **SAA1099** - SAM Coupé, Creative Music System / Game Blaster
-    - **YM2413 (OPLL, WIP)** - MSX-MUSIC, FM-PAC, Sega Master System FM
+    - **YM2413 (MSX-MUSIC/FM-PAC, WIP)** - MSX
 3. You will now see a blank song with an empty pattern, ready for notes, instruments, and effects.
 
 You can also open an existing Bitphase project (`.btp`) with **File → Open**, or import a module with **File → Import Module** (`.vt2`, `.pt3`, `.taym`, `.psg`, `.ftm`, `.0cc`, `.dnm`, and E-Tracker `.cop` / `.etc` / `.saa` / `.sng` / `.m`).
@@ -105,7 +105,7 @@ You can also open an existing Bitphase project (`.btp`) with **File → Open**, 
 
 In Bitphase, a **song is per chip**.
 
-- Each song targets one sound chip (for example AY, NES, SAA1099, or the work in progress YM2413).
+- Each song targets one sound chip (for example AY, NES, SAA1099, or the work in progress YM2413 (MSX-MUSIC/FM-PAC)).
 - Its instruments, pattern layout, and chip settings belong to that chip.
 - A **project** can contain several songs. You can mix chip types in one project (for example one AY song and one NES song), but each song stays bound to its own chip.
 

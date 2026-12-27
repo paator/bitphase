@@ -14,7 +14,7 @@ A modern web-based chiptune tracker for composing on retro sound chips. A projec
 - **AY-3-8910 / YM2149F** - ZX Spectrum, MSX, Atari ST, and other 8-bit machines
 - **2A03 / 2A07** - NES / Famicom. Each song is NTSC, PAL, or Dendy
 - **SAA1099** - SAM Coupé and Creative Music System / Game Blaster
-- **YM2413 (OPLL)** (work in progress) - MSX-MUSIC, FM-PAC, and the Sega Master System FM unit
+- **YM2413 (MSX-MUSIC/FM-PAC)** (work in progress) - MSX
 
 User documentation lives in [`docs/`](docs/index.md) (`pnpm docs:dev`).
 
@@ -36,7 +36,7 @@ User documentation lives in [`docs/`](docs/index.md) (`pnpm docs:dev`).
 - Timer effects (waveform, PWM, and related AY timer instruments)
 - NES instrument editor for the five 2A03 channels: two pulses, triangle, noise, and DPCM
 - SAA1099 instrument editor with stereo volume, tone, noise, and envelope macros
-- YM2413 instrument editor (work in progress) with the 15 built-in patches and a visual editor for the custom FM voice
+- YM2413 (MSX-MUSIC/FM-PAC) instrument editor (work in progress) with the 15 built-in patches and a visual editor for the custom FM voice
 - Tables (known as Ornaments in Vortex Tracker 2)
 - Built-in instrument presets
 - Instrument preview playground
@@ -53,7 +53,7 @@ User documentation lives in [`docs/`](docs/index.md) (`pnpm docs:dev`).
 - Import ProTracker 3 (`.pt3`), Vortex Tracker 2 (`.vt2`), TAYM (`.taym`), and PSG (`.psg`)
 - Import FamiTracker (`.ftm`) and 0CC-FamiTracker (`.0cc`) as a 2A03 song, and Dn-FamiTracker (`.dnm`) when the module is NES or NES plus Sunsoft 5B. A Sunsoft 5B module also adds an AY song.
 - Import E-Tracker SAA1099 modules (`.cop`, `.etc`, `.saa`, `.sng`, `.m`) as an SAA song
-- Export WAV for any project, PSG / TAYM / SNDH for AY songs, VGM for AY, NES, SAA, and the work in progress YM2413 (at most two of each), NSF when the project has at most one AY song and one NES song (SAA and YM2413 songs are not included in NSF), and a ZX Spectrum 128K TAP for AY songs
+- Export WAV for any project, PSG / TAYM / SNDH for AY songs, VGM for AY, NES, SAA, and the work in progress YM2413 (MSX-MUSIC/FM-PAC) (at most two of each), NSF when the project has at most one AY song and one NES song (SAA and YM2413 songs are not included in NSF), and a ZX Spectrum 128K TAP for AY songs
 - A TAP is one tape. The PSG player plays one AY chip, or two together as Turbosound. AYMax plays one AY chip from the TAYM stream. Both restart at the order-list loop point
 - AY timer effects are rendered in WAV and written into TAYM, VGM, and an AYMax TAP. PSG, SNDH, and a PSG TAP stay one register frame per interrupt
 - Several AY songs export as a ZIP of PSG or TAYM files
@@ -70,8 +70,8 @@ User documentation lives in [`docs/`](docs/index.md) (`pnpm docs:dev`).
 
 - **Node.js** (v18 or higher; v20 recommended)
 - **pnpm** (v10.11.0 or higher)
-- **Emscripten SDK** - required for building WebAssembly modules (AY, NES, SAA, and the work in progress YM2413)
-- **Git submodules** - the Ayumi emulator lives in `external/ayumi`. NES APU sources ship in `external/nsfplug`. SAA1099 sources ship in `external/saasound`. YM2413 (work in progress) sources ship in `external/ymfm`
+- **Emscripten SDK** - required for building WebAssembly modules (AY, NES, SAA, and the work in progress YM2413 (MSX-MUSIC/FM-PAC))
+- **Git submodules** - the Ayumi emulator lives in `external/ayumi`. NES APU sources ship in `external/nsfplug`. SAA1099 sources ship in `external/saasound`. YM2413 (MSX-MUSIC/FM-PAC, work in progress) sources ship in `external/ymfm`
 
 ### Installing Emscripten
 
@@ -177,7 +177,7 @@ bitphase/
 │   ├── audio/               # AudioWorklet processor
 │   ├── ay/                  # AY runtime and ayumi.wasm
 │   ├── nes/                 # 2A03 runtime and nes_apu.wasm
-│   ├── opll/                # YM2413 runtime, work in progress
+│   ├── opll/                # YM2413 (MSX-MUSIC/FM-PAC) runtime, work in progress
 │   ├── saa/                 # SAA1099 runtime and saasound.wasm
 │   ├── tracker/             # Shared tracker playback pipeline
 │   ├── fonts/
@@ -192,7 +192,7 @@ bitphase/
 │       ├── chips/           # Chip implementations and registry
 │       │   ├── ay/          # AY-8910 (schema, adapter, renderer, processor)
 │       │   ├── nes/         # 2A03 (schema, adapter, renderer, processor)
-│       │   ├── opll/        # YM2413 (OPLL), work in progress
+│       │   ├── opll/        # YM2413 (MSX-MUSIC/FM-PAC), work in progress
 │       │   ├── saa/         # SAA1099
 │       │   └── base/        # Shared chip interfaces
 │       ├── components/      # Svelte UI components

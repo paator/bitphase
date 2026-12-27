@@ -1,9 +1,12 @@
 <script lang="ts">
+	import type { ComponentProps } from 'svelte';
 	import type { Instrument } from '../../models/song';
 	import { Instrument as InstrumentModel } from '../../models/song';
 	import IconCarbonWaveform from '~icons/carbon/waveform';
 	import IconCarbonHexagonSolid from '~icons/carbon/hexagon-solid';
 	import IconCarbonHexagonOutline from '~icons/carbon/hexagon-outline';
+	import IconCarbonCopy from '~icons/carbon/copy';
+	import IconCarbonTrashCan from '~icons/carbon/trash-can';
 	import IconCarbonAdd from '~icons/carbon/add';
 	import IconCarbonMaximize from '~icons/carbon/maximize';
 	import IconCarbonMinimize from '~icons/carbon/minimize';
@@ -68,6 +71,8 @@
 
 	let {
 		isExpanded = $bindable(false),
+		canExpand = true,
+		extraActions = [],
 		chipProcessors,
 		syncChipType,
 		activeEditorIndex = 0,
@@ -75,6 +80,9 @@
 		selectedChipType = $bindable('')
 	}: {
 		isExpanded: boolean;
+		canExpand?: boolean;
+		/** More buttons for the header. */
+		extraActions?: ComponentProps<typeof Card>['actions'];
 		chipProcessors: ChipProcessor[];
 		syncChipType?: string;
 		activeEditorIndex?: number;
@@ -223,18 +231,23 @@
 	const expandIcon = $derived(isExpanded ? IconCarbonMinimize : IconCarbonMaximize);
 
 	const cardActions = $derived([
+		...extraActions,
 		{
 			label: 'Hex',
 			icon: hexIcon,
 			onClick: () => settingsStore.set('hexNumerals', !asHex),
 			class: asHex ? 'text-[var(--color-app-primary)]' : ''
 		},
-		{
-			label: isExpanded ? 'Collapse panel' : 'Expand panel',
-			icon: expandIcon,
-			onClick: () => (isExpanded = !isExpanded),
-			class: ''
-		}
+		...(canExpand
+			? [
+					{
+						label: isExpanded ? 'Collapse panel' : 'Expand panel',
+						icon: expandIcon,
+						onClick: () => (isExpanded = !isExpanded),
+						class: ''
+					}
+				]
+			: [])
 	]);
 
 	function compareInstrumentIds(a: Instrument, b: Instrument): number {
@@ -554,7 +567,7 @@
 		title="Instruments"
 		icon={IconCarbonWaveform}
 		fullHeight={true}
-		class="flex flex-col"
+		class="flex flex-col phone:overflow-y-auto"
 		actions={cardActions}>
 		{#snippet children()}
 			<SongBankTabs activeSongIndex={activeEditorIndex} onSelect={onSelectSong} />
@@ -631,7 +644,7 @@
 					{/each}
 				</div>
 				<div
-					class="flex shrink-0 items-center gap-2 border-t border-[var(--color-app-border)] px-2 py-1.5">
+					class="flex shrink-0 items-center gap-2 overflow-x-auto border-t border-[var(--color-app-border)] px-2 py-1.5 pointer-coarse:py-0 phone:gap-1 phone:px-1">
 					<ToolbarButton
 						icon={IconCarbonAdd}
 						label="Add"
@@ -644,6 +657,18 @@
 									? 'Maximum 31 instruments per AY (1–V)'
 									: 'Maximum 1295 instruments (01–ZZ)'
 								: 'Add new instrument'} />
+					<ToolbarButton
+						class="hidden pointer-coarse:flex"
+						icon={IconCarbonCopy}
+						label="Copy"
+						onclick={() => void copyInstrument(selectedInstrumentIndex)}
+						disabled={!hasSongs || allInstruments.length >= maxInstruments} />
+					<ToolbarButton
+						class="hidden pointer-coarse:flex"
+						icon={IconCarbonTrashCan}
+						label="Delete"
+						onclick={() => removeInstrument(selectedInstrumentIndex)}
+						disabled={!hasSongs || chipInstruments.length <= 1} />
 					<ToolbarButton
 						icon={IconCarbonSave}
 						label="Save"
@@ -668,14 +693,14 @@
 			<ListResizeDivider
 				isResizing={instrumentListResize.isResizing}
 				label="Drag to resize instrument list"
-				onmousedown={instrumentListResize.beginResize} />
+				onpointerdown={instrumentListResize.beginResize} />
 
 			<div
 				id="instrument-detail-panel"
-				class="relative min-h-0 flex-1 overflow-hidden"
+				class="relative min-h-0 flex-1 overflow-hidden phone:flex-none phone:overflow-visible"
 				class:pointer-events-none={!hasSongs}
 				class:opacity-50={!hasSongs}>
-				<div class="h-full overflow-auto p-4">
+				<div class="h-full overflow-auto p-4 phone:h-auto phone:p-2 has-[.phone-rows]:overflow-visible">
 					{#if chipInstruments[selectedInstrumentIndex] && instrumentEditorRequest}
 						{#key `${instrumentEditorRequest.type}:${chipInstruments[selectedInstrumentIndex].songIndex ?? ''}:${chipInstruments[selectedInstrumentIndex].id}`}
 							{#await instrumentEditorRequest.promise}

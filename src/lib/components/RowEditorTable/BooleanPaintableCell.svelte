@@ -41,6 +41,7 @@
 		? 'px-1'
 		: 'px-0.5'}"
 	tabindex="-1"
+	data-paint-cell
 	{title}
 	onmousedown={onPaintBegin}
 	onmouseover={onPaintOver}

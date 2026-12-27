@@ -62,7 +62,7 @@
 
 <input
 	type="text"
-	class="w-full min-w-0 rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface-secondary)] px-2 py-1 font-mono text-xs text-[var(--color-app-text)] placeholder:text-[var(--color-app-text-muted)] focus:ring-1 focus:ring-[var(--color-pattern-note)]/50 focus:outline-none"
+	class="w-full min-w-0 pointer-coarse:min-h-9 rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface-secondary)] px-2 py-1 font-mono text-xs text-[var(--color-app-text)] placeholder:text-[var(--color-app-text-muted)] focus:ring-1 focus:ring-[var(--color-pattern-note)]/50 focus:outline-none"
 	value={text}
 	spellcheck="false"
 	aria-label="{field.title} sequence"

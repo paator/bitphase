@@ -32,7 +32,7 @@
 
 	const sizeClasses = $derived(
 		size === 'sm'
-			? 'flex h-6 w-6 shrink-0 items-center justify-center rounded border p-0'
+			? 'flex h-6 w-6 pointer-coarse:h-9 pointer-coarse:w-9 shrink-0 items-center justify-center rounded border p-0'
 			: 'rounded-sm border p-2'
 	);
 

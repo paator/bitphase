@@ -1,7 +1,5 @@
 <script lang="ts">
-	import { patternEditingChip } from '../../chips/ay/pt3-pattern-editing';
-	import { SequenceClock, type SequencePosition } from '../../services/playback/sequence-clock';
-	import type { LanePosition } from './types';
+	import type { SongSession } from '../../services/song-session/song-session.svelte';
 	import type { Pattern, Instrument } from '../../models/song';
 	import type { ChipProcessor } from '../../chips/base/processor';
 	import type { AudioService } from '../../services/audio/audio-service';
@@ -11,7 +9,7 @@
 	import { setupCanvas as setupCanvasUtil } from '../../utils/canvas-utils';
 	import { getContext, untrack } from 'svelte';
 	import { normalizeInstrumentId, isValidInstrumentId } from '../../utils/instrument-id';
-	import { PATTERN_EDITOR_CONSTANTS } from './types';
+	import { PATTERN_EDITOR_CONSTANTS, type PatternEditorCursor } from './types';
 	import { playbackStore } from '../../stores/playback.svelte';
 	import { getFormatter, getConverter } from '../../chips/registry';
 	import { PatternService } from '../../services/pattern/pattern-service';
@@ -38,8 +36,6 @@
 		previewChannelForFieldEdit,
 		PreviewService
 	} from '../../services/audio/preview-service';
-	import { PlaybackOrderIndexGate } from '../../services/audio/playback-order-index-gate';
-	import { PlaybackSeekScheduler } from '../../services/audio/playback-seek-scheduler';
 	import {
 		CHANNEL_LEVEL_STRIP_HEIGHT,
 		PatternEditorRenderer
@@ -48,6 +44,7 @@
 	import { createPatternGridRows } from '../../ui-rendering/pattern-grid-rows';
 	import { instrumentColorsById } from '../../ui-rendering/instrument-pattern-colors';
 	import { columnHoverFieldAtX, getColumnAtX } from '../../ui-rendering/pattern-editor-hit-test';
+	import { gridTouchGestures, type PointerPosition } from '../../utils/grid-touch-gestures';
 	import { Cache } from '../../utils/memoize';
 	import { channelMuteStore } from '../../stores/channel-mute.svelte';
 	import {
@@ -64,7 +61,6 @@
 
 	import { EffectField } from '../../services/pattern/editing/effect-field';
 	import { undoRedoStore } from '../../stores/undo-redo.svelte';
-	import { historyCursorStore } from '../../stores/history-cursor.svelte';
 	import type { ProjectHistorySelection } from '../../models/history';
 	import { editorStateStore } from '../../stores/editor-state.svelte';
 	import type { CursorPosition } from '../../models/actions';
@@ -133,17 +129,6 @@
 	import { itemsForSong } from '../../utils/song-bank';
 	import { filterInstrumentsForChip } from '../../services/instrument/instrument-filter';
 	import {
-		transportPause,
-		transportPlayFromCursor,
-		transportPlayFromPosition,
-		transportPlayPattern,
-		transportTogglePlayback
-	} from '../../services/audio/song-transport';
-	import {
-		buildPatternSessionCarry,
-		createPatternSessionTransport
-	} from '../../services/pattern/pattern-session-transport';
-	import {
 		getVirtualChannelGroups,
 		getHardwareChannelIndex,
 		computeEffectiveChannelLabels,
@@ -164,32 +149,28 @@
 	} from '../../services/pattern/editing/editing-context';
 
 	let {
+		session,
 		songIndex,
 		currentPatternOrderIndex = $bindable(0),
 		selectedRow = $bindable(0),
+		selectedColumn = $bindable(0),
 		isActive = false,
-		isPlaybackMaster = false,
 		onfocus,
 		onLeaveEditor,
 		canFocusOnHover = () => false,
 		onaction,
-		initAllChips,
-		initAllChipsForPlayPattern,
-		getSpeedForChip,
-		getSpeedForPlayPattern,
-		getLaneStart,
-		onLanesStart,
 		chip,
 		chipProcessor,
 		tuningTableVersion = 0,
 		onChannelMutesChanged,
 		onCursorChange
 	}: {
+		session: SongSession;
 		songIndex: number;
 		currentPatternOrderIndex: number;
 		selectedRow: number;
+		selectedColumn: number;
 		isActive?: boolean;
-		isPlaybackMaster?: boolean;
 		onfocus?: () => void;
 		onLeaveEditor?: (
 			direction: PatternEditorDirection,
@@ -198,21 +179,11 @@
 		) => boolean;
 		canFocusOnHover?: () => boolean;
 		onaction?: (data: { action: string }) => void;
-		initAllChips?: () => void;
-		initAllChipsForPlayPattern?: () => void;
-		getSpeedForChip?: (chipIndex: number) => number | null;
-		getLaneStart?: (songIndex: number, origin: LanePosition) => SequencePosition;
-		onLanesStart?: (origin: LanePosition) => void;
-		getSpeedForPlayPattern?: (chipIndex: number) => number | null;
 		chip: Chip;
 		chipProcessor: ChipProcessor;
 		tuningTableVersion?: number;
 		onChannelMutesChanged?: () => void;
-		onCursorChange?: (cursor: {
-			column: number;
-			fieldKey: string | null;
-			channelIndex: number;
-		}) => void;
+		onCursorChange?: (cursor: PatternEditorCursor) => void;
 	} = $props();
 
 	const patterns = $derived(projectStore.patterns[songIndex] ?? []);
@@ -240,6 +211,8 @@
 	let channelContextMenuVirtualIndex = $state<number>(-1);
 	const editContextMenuItems = $derived(buildEditMenuItems());
 
+	/** The header row, and the cursor row with one row on each side. */
+	const MIN_VISIBLE_ROWS = 4;
 	const CHANNEL_LEVEL_DECAY = 0.82;
 	const CHANNEL_LEVEL_EPSILON = 0.01;
 
@@ -262,22 +235,6 @@
 	const converter = $derived.by(() => getConverter(chip));
 	const schema = $derived(chip.schema);
 	const previewService = new PreviewService();
-	let pendingPlaybackPosition: {
-		row: number;
-		orderIndex?: number;
-		timestamp: number;
-	} | null = null;
-	let playbackRafId: number | null = null;
-	let playbackStartTime = 0;
-	const orderIndexGate = new PlaybackOrderIndexGate();
-	const playbackSeekScheduler = new PlaybackSeekScheduler(() => {
-		if (!playbackStore.isPlaying) return;
-		discardPendingPlaybackPosition(currentPatternOrderIndex);
-		if (services.audioService.playing) {
-			services.audioService.stop();
-		}
-		togglePlayback();
-	});
 	const pressedKeyChannels = new Map<string, number>();
 	let previewInitialized = false;
 
@@ -395,7 +352,6 @@
 	let canvasHeight = $state(PATTERN_EDITOR_CONSTANTS.DEFAULT_CANVAS_HEIGHT);
 	let lineHeight = $derived(fontSize * PATTERN_EDITOR_CONSTANTS.LINE_HEIGHT_MULTIPLIER);
 
-	let selectedColumn = $state(0);
 
 	let selectionStartRow = $state<number | null>(null);
 	let selectionStartColumn = $state<number | null>(null);
@@ -642,47 +598,10 @@
 		return recordPatternEdit(oldPattern, newPattern, true);
 	}
 
-	export function resetToBeginning() {
-		selectedRow = 0;
-		currentPatternOrderIndex = 0;
-	}
-
-	function discardPendingPlaybackPosition(pinnedOrderIndex?: number): void {
-		pendingPlaybackPosition = null;
-		playbackStartTime = performance.now();
-		if (playbackRafId !== null) {
-			cancelAnimationFrame(playbackRafId);
-			playbackRafId = null;
-		}
-		if (pinnedOrderIndex !== undefined) {
-			orderIndexGate.pin(pinnedOrderIndex);
-		}
-	}
-
-	export function armPlaybackFollow(orderIndex: number, row: number): void {
-		lastPatternOrderIndexFromPlayback = orderIndex;
-		discardPendingPlaybackPosition(orderIndex);
-		playbackSeekScheduler.cancel();
-		if (currentPatternOrderIndex !== orderIndex) currentPatternOrderIndex = orderIndex;
-		selectedRow = Math.max(0, row);
-	}
-
-	export function discardPlaybackPending(): void {
-		discardPendingPlaybackPosition();
-	}
-
-	export function cancelPlaybackSeek(): void {
-		playbackSeekScheduler.cancel();
-	}
-
-	export function clearPlaybackGate(): void {
-		orderIndexGate.clear();
-	}
-
 	export function setPatternOrderIndex(index: number) {
 		if (index >= 0 && index < patternOrder.length) {
 			currentPatternOrderIndex = index;
-			discardPendingPlaybackPosition(index);
+			session.holdOrder(songIndex, index);
 		}
 	}
 
@@ -785,27 +704,12 @@
 		return () => cancelAnimationFrame(frame);
 	});
 
-	let appliedHistoryCursor = 0;
-
 	$effect(() => {
-		const token = historyCursorStore.token;
-		const selection = historyCursorStore.selection;
-		if (!selection || token === appliedHistoryCursor) return;
-		appliedHistoryCursor = token;
-		if (selection.songIndex !== undefined && selection.songIndex !== songIndex) return;
-		if (selection.patternOrderIndex !== undefined) {
-			currentPatternOrderIndex = selection.patternOrderIndex;
-		}
-		if (selection.row !== undefined) selectedRow = selection.row;
-		if (selection.column !== undefined) selectedColumn = selection.column;
-	});
-
-	$effect(() => {
-		if (!isActive || !onCursorChange) return;
+		if (!isActive || !onCursorChange || !textParser) return;
 		const column = selectedColumn;
 		const fieldKey = getSelectedFieldKey();
 		const channelIndex = currentPattern ? getChannelIndexAtCursor() : -1;
-		onCursorChange({ column, fieldKey, channelIndex });
+		onCursorChange({ column, fieldKey, channelIndex, charOffset: getSelectedCharOffset() });
 	});
 
 	export function getCanvas(): HTMLCanvasElement | undefined {
@@ -823,6 +727,22 @@
 		if (selectedColumn < 0 || selectedColumn >= cellPositions.length) return null;
 		const cell = cellPositions[selectedColumn];
 		return cell?.fieldKey || null;
+	}
+
+	function getSelectedCharOffset(): number {
+		if (!currentPattern) return 0;
+		const cells = getCellPositions(getPatternRowData(currentPattern, selectedRow), selectedRow);
+		const cell = cells[selectedColumn];
+		if (!cell) return 0;
+		let start = selectedColumn;
+		while (
+			start > 0 &&
+			cells[start - 1].fieldKey === cell.fieldKey &&
+			cells[start - 1].charIndex === cells[start].charIndex - 1
+		) {
+			start--;
+		}
+		return selectedColumn - start;
 	}
 
 	export function getSelectedChannelIndex(): number {
@@ -1050,141 +970,6 @@
 
 	export function clearEnterPlayFromRowState(): void {
 		isEnterKeyHeld = false;
-	}
-
-	function transportTarget() {
-		const chipProcessors = services.audioService.chipProcessors;
-		const independent = projectStore.independentOrders;
-		let patternOnly = false;
-		const lanePosition = (index: number, orderIndex: number, row: number) =>
-			index === songIndex
-				? { orderIndex, row }
-				: (getLaneStart?.(index, { songIndex, orderIndex, row }) ?? {
-						orderIndex: 0,
-						row: 0
-					});
-		return createPatternSessionTransport({
-			audioReady: () => !!chipProcessor?.isAudioNodeAvailable(),
-			hasPattern: () => currentPattern != null,
-			playing: () => services.audioService.playing,
-			orderIndex: () => currentPatternOrderIndex,
-			row: () => selectedRow,
-			stop: () => services.audioService.stop(),
-			playFromRow: (row, order, getSpeed, options) => {
-				if (!independent) {
-					services.audioService.playFromRow(row, order, getSpeed, options);
-					return;
-				}
-				const orderIndex = patternOnly ? currentPatternOrderIndex : order;
-				onLanesStart?.({ songIndex, orderIndex, row });
-				services.audioService.playFromRow(row, orderIndex, getSpeed, {
-					...options,
-					getPositionForChip: (index) => lanePosition(index, orderIndex, row),
-					loopTicks: patternOnly
-						? new SequenceClock(
-								patterns,
-								projectStore.orderForSong(songIndex)
-							).patternTicks(orderIndex)
-						: undefined
-				});
-			},
-			initPlayback: () => initAllChips?.(),
-			initPlayPattern: () => {
-				patternOnly = true;
-				initAllChipsForPlayPattern?.();
-			},
-			getSpeedForChip: independent ? (index) => projectStore.orderForSong(index).initialSpeed : getSpeedForChip,
-			getSpeedForPlayPattern: independent ? (index) => projectStore.orderForSong(index).initialSpeed : getSpeedForPlayPattern,
-			fallbackSpeed: () => projectStore.getInitialSpeed(),
-			buildCarry: (orderIndex, startRow) => {
-				if (independent) {
-					return {
-						getCarryForChip: (index) => {
-							const processor = chipProcessors[index];
-							const song = projectStore.songs[index];
-							if (!processor || !song) return null;
-							const position = lanePosition(index, orderIndex, startRow);
-							const lanePatterns = projectStore.patterns[index] ?? [];
-							return buildPatternSessionCarry({
-								singleChip: true,
-								songIndex: 0,
-								patternsBySong: [lanePatterns],
-								patternOrder: projectStore.orderForSong(index).patternOrder,
-								tables: projectStore.tables,
-								orderIndex: position.orderIndex,
-								startRow: position.row,
-								focusSchema: patternEditingChip(processor.chip, song).schema,
-								focusVirtualChannelMap: song.virtualChannelMap,
-								focusPatternById: (id) => lanePatterns.find((pattern) => pattern.id === id),
-								chips: []
-							}).carry ?? null;
-						}
-					};
-				}
-				return buildPatternSessionCarry({
-					singleChip: chipProcessors.length <= 1,
-					songIndex,
-					patternsBySong: projectStore.patterns,
-					patternOrder,
-					tables: projectStore.tables,
-					orderIndex,
-					startRow,
-					focusSchema: schema,
-					focusVirtualChannelMap: projectStore.songs[songIndex]?.virtualChannelMap ?? {},
-					focusPatternById: (patternId) => findOrCreatePattern(patternId),
-					chips: chipProcessors.map((processor, index) => ({
-						schema: patternEditingChip(processor.chip, projectStore.songs[index]).schema,
-						virtualChannelMap: projectStore.songs[index]?.virtualChannelMap ?? {},
-						patternById: (patternId) =>
-							(projectStore.patterns[index] ?? []).find((pattern) => pattern.id === patternId)
-					}))
-				});
-			},
-			follow: {
-				armAt: armPlaybackFollow,
-				discardPending: discardPlaybackPending,
-				cancelSeek: cancelPlaybackSeek,
-				clearGate: clearPlaybackGate
-			},
-			playPatternBacktrackOrderIndex: () => {
-				if (independent) return currentPatternOrderIndex;
-				if (!currentPattern) return 0;
-				return services.audioService.getPlayPatternId() !== null
-					? Math.max(0, patternOrder.indexOf(currentPattern.id))
-					: 0;
-			}
-		});
-	}
-
-	export function playFromPosition(orderIndex: number, row: number): void {
-		transportPlayFromPosition(transportTarget(), orderIndex, row);
-	}
-
-	export function playFromCursor() {
-		transportPlayFromCursor(transportTarget());
-	}
-
-	export function playPattern() {
-		transportPlayPattern(transportTarget());
-	}
-
-	export function togglePlayback() {
-		transportTogglePlayback(transportTarget());
-	}
-
-	function initPlayback() {
-		const pattern = currentPattern ?? ensurePatternExists();
-		if (!pattern) return;
-		sendVirtualChannelConfigToProcessor();
-		chipProcessor.sendInitPattern(pattern, currentPatternOrderIndex);
-		chipProcessor.sendInitSpeed(speed);
-
-		chipProcessor.sendInitTuningTable(tuningTable);
-		chipProcessor.sendInitInstruments(instruments);
-	}
-
-	function pausePlayback() {
-		transportPause(transportTarget());
 	}
 
 	function getCellPositions(
@@ -1734,7 +1519,7 @@
 		selectedRow = navigationState.selectedRow;
 		if (currentPatternOrderIndex !== navigationState.currentPatternOrderIndex) {
 			currentPatternOrderIndex = navigationState.currentPatternOrderIndex;
-			discardPendingPlaybackPosition(navigationState.currentPatternOrderIndex);
+			session.holdOrder(songIndex, navigationState.currentPatternOrderIndex);
 		}
 
 		const updatedPattern = currentPattern || ensurePatternExists();
@@ -1771,6 +1556,11 @@
 		const navigationState = PatternNavigationService.moveColumnByDelta(state, context, delta);
 
 		selectedColumn = navigationState.selectedColumn;
+	}
+
+	export function moveCursorColumn(delta: number): void {
+		clearSelection();
+		moveColumn(delta);
 	}
 
 	export function runEditorCommand(action: string): void {
@@ -1811,6 +1601,8 @@
 			case 'remove-pattern-row':
 				removePatternRow();
 				return;
+			default:
+				PatternKeyboardShortcutsService.runAction(action, createShortcutsContext());
 		}
 	}
 
@@ -1856,10 +1648,10 @@
 				draw();
 			},
 			onTogglePlayback: () => {
-				togglePlayback();
+				session.togglePlayback(songIndex);
 			},
 			onPausePlayback: () => {
-				pausePlayback();
+				session.pause(songIndex);
 			},
 			onMoveRow: moveRow,
 			onMoveColumn: moveColumn,
@@ -1872,7 +1664,7 @@
 			onSetCurrentPatternOrderIndex: (index: number) => {
 				currentPatternOrderIndex = index;
 				selectedRow = 0;
-				discardPendingPlaybackPosition(index);
+				session.holdOrder(songIndex, index);
 			},
 			onClearSelection: () => {
 				selectionStartRow = null;
@@ -2037,7 +1829,7 @@
 		if (isPlayFromRowShortcut(event) && !event.repeat && !isEnterKeyHeld) {
 			event.preventDefault();
 			isEnterKeyHeld = true;
-			playFromCursor();
+			session.playFromCursor(songIndex);
 			return;
 		}
 
@@ -2056,21 +1848,33 @@
 			selection.removeAllRanges();
 		}
 
-		const built = buildEditingContext();
-		if (!built) return;
-
-		const editingResult = PatternEditingService.handleKeyInput(
-			built.context,
-			event.key,
-			event.code
-		);
-
-		if (editingResult) {
-			event.preventDefault();
-			applyEditingResult(editingResult, built.fieldInfoBeforeEdit, built.context, event.key);
-		} else if (event.key.length === 1) {
+		if (enterKey(event.key, event.code) || event.key.length === 1) {
 			event.preventDefault();
 		}
+	}
+
+	/** Types a key into the field at the cursor. A sound it starts lasts until `releaseKey`. */
+	export function enterKey(key: string, code = ''): boolean {
+		const built = buildEditingContext();
+		if (!built) return false;
+		const result = PatternEditingService.handleKeyInput(built.context, key, code);
+		if (!result) return false;
+		applyEditingResult(result, built.fieldInfoBeforeEdit, built.context, key);
+		return true;
+	}
+
+	/** Enters a note at the cursor. Its sound lasts until `releaseKey` gets the same key. */
+	export function enterMidiNote(midiNote: number, previewKey: string): void {
+		const built = buildEditingContext();
+		if (!built) return;
+		const result = PatternEditingService.handleMidiNote(built.context, midiNote);
+		if (!result) return;
+		applyEditingResult(result, built.fieldInfoBeforeEdit, built.context, previewKey);
+	}
+
+	export function deleteAtCursor(): void {
+		if (hasSelection()) deleteSelection();
+		else enterKey('Delete');
 	}
 
 	$effect(() => {
@@ -2078,37 +1882,13 @@
 		if (!enabled) return;
 		const remove = midiService.addNoteListener((midiNote: number, velocity: number) => {
 			if (!canvas || document.activeElement !== canvas) return;
-			if (velocity === 0) {
-				const previewKey = `midi-${midiNote}`;
-				const channel = pressedKeyChannels.get(previewKey);
-				if (channel !== undefined) {
-					if (chipProcessor) {
-						previewService.stopNote(
-							chipProcessor,
-							channel === -1 ? undefined : channel
-						);
-					}
-					services.audioService.setPreviewActiveForChips(null);
-					pressedKeyChannels.delete(previewKey);
-				}
-				return;
-			}
-			const built = buildEditingContext();
-			if (!built) return;
-			const result = PatternEditingService.handleMidiNote(built.context, midiNote);
-			if (result) {
-				applyEditingResult(
-					result,
-					built.fieldInfoBeforeEdit,
-					built.context,
-					`midi-${midiNote}`
-				);
-			}
+			if (velocity === 0) releaseKey(`midi-${midiNote}`);
+			else enterMidiNote(midiNote, `midi-${midiNote}`);
 		});
 		return remove;
 	});
 
-	function stopPreviewForKey(key: string): void {
+	export function releaseKey(key: string): void {
 		const channel = pressedKeyChannels.get(key);
 		if (channel === undefined) return;
 		if (chipProcessor) {
@@ -2131,18 +1911,18 @@
 		releaseAllPressedPreviewNotes();
 		if (isEnterKeyHeld) {
 			isEnterKeyHeld = false;
-			pausePlayback();
+			session.pause(songIndex);
 		}
 	}
 
 	function handleKeyUp(event: KeyboardEvent) {
 		if (isPlayFromRowShortcut(event) && isEnterKeyHeld) {
 			isEnterKeyHeld = false;
-			pausePlayback();
+			session.pause(songIndex);
 			return;
 		}
 
-		stopPreviewForKey(event.key);
+		releaseKey(event.key);
 	}
 
 	function handleCanvasBlur(): void {
@@ -2152,10 +1932,10 @@
 	$effect(() => {
 		const onWindowKeyUp = (event: KeyboardEvent) => {
 			if (canvas && document.activeElement === canvas) return;
-			stopPreviewForKey(event.key);
+			releaseKey(event.key);
 			if (isPlayFromRowShortcut(event) && isEnterKeyHeld) {
 				isEnterKeyHeld = false;
-				pausePlayback();
+				session.pause(songIndex);
 			}
 		};
 		window.addEventListener('keyup', onWindowKeyUp);
@@ -2170,6 +1950,39 @@
 		event.preventDefault();
 		const delta = patternEditorScrollDelta(event.deltaY);
 		if (delta !== 0) moveRow(delta);
+	}
+
+	const touchGestures = gridTouchGestures({
+		rowHeight: () => lineHeight,
+		onScroll: moveRow,
+		onSelectStart: startTouchSelection,
+		onSelectMove: moveTouchSelection,
+		onSelectEnd: endTouchSelection
+	});
+
+	function startTouchSelection({ clientX, clientY }: PointerPosition): boolean {
+		if (!canvas || playbackStore.isPlaying) return false;
+		const rect = canvas.getBoundingClientRect();
+		const cell = findCellAtPosition(clientX - rect.left, clientY - rect.top);
+		if (!cell || cell.orderIndex !== currentPatternOrderIndex) return false;
+		onfocus?.();
+		mouseDownCell = { row: cell.row, column: cell.column };
+		isSelecting = true;
+		selectionStartRow = selectionEndRow = cell.row;
+		selectionStartColumn = selectionEndColumn = cell.column;
+		draw();
+		return true;
+	}
+
+	function moveTouchSelection(position: PointerPosition): void {
+		handleGlobalMouseMove(position);
+		updateSelectionFromPointer(position.clientX, position.clientY);
+	}
+
+	function endTouchSelection(): void {
+		// A long press without a drag only places the cursor.
+		pressOnInactiveEditor = !hasSelection();
+		handleCanvasMouseUp();
 	}
 
 	function startAutoScroll(direction: number): void {
@@ -2254,7 +2067,7 @@
 		draw();
 	}
 
-	function handleGlobalMouseMove(event: MouseEvent): void {
+	function handleGlobalMouseMove(event: PointerPosition): void {
 		selectionPointerX = event.clientX;
 		selectionPointerY = event.clientY;
 		if (!canvas || !isSelecting) return;
@@ -2458,7 +2271,7 @@
 		pressOnInactiveEditor = false;
 		if (currentPatternOrderIndex !== orderIndex) {
 			currentPatternOrderIndex = orderIndex;
-			discardPendingPlaybackPosition(orderIndex);
+			session.holdOrder(songIndex, orderIndex);
 		}
 		selectedRow = row;
 		selectedColumn = column;
@@ -2692,6 +2505,8 @@
 
 	function handleContextMenu(event: MouseEvent): void {
 		event.preventDefault();
+		// A long press selects by touch, and Android also reports it as a right click.
+		if (isSelecting) return;
 
 		if (!canvas || !renderer) {
 			contextMenuPosition = { x: event.clientX, y: event.clientY };
@@ -3557,10 +3372,7 @@
 			const availableHeight = containerDiv.clientHeight;
 			const gap = 8;
 
-			canvasHeight = Math.max(
-				PATTERN_EDITOR_CONSTANTS.MIN_CANVAS_HEIGHT,
-				availableHeight - gap
-			);
+			canvasHeight = Math.max(MIN_VISIBLE_ROWS * lineHeight, availableHeight - gap);
 		} else {
 			canvasHeight = Math.max(
 				PATTERN_EDITOR_CONSTANTS.MIN_CANVAS_HEIGHT,
@@ -3621,7 +3433,7 @@
 
 		if (chipTypeChanged) {
 			clearAllCaches();
-			resetEditorSelectionState();
+			if (lastChipType) resetEditorSelectionState();
 			needsSetup = true;
 		}
 
@@ -3745,7 +3557,6 @@
 
 		const handleVisibilityChange = () => {
 			if (!document.hidden) {
-				syncPlaybackFollowFromWorklet();
 				updateSize();
 				if (setupCanvas()) draw();
 			}
@@ -3786,35 +3597,8 @@
 		};
 	});
 
-	let lastPatternOrderIndexFromPlayback = currentPatternOrderIndex;
-
-	function applyPendingPlaybackPosition(): boolean {
-		if (playbackRafId !== null) {
-			cancelAnimationFrame(playbackRafId);
-			playbackRafId = null;
-		}
-		const pending = pendingPlaybackPosition;
-		pendingPlaybackPosition = null;
-		if (!pending || !services.audioService.playing) return false;
-		if (pending.timestamp < playbackStartTime) return false;
-		if (!orderIndexGate.consume(pending.orderIndex)) return false;
-
-		selectedRow = pending.row;
-		if (pending.orderIndex !== undefined && services.audioService.getPlayPatternId() === null) {
-			currentPatternOrderIndex = pending.orderIndex;
-			lastPatternOrderIndexFromPlayback = pending.orderIndex;
-		}
-		return true;
-	}
-
-	function syncPlaybackFollowFromWorklet(): void {
-		if (!playbackStore.isPlaying) return;
-		applyPendingPlaybackPosition();
-	}
-
 	$effect(() => {
 		return () => {
-			playbackSeekScheduler.cancel();
 			if (pendingDrawRaf !== null) {
 				cancelAnimationFrame(pendingDrawRaf);
 				pendingDrawRaf = null;
@@ -3823,103 +3607,10 @@
 	});
 
 	$effect(() => {
-		if (!playbackStore.isPlaying) {
-			lastPatternOrderIndexFromPlayback = currentPatternOrderIndex;
-			playbackSeekScheduler.cancel();
-			return;
-		}
-		if (currentPatternOrderIndex === lastPatternOrderIndexFromPlayback) {
-			return;
-		}
-		const indexToApply = currentPatternOrderIndex;
-		discardPendingPlaybackPosition(indexToApply);
-		selectedRow = 0;
-		lastPatternOrderIndexFromPlayback = indexToApply;
-		if (isPlaybackMaster) {
-			playbackSeekScheduler.schedule();
-		}
-	});
-
-	export function markPatternChangeFromUser(selectedIndex?: number, immediate = true): void {
-		const index = selectedIndex ?? currentPatternOrderIndex;
-		discardPendingPlaybackPosition(index);
-		lastPatternOrderIndexFromPlayback = index;
-		if (!isPlaybackMaster || !playbackStore.isPlaying) return;
-		if (immediate) {
-			playbackSeekScheduler.flush();
-			return;
-		}
-		playbackSeekScheduler.schedule();
-	}
-
-	$effect(() => {
-		if (!chipProcessor) return;
-
-		const currentPatterns = patterns;
-		const currentPatternOrder = patternOrder;
-
-		const handlePatternUpdate = (
-			currentRow: number,
-			currentPatternOrderIndexUpdate?: number
-		) => {
-			if (!services.audioService.playing) return;
-			if (!isPlaybackMaster) return;
-			if (!orderIndexGate.allows(currentPatternOrderIndexUpdate)) return;
-
-			pendingPlaybackPosition = {
-				row: currentRow,
-				orderIndex: currentPatternOrderIndexUpdate,
-				timestamp: performance.now()
-			};
-
-			if (playbackRafId === null) {
-				playbackRafId = requestAnimationFrame(() => {
-					playbackRafId = null;
-					const pending = pendingPlaybackPosition;
-					if (!pending) return;
-
-					if (settingsStore.debugMode) {
-						const orderIdx =
-							pending.orderIndex !== undefined
-								? pending.orderIndex
-								: currentPatternOrderIndex;
-						const patternId = currentPatternOrder[orderIdx];
-						const pattern = currentPatterns.find((p) => p.id === patternId);
-						if (pattern) {
-							const rowString = getPatternRowData(pattern, pending.row, {
-								debug: true
-							});
-							console.log(`  ▶ ${rowString}`);
-						}
-					}
-
-					applyPendingPlaybackPosition();
-				});
-			}
-		};
-
-		const handlePatternRequest = (requestedOrderIndex: number) => {
-			const latestPatterns = patterns;
-			const playPatternId = services.audioService.getPlayPatternId();
-			const patternId =
-				playPatternId !== null ? playPatternId : patternOrder[requestedOrderIndex];
-
-			if (
-				playPatternId !== null ||
-				(requestedOrderIndex >= 0 && requestedOrderIndex < patternOrder.length)
-			) {
-				const requestedPattern =
-					latestPatterns.find((p) => p.id === patternId) ||
-					createEmptyPatternForSong(patternId);
-
-				chipProcessor.sendRequestedPattern(
-					requestedPattern,
-					playPatternId !== null ? 0 : requestedOrderIndex
-				);
-			}
-		};
-
-		chipProcessor.setCallbacks(handlePatternUpdate, handlePatternRequest);
+		if (!settingsStore.debugMode || !playbackStore.isPlaying || !currentPattern) return;
+		const pattern = currentPattern;
+		const row = selectedRow;
+		untrack(() => console.log(`  ▶ ${getPatternRowData(pattern, row, { debug: true })}`));
 	});
 </script>
 
@@ -3931,6 +3622,7 @@
 		style="max-height: {canvasHeight}px">
 		<canvas
 			bind:this={canvas}
+			{@attach touchGestures}
 			tabindex="0"
 			onkeydown={handleKeyDown}
 			onkeyup={handleKeyUp}
@@ -3942,7 +3634,7 @@
 			onmousemove={handleCanvasMouseMove}
 			onmouseup={handleCanvasMouseUp}
 			oncontextmenu={handleContextMenu}
-			class="focus:border-opacity-50 border-pattern-empty focus:border-pattern-text block border transition-colors duration-150 focus:outline-none">
+			class="focus:border-opacity-50 border-pattern-empty focus:border-pattern-text block touch-pan-x border transition-colors duration-150 focus:outline-none">
 		</canvas>
 		<canvas
 			bind:this={levelStripCanvas}

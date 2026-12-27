@@ -115,6 +115,13 @@
 	--color-app-secondary-hover: #cba6f7;
 }
 
+/* Keep in step with PHONE_QUERY in src/lib/stores/view-mode.svelte.ts */
+@custom-variant phone {
+	@media (pointer: coarse) and (max-width: 767px), (pointer: coarse) and (max-height: 499px) {
+		@slot;
+	}
+}
+
 /* Hide number input spinners/steppers */
 input[type='number']::-webkit-outer-spin-button,
 input[type='number']::-webkit-inner-spin-button {

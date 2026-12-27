@@ -44,7 +44,7 @@
 	{onclick}
 	{disabled}
 	{title}
-	class="cursor-pointer rounded-sm border text-xs transition-colors focus:border-transparent focus:ring-1
+	class="cursor-pointer rounded-sm pointer-coarse:min-h-9 border text-xs transition-colors focus:border-transparent focus:ring-1
 		focus:ring-blue-500 focus:outline-none {sizeClasses} {variantClasses} {className}"
 	class:opacity-50={disabled}
 	class:cursor-not-allowed={disabled}>

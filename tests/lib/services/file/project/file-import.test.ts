@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { Blob } from 'node:buffer';
+import { gzipSync } from 'node:zlib';
+import { describe, it, expect, vi } from 'vitest';
 import { FileImportService } from '@/lib/services/file/project/file-import';
 import { FileExportService } from '@/lib/services/file/project/file-export';
 import { normalizeAyInstrumentFields, sampleTimerRowFromInstrument } from '@/lib/chips/ay/instrument';
@@ -628,5 +630,21 @@ describe('FileImportService', () => {
 		expect(row?.env1).toBe(0x32);
 		expect(row?.noise0).toBe(0);
 		expect(project.instruments[0]?.macros?.envelopeShape?.values).toEqual([0x30, 0, 0x32, 0]);
+	});
+
+	it('opens a project or a module by its content', async () => {
+		const project = new Blob([gzipSync(JSON.stringify({ name: 'Mine', songs: [{}] }))]);
+		const opened = await FileImportService.loadAnyFile(project as unknown as File);
+		expect(opened.name).toBe('Mine');
+
+		const load = vi.spyOn(FileImportService, 'loadModuleFile').mockResolvedValue(opened);
+		const module = new Blob(['[Module]']) as unknown as File;
+		await FileImportService.loadAnyFile(module);
+		expect(load).toHaveBeenCalledWith(module);
+		load.mockRestore();
+
+		await expect(FileImportService.loadAnyFile(new Blob(['x']) as unknown as File)).rejects.toThrow(
+			'unknown format'
+		);
 	});
 });

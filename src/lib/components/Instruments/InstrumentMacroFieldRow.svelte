@@ -73,7 +73,7 @@
 			{@const overflow = macroBarOverflowDirection(field, value, viewMin)}
 			<button
 				type="button"
-				class="relative cursor-crosshair border-0 border-r border-[var(--color-app-border)]/60 bg-[var(--color-app-surface-secondary)] p-0 last:border-r-0"
+				class="relative touch-none cursor-crosshair border-0 border-r border-[var(--color-app-border)]/60 bg-[var(--color-app-surface-secondary)] p-0 last:border-r-0"
 				style="width: {stepWidthPx}px; height: {rowHeight}px"
 				aria-label={field.kind === 'enum'
 					? `${field.label} ${instrumentMacroEnumLabel(field, value)} step ${index}`
@@ -107,7 +107,7 @@
 			{@const active = instrumentMacroEnumIsActive(field, value)}
 			<button
 				type="button"
-				class="flex cursor-pointer items-center justify-center border-r border-[var(--color-app-border)]/60 text-[0.7rem] font-medium last:border-r-0"
+				class="flex touch-none cursor-pointer items-center justify-center border-r border-[var(--color-app-border)]/60 text-[0.7rem] font-medium last:border-r-0"
 				style="width: {stepWidthPx}px; height: {rowHeight}px; background: {active
 					? accent
 					: 'var(--color-app-surface-secondary)'}; color: {active
@@ -146,7 +146,7 @@
 		{:else}
 			<button
 				type="button"
-				class="flex cursor-pointer items-center justify-center border-r border-[var(--color-app-border)]/60 last:border-r-0"
+				class="flex touch-none cursor-pointer items-center justify-center border-r border-[var(--color-app-border)]/60 last:border-r-0"
 				style="width: {stepWidthPx}px; height: {rowHeight}px; background: {value
 					? accent
 					: 'var(--color-app-surface-secondary)'}; color: {value

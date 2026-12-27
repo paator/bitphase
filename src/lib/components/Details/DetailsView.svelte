@@ -496,7 +496,7 @@
 				{/each}
 			</div>
 		{/if}
-		<div class="flex flex-wrap gap-2">
+		<div class="phone:items-end flex flex-wrap gap-2">
 			{#each projectSettings as setting (setting.key)}
 				{#if setting.startNewRow}
 					<div class="h-0 min-h-0 w-full basis-full" aria-hidden="true"></div>
@@ -543,7 +543,7 @@
 					icon={IconCarbonChip}
 					class="flex w-full flex-col gap-2 p-3">
 					{#key songs}
-						<div class="flex flex-wrap gap-2">
+						<div class="phone:items-end flex flex-wrap gap-2">
 							{#each chipSettings as setting (setting.key)}
 								{#if setting.startNewRow}
 									<div class="h-0 min-h-0 w-full basis-full" aria-hidden="true">
@@ -561,7 +561,9 @@
 											? 'w-full basis-full'
 											: setting.type === 'toggle'
 												? ''
-												: 'flex-1'}>
+												: setting.type === 'select'
+													? 'phone:min-w-56 flex-1'
+													: 'phone:min-w-32 flex-1'}>
 										<CardElement label={setting.label}>
 											{#key rejectedChipSetting}
 												<DynamicField

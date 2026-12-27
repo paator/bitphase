@@ -7,6 +7,7 @@ import { Effect, EffectType, Instrument, Note, NoteName, Pattern, Song } from '@
 import { encodePt3 } from '@/lib/services/file/modules/pt3-export';
 import { isTurboSoundPT3, splitTurboSoundPT3 } from '@/lib/services/file/modules/pt3-to-vt2';
 import { makeTurboSoundProject } from '../../../../helpers/turbosound-project';
+import { isPT3Buffer } from '@/lib/services/file/modules/pt3-to-vt2';
 import { loadPT3File } from '@/lib/services/file/modules/vt-converter';
 
 function makeProject(): Project {
@@ -120,6 +121,31 @@ describe('PT3 export', () => {
 		expect(bytes[0x63]).toBe(index);
 		const reimported = await loadPT3File({ arrayBuffer: async () => bytes.buffer } as File);
 		expect(reimported.songs[0].tuningTableIndex).toBe(index);
+	});
+
+	it.each(['', 'My own header', 'PROTRACKER 3.5'])(
+		'opens a module whose header text is "%s"',
+		async (header) => {
+			const bytes = encodePt3(makeProject());
+			const expected = await loadPT3File({ arrayBuffer: async () => bytes.buffer } as File);
+			const changed = bytes.slice();
+			changed.fill(0, 0, 0x1e);
+			changed.set(new TextEncoder().encode(header));
+
+			expect(isPT3Buffer(changed.buffer)).toBe(true);
+			const project = await loadPT3File({ arrayBuffer: async () => changed.buffer } as File);
+			expect(project.patternOrder).toEqual(expected.patternOrder);
+			expect(project.songs[0].patterns).toHaveLength(expected.songs[0].patterns.length);
+			expect(project.name).toBe(expected.name);
+		}
+	);
+
+	it('does not take other data for a module', () => {
+		const bytes = encodePt3(makeProject());
+		expect(isPT3Buffer(new ArrayBuffer(0))).toBe(false);
+		expect(isPT3Buffer(new ArrayBuffer(4096))).toBe(false);
+		expect(isPT3Buffer(new Uint8Array(4096).fill(0xff).buffer)).toBe(false);
+		expect(isPT3Buffer(bytes.slice(17).buffer)).toBe(false);
 	});
 
 	it('writes a title and author with letters that PT3 cannot store', () => {

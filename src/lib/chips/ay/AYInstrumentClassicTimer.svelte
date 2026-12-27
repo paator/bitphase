@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { viewModeStore } from '../../stores/view-mode.svelte';
+	import AYClassicPhoneTable from './AYClassicPhoneTable.svelte';
 	import RowResizeHandle from '../../components/RowResizeHandle/RowResizeHandle.svelte';
 	import PillTabs, { type PillTab } from '../../components/PillTabs/PillTabs.svelte';
 	import {
@@ -16,7 +18,10 @@
 	import AYTimerEffectsRowCells from './AYTimerEffectsRowCells.svelte';
 	import AYTimerPwmControls from './AYTimerPwmControls.svelte';
 	import { getAyTimerEffectsContext } from './ay-timer-effects-context';
-	import type { TimerEditPanel, TimerEffectDragField } from './ay-timer-effects-controller.svelte';
+	import type {
+		TimerEditPanel,
+		TimerEffectDragField
+	} from './ay-timer-effects-controller.svelte';
 
 	let { isExpanded = false, asHex = false }: { isExpanded?: boolean; asHex?: boolean } = $props();
 
@@ -87,9 +92,42 @@
 	activeTabId={controller.timerEditPanel}
 	tabs={timerEditTabs}
 	size="sm"
-	class="mt-2 ml-2"
+	class={viewModeStore.showsPhoneView
+		? 'sticky top-0 z-20 mt-2 h-10 bg-[var(--color-app-surface)] [&>button]:flex-auto [&>button]:px-1!'
+		: 'mt-2 ml-2'}
 	onSelect={(tabId) => controller.setTimerEditPanel(tabId as TimerEditPanel)} />
 
+{#if viewModeStore.showsPhoneView}
+	<AYClassicPhoneTable
+		timer
+		count={rowCount}
+		loop={loopRow}
+		{asHex}
+		maxRows={ROW_EDITOR_MAX_ROWS}
+		columns={tableColSpan - 3}
+		setLoop={(index) => controller.setTimerLoop(index)}
+		resize={(count) => controller.setTimerRowCount(count)}
+		remove={(index) => controller.removeTimerRow(index)}>
+		{#snippet headings()}
+			{#if controller.timerEditPanel === 'mix'}
+				<th class="w-9">SID</th>
+				<th class="w-10">Sync</th>
+			{:else}
+				<th class="w-10">{controller.timerEditPanel === 'fm' ? 'FM' : 'EFM'}</th>
+			{/if}
+			<th class="w-11" aria-label="Semitone detune">Semi</th>
+			<th class="w-13" aria-label="Period detune">Period</th>
+			<th>Steps</th>
+		{/snippet}
+		{#snippet cells(index)}
+			<AYTimerEffectsRowCells {index} {isExpanded} phone />
+		{/snippet}
+	</AYClassicPhoneTable>
+	<div
+		class="[&_button]:min-h-9 [&_button]:px-1! [&_div:has(>button+button)]:flex-wrap [&_input[type=checkbox]]:size-5 [&_input[type=text]]:min-h-9">
+		<AYTimerPwmControls {isExpanded} />
+	</div>
+{:else}
 <div
 	class="mt-3 flex items-start gap-2 overflow-x-auto outline-none focus:outline-none"
 	bind:this={editorContainerRef}
@@ -164,3 +202,4 @@
 		</table>
 	</div>
 </div>
+{/if}

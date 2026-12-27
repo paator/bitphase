@@ -46,8 +46,10 @@
 
 	let draft = $state<string | null>(null);
 
+	// The number pads of phones have no minus sign and no letters.
+	const needsFullKeyboard = $derived(asHex || min === undefined || min < 0);
 	const resolvedInputMode: InputMode = $derived(
-		inputmode ?? (asHex || allowDecimal ? 'decimal' : 'numeric')
+		inputmode ?? (needsFullKeyboard ? 'text' : allowDecimal ? 'decimal' : 'numeric')
 	);
 	const limits = $derived({ min, max, maxDigits, allowDecimal });
 	const text = $derived(draft !== null ? draft : formatRowEditorNumber(value, asHex));

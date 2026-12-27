@@ -16,10 +16,10 @@
 </script>
 
 {#if toasts.length > 0}
-	<div class="toast-stack group pointer-events-auto fixed right-4 bottom-4 z-50 h-72 w-80">
+	<div class="toast-stack group pointer-events-auto fixed right-4 bottom-4 z-50 h-72 w-80 phone:pointer-events-none phone:top-12 phone:right-auto phone:bottom-auto phone:left-1 phone:h-auto phone:w-auto phone:max-w-[calc(100vw-0.5rem)]">
 		{#each toasts as toast, index (toast.id)}
 			<div
-				class="toast-card absolute right-0 bottom-0 w-full overflow-hidden rounded-lg border border-[var(--color-app-border)] bg-[color-mix(in_srgb,var(--color-app-surface)_94%,transparent)] text-xs text-[var(--color-app-text-secondary)] shadow-2xl shadow-black/30 backdrop-blur"
+				class="toast-card absolute right-0 bottom-0 w-full phone:static phone:not-first:hidden overflow-hidden rounded-lg border border-[var(--color-app-border)] bg-[color-mix(in_srgb,var(--color-app-surface)_94%,transparent)] text-xs text-[var(--color-app-text-secondary)] shadow-2xl shadow-black/30 backdrop-blur"
 				style:--stack-offset={index * 7}
 				style:--expanded-offset={index * 74}
 				style:--toast-scale={1 - Math.min(index, 3) * 0.035}
@@ -31,7 +31,7 @@
 						? 'bg-[var(--color-app-primary)]'
 						: 'bg-[var(--color-app-secondary)]'}">
 				</div>
-				<div class="flex items-start gap-3 px-3 py-2.5">
+				<div class="flex items-start gap-3 px-3 py-2.5 phone:py-1.5">
 					<div
 						class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full {toast.kind ===
 						'undo'
@@ -46,7 +46,12 @@
 						{/if}
 					</div>
 					<div class="min-w-0 flex-1">
-						<div class="font-semibold text-[var(--color-app-text-primary)]">
+						<div
+							class={[
+								'font-semibold text-[var(--color-app-text-primary)]',
+								// The message says it too, and a phone has no room for both.
+								(toast.kind === 'undo' || toast.kind === 'redo') && 'phone:hidden'
+							]}>
 							{TOAST_TITLES[toast.kind]}
 						</div>
 						<div class="mt-0.5 text-[var(--color-app-text-tertiary)]">

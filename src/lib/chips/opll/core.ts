@@ -13,8 +13,9 @@ import type { Chip } from '../types';
 
 export const OPLL_CHIP: Chip = {
 	type: 'opll',
-	name: 'YM2413 (OPLL, WIP)',
-	newSong: { label: 'YM2413 (OPLL, WIP)', examples: 'MSX-MUSIC, FM-PAC, Sega Master System FM' },
+	name: 'YM2413 (MSX-MUSIC/FM-PAC, WIP)',
+	shortName: 'YM2413',
+	newSong: { label: 'YM2413 (MSX-MUSIC/FM-PAC, WIP)', examples: 'MSX' },
 	wasmUrl: 'ymfm/ymfm.wasm',
 	audioSlotKind: OPLL_AUDIO_SLOT_KIND,
 	processorMap: (chip) => new OPLLProcessor(chip),

@@ -31,7 +31,7 @@
 			min={item.min}
 			max={item.max}
 			step={item.step ?? 1}
-			class="w-10 h-6 text-xs"
+			class="phone:h-9 phone:w-14 w-10 h-6 text-xs"
 			onblur={(e) => {
 				const value = Number(e.currentTarget.value);
 				const min = item.min ?? -Infinity;
@@ -46,7 +46,7 @@
 		<NativeSelect
 			id={settingId}
 			bind:value={tempSettings[item.setting] as string}
-			class="w-40"
+			class="phone:w-full w-40"
 			options={(item.options ?? []).map((option) => ({
 				label: option.label,
 				value: String(option.value)

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AY_CHIP_SCHEMA } from '../../../src/lib/chips/ay/schema';
+import { AY_CHIP_SCHEMA, AY_PT3_PATTERN_SCHEMA } from '../../../src/lib/chips/ay/schema';
+import type { ChipSchema } from '../../../src/lib/chips/base/schema';
 import { PATTERN_EDITOR_COLOR_KEYS } from '../../../src/lib/config/theme-colors';
 import {
 	CHANNEL_LEVEL_STRIP_HEIGHT,
@@ -59,6 +60,69 @@ describe('drawChannelLevelStripOnOverlay', () => {
 		expect(overlay.fillXs.length).toBe(3);
 		expect(overlay.fillXs[0]).toBe(patternExpectedBarX(8));
 		expect(overlay.fillXs[0]).not.toBe(patternExpectedBarX(20));
+	});
+});
+
+describe('drawChannelLabels', () => {
+	const rowString = '00 .... .... .. --- 00.F 0000 --- 00.F 0000 --- 00.F 0000';
+
+	/** Returns the middle of each header, measured in characters of the row. */
+	function headerMiddles(schema: ChipSchema, row: string, labels: string[]) {
+		const middles: Record<string, number> = {};
+		const ctx = {
+			font: '13px pattern-mono',
+			save() {},
+			restore() {},
+			beginPath() {},
+			moveTo() {},
+			lineTo() {},
+			stroke() {},
+			fillRect() {},
+			strokeRect() {},
+			measureText: (text: string) => ({ width: text.length * 8 }),
+			fillText(text: string, x: number) {
+				middles[text] = (x + text.length * 4 - 10) / 8;
+			}
+		};
+		const renderer = new PatternEditorRenderer({
+			ctx: ctx as unknown as CanvasRenderingContext2D,
+			colors: stubPatternColors(),
+			canvasWidth: 800,
+			lineHeight: 20,
+			schema,
+			channelSeparatorWidth: 1,
+			selectionStyle: 'filled',
+			emptyNoteAlignment: 'center'
+		});
+		renderer.setChannelEffectColumnCounts(labels.map(() => 1));
+		renderer.drawChannelLabels({
+			rowString: row,
+			channelLabels: labels,
+			channelMuted: labels.map(() => false)
+		});
+		return middles;
+	}
+
+	it('centers each header over its column', () => {
+		expect(headerMiddles(AY_CHIP_SCHEMA, rowString, ['One', 'Two', 'Six'])).toEqual({
+			Env: 5,
+			Efx: 10,
+			NO: 14,
+			One: 22.5,
+			Two: 36.5,
+			Six: 50.5
+		});
+	});
+
+	it('does the same in PT3 mode', () => {
+		const row = '00 .... .. --- 0..F .... --- 0..F .... --- 0..F ....';
+		expect(headerMiddles(AY_PT3_PATTERN_SCHEMA, row, ['One', 'Two', 'Six'])).toEqual({
+			Env: 5,
+			NO: 9,
+			One: 17.5,
+			Two: 31.5,
+			Six: 45.5
+		});
 	});
 });
 

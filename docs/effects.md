@@ -259,7 +259,7 @@ Uses this channel's note as the envelope clock for its group. A–C clock channe
 | **With table** | `EATX` - ratio from table `X` each tick            |
 | **Example**    | `EA32` - ratio 3:2; `EA00` off; `EAT1` table 1     |
 
-## YM2413 (OPLL)
+## YM2413 (MSX-MUSIC/FM-PAC)
 
 YM2413 support is still work in progress. Chip commands are entered in the channel effect column and stay until the next command of the same kind. Each of them can step a table (`E1TX`), which replaces `XY` on each tick, starting with the first row. Drum channels ignore them.
 

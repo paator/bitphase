@@ -9,6 +9,8 @@ class FakeAudioContext {
 	createGain() {
 		return { connect() {}, gain: { value: 1 } };
 	}
+	state = 'running';
+	async resume() {}
 	async close() {}
 }
 
@@ -122,16 +124,55 @@ describe('AudioService chip setup', () => {
 		const add = vi.spyOn(document, 'addEventListener');
 		const remove = vi.spyOn(document, 'removeEventListener');
 		const created = new AudioService();
-		const resumeEvents = ['keydown', 'mousedown', 'touchstart', 'touchend'];
-		expect(add.mock.calls.filter(([type]) => resumeEvents.includes(String(type)))).toHaveLength(4);
+		const resumeEvents = ['keydown', 'mousedown', 'touchstart', 'touchend', 'click'];
+		expect(add.mock.calls.filter(([type]) => resumeEvents.includes(String(type)))).toHaveLength(5);
 
 		await created.dispose();
 
 		expect(remove.mock.calls.filter(([type]) => resumeEvents.includes(String(type)))).toHaveLength(
-			4
+			5
 		);
 		add.mockRestore();
 		remove.mockRestore();
+	});
+
+	it('claims media playback before the audio starts, so that the first note is heard', () => {
+		const audioSession = { type: 'auto' };
+		vi.stubGlobal('navigator', { audioSession });
+		const context = (service as unknown as { _audioContext: FakeAudioContext })._audioContext;
+		context.state = 'suspended';
+		let typeAtResume = '';
+		context.resume = async () => void (typeAtResume = audioSession.type);
+
+		document.dispatchEvent(new Event('touchend'));
+
+		expect(typeAtResume).toBe('playback');
+	});
+
+	it('wakes audio that was interrupted after the first tap', async () => {
+		const resume = vi.fn(async () => undefined);
+		class InterruptedContext extends FakeAudioContext {
+			state = 'running';
+			resume = resume;
+			constructor() {
+				super();
+				context = this;
+			}
+		}
+		let context!: InterruptedContext;
+		vi.stubGlobal('AudioContext', InterruptedContext);
+		const created = new AudioService();
+
+		document.dispatchEvent(new Event('touchend'));
+		expect(resume).not.toHaveBeenCalled();
+
+		context.state = 'interrupted';
+		document.dispatchEvent(new Event('touchend'));
+		expect(resume).toHaveBeenCalledTimes(1);
+
+		created.playFromRow(0);
+		expect(resume).toHaveBeenCalledTimes(2);
+		await created.dispose();
 	});
 
 	it('keeps the song slot aligned when the first load fails and the retry succeeds', async () => {

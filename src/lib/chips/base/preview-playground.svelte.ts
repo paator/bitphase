@@ -11,6 +11,7 @@ import { playbackStore } from '../../stores/playback.svelte';
 import { projectStore } from '../../stores/project.svelte';
 import { keybindingsStore } from '../../stores/keybindings.svelte';
 import { ShortcutString } from '../../utils/shortcut-string';
+import { tableIdToDisplayChar } from '../../utils/table-id';
 import { ACTION_TOGGLE_PLAYBACK } from '../../config/keybindings';
 import { filterInstrumentsForChip } from '../../services/instrument/instrument-filter';
 import {
@@ -26,6 +27,17 @@ import {
 } from './preview-row-utils';
 
 const ROW_INDEX = 0;
+
+/** Lets the surrounding layout play the preview, from a shortcut or an on-screen keyboard. */
+export type PreviewControls = {
+	togglePlaying(): void;
+	pressNote(key: string, note: string): void;
+	releaseNote(key: string): void;
+	/** Plays the next notes with a table. */
+	setTable(tableId: number): void;
+};
+
+export type RegisterPreviewControls = (controls: PreviewControls | null) => void;
 
 export type ChipPreviewPlaygroundOptions = {
 	getChip: () => Chip;
@@ -49,11 +61,11 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 
 	const containerContext: { audioService: AudioService } = getContext('container');
 	const audioService = containerContext.audioService;
-	let registerPreviewSpaceHandler: ((fn: (() => void) | null) => void) | undefined;
+	let registerPreviewControls: RegisterPreviewControls | undefined;
 	try {
-		registerPreviewSpaceHandler = getContext('registerPreviewSpaceHandler');
+		registerPreviewControls = getContext('registerPreviewControls');
 	} catch {
-		registerPreviewSpaceHandler = undefined;
+		registerPreviewControls = undefined;
 	}
 
 	let hadActiveNotes = false;
@@ -122,10 +134,7 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 
 	function previewIsSounding(): boolean {
 		return (
-			hadActiveNotes ||
-			isPreviewPlaying ||
-			activeNotes.length > 0 ||
-			playbackNotes.length > 0
+			hadActiveNotes || isPreviewPlaying || activeNotes.length > 0 || playbackNotes.length > 0
 		);
 	}
 
@@ -171,6 +180,13 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 		processor.releasePreviewNote(
 			previewChannelForNote(slot % count, count, previewStartChannel())
 		);
+	}
+
+	function pressNote(key: string, note: string): void {
+		if (isDisabled || activeNotes.length >= maxPoly()) return;
+		if (activeNotes.some((active) => active.key === key)) return;
+		activeNotes = [...activeNotes, { key, note, slot: 0 }];
+		attackPreview();
 	}
 
 	function dropActiveKey(key: string): void {
@@ -311,12 +327,8 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 			const noteFocused = noteInputEl && document.activeElement === noteInputEl;
 			if (!noteFocused) return;
 			if (velocity > 0) {
-				if (activeNotes.length >= maxPoly()) return;
-				if (activeNotes.some((n) => n.key === `midi-${midiNote}`)) return;
 				const noteStr = midiNoteToNoteString(midiNote);
-				if (!noteStr) return;
-				activeNotes = [...activeNotes, { key: `midi-${midiNote}`, note: noteStr, slot: 0 }];
-				attackPreview();
+				if (noteStr) pressNote(`midi-${midiNote}`, noteStr);
 			} else {
 				dropActiveKey(`midi-${midiNote}`);
 			}
@@ -324,8 +336,13 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 	});
 
 	$effect(() => {
-		registerPreviewSpaceHandler?.(togglePreviewPlaying);
-		return () => registerPreviewSpaceHandler?.(null);
+		registerPreviewControls?.({
+			togglePlaying: togglePreviewPlaying,
+			pressNote,
+			releaseNote: dropActiveKey,
+			setTable: (tableId) => (table = tableIdToDisplayChar(tableId))
+		});
+		return () => registerPreviewControls?.(null);
 	});
 
 	function togglePreviewPlaying() {
@@ -361,8 +378,7 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 				noteStr = formatNoteFromEnum(letterNote, editorStateStore.octave);
 			} else return;
 		}
-		activeNotes = [...activeNotes, { key, note: noteStr, slot: 0 }];
-		attackPreview();
+		pressNote(key, noteStr);
 	}
 
 	function handleNoteKeyUp(event: KeyboardEvent) {

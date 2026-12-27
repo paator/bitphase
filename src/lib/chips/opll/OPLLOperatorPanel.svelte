@@ -47,7 +47,7 @@
 	class="flex min-w-0 flex-col gap-2 rounded border border-t-2 border-[var(--color-app-border)] bg-[var(--color-app-surface)] p-2"
 	style:border-top-color={color}
 	aria-label={title}>
-	<header class="flex items-start justify-between gap-2">
+	<header class="flex phone:flex-wrap items-start justify-between gap-2">
 		<div class="min-w-0">
 			<h3 class="text-xs font-semibold text-[var(--color-app-text-primary)]">{title}</h3>
 			<p class="text-[10px] text-[var(--color-app-text-muted)]">{subtitle}</p>
@@ -60,7 +60,7 @@
 					title={wave.label}
 					aria-label={wave.label}
 					aria-pressed={active}
-					class="cursor-pointer rounded border px-1 py-0.5 {active
+					class="cursor-pointer rounded border px-1 py-0.5 pointer-coarse:py-2 {active
 						? 'border-current bg-[var(--color-app-surface-hover)]'
 						: 'border-[var(--color-app-border)] text-[var(--color-app-text-muted)] hover:bg-[var(--color-app-surface-hover)]'}"
 					style:color={active ? color : undefined}
@@ -135,7 +135,7 @@
 				type="button"
 				title={flag.title}
 				aria-pressed={active}
-				class="flex cursor-pointer items-center gap-1.5 rounded border border-[var(--color-app-border)] px-2 py-1 text-[10px] hover:bg-[var(--color-app-surface-hover)] {active
+				class="flex cursor-pointer items-center gap-1.5 phone:gap-1 rounded border border-[var(--color-app-border)] px-2 phone:px-1 py-1 text-[10px] pointer-coarse:min-h-9 hover:bg-[var(--color-app-surface-hover)] {active
 					? 'bg-[var(--color-app-surface-hover)] text-[var(--color-app-text-primary)]'
 					: 'text-[var(--color-app-text-muted)]'}"
 				onclick={() => onChange({ [flag.key]: !active })}>

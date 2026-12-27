@@ -1,5 +1,6 @@
 import type { Project } from '../../models/project';
 import { loadPT3File, loadVT2File } from './modules/vt-converter';
+import { isPT3Buffer } from './modules/pt3-to-vt2';
 import { isTaymBuffer, loadTaymFile } from './taym/taym-import';
 import { isPsgBuffer, loadPsgFile } from './ay/psg-import';
 import { isFtmBuffer, loadFtmFile } from './nes/ftm-import';
@@ -46,8 +47,7 @@ export const MODULE_IMPORTERS: readonly ModuleImporter[] = [
 		id: 'pt3',
 		label: 'PT3',
 		extensions: ['.pt3'],
-		matches: (_buffer, header) =>
-			header.startsWith('ProTracker 3.') || header.startsWith('Vortex Tracker II'),
+		matches: (buffer) => isPT3Buffer(buffer),
 		load: loadPT3File
 	},
 	{
@@ -67,7 +67,15 @@ export function findModuleImporter(buffer: ArrayBuffer, header: string): ModuleI
 	return MODULE_IMPORTERS.find((importer) => importer.matches(buffer, header)) ?? null;
 }
 
-export function unknownModuleMessage(): string {
+function describeUnknownContent(buffer: ArrayBuffer): string {
+	if (buffer.byteLength === 0) return 'is empty';
+	const start = String.fromCharCode(...new Uint8Array(buffer.slice(0, 16)));
+	if (start.startsWith('PK')) return 'is a ZIP archive, so unpack it first';
+	if (/^\s*<(!doctype|html)/i.test(start)) return 'is a web page, not a module';
+	return `has an unknown format and starts with “${start.replace(/[^\x20-\x7e]/g, '.')}”`;
+}
+
+export function unknownModuleMessage(fileName: string, buffer: ArrayBuffer): string {
 	const labels = MODULE_IMPORTERS.map((importer) => importer.label).join(', ');
-	return `Unknown format. Expected ${labels} (${moduleImportAccept()}).`;
+	return `“${fileName}” ${describeUnknownContent(buffer)}. Bitphase can open ${labels} modules.`;
 }

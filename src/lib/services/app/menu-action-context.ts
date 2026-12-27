@@ -19,16 +19,20 @@ export interface MenuModals {
 
 export interface PatternEditorRef {
 	runEditorCommand?(action: string): void;
-	togglePlayback?(): void;
-	playFromCursor?(): void;
-	resetToBeginning?(): void;
-	playPattern?(): void;
 	hasSelection?(): boolean;
 	applyScript?(result: unknown): void;
 	changeSelectionInstrument?(instrument: number): void;
 }
 
+export interface PlaybackCommands {
+	togglePlayback(): void;
+	playFromCursor(): void;
+	playPattern(): void;
+	moveToBeginning(): void;
+}
+
 export interface MenuActionContext {
+	playback: PlaybackCommands;
 	getPatternEditor(): PatternEditorRef | null;
 	getCurrentProject(): Project;
 	applyProject(project: Project): void;
@@ -42,7 +46,7 @@ export interface MenuActionContext {
 	playbackStore: { isPlaying: boolean };
 	modals: MenuModals;
 	open: (component: unknown, props?: Record<string, unknown>) => Promise<unknown>;
-	handleFileImport: (action: string) => Promise<Project | null>;
+	handleFileImport: (action: string, onFilePicked?: () => void) => Promise<Project | null>;
 	handleFileExport: (action: string, project: Project) => Promise<boolean>;
 	readPreservedBackup: () => Promise<Project | null>;
 	clearAutobackup: () => Promise<void>;

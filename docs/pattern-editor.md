@@ -4,7 +4,7 @@ The pattern editor is where most of the music gets written. Think of it as a spr
 
 Which pattern you are looking at comes from the [order list](/order-list). Change the order slot, and the grid updates to that pattern.
 
-In Bitphase a **song is per chip**, so the columns match that chip (AY, NES, SAA1099, YM2413 (WIP), and so on). A project can hold several songs side by side - each one gets its own pattern editor.
+In Bitphase a **song is per chip**, so the columns match that chip (AY, NES, SAA1099, YM2413 (MSX-MUSIC/FM-PAC, WIP), and so on). A project can hold several songs side by side - each one gets its own pattern editor.
 
 The same patterns can also be edited on a pitch grid. That view is experimental; see [Piano roll](/piano-roll).
 
@@ -84,7 +84,7 @@ Each channel is:
 
 Song fields for an SAA song are the chip clock (**SAM Coupé** at 8 MHz, or **CMS / Game Blaster** at 7.159 MHz), the interrupt rate (50 Hz or 60 Hz), and A4 tuning.
 
-### YM2413 (OPLL)
+### YM2413 (MSX-MUSIC/FM-PAC)
 
 Work in progress. The **Channels** setting in the Details tab picks one of two layouts:
 

@@ -1,26 +1,26 @@
 <script lang="ts">
 	import { patternEditingChip } from '../../chips/ay/pt3-pattern-editing';
-	import {
-		SequenceClock,
-		alignSequencePosition,
-		type SequencePosition
-	} from '../../services/playback/sequence-clock';
 	import { tableTerm } from '../../chips/ay/pt3-names';
-	import { itemsForSong } from '../../utils/song-bank';
-	import { LaneFollower } from '../../services/playback/lane-follower';
-	import type { LanePosition } from './types';
-	import { schemaForChip } from '../../chips/chip-schemas';
+	import {
+		channelScopeGroups,
+		toggleScopeChannelMute
+	} from '../../services/song-session/hardware-channels';
+	import type { SongSession } from '../../services/song-session/song-session.svelte';
 	import type { Pattern } from '../../models/song';
-	import type { ChipProcessor } from '../../chips/base/processor';
 	import type { AudioService } from '../../services/audio/audio-service';
 	import Card from '../Card/Card.svelte';
 	import PatternEditor from './PatternEditor.svelte';
+	import type { PatternEditorCursor } from './types';
 	import PianoRollView from './PianoRollView.svelte';
 	import PatternOrder from './PatternOrder.svelte';
 	import { TabView } from '../TabView';
 	import { TablesView } from '../Tables';
 	import { DetailsView } from '../Details';
-	import { InstrumentsView } from '../Instruments';
+	import { InstrumentPreview, InstrumentsView } from '../Instruments';
+	import type {
+		PreviewControls,
+		RegisterPreviewControls
+	} from '../../chips/base/preview-playground.svelte';
 	import { SelectionPalette } from '../SelectionPalette';
 	import IconCarbonChip from '~icons/carbon/chip';
 	import IconCarbonListBoxes from '~icons/carbon/list-boxes';
@@ -51,7 +51,6 @@
 	import { isEditableElement } from '../../utils/shortcut-input-exclusion';
 	import { ACTION_REDO, ACTION_TOGGLE_PLAYBACK, ACTION_UNDO } from '../../config/keybindings';
 	import {
-		filterInstrumentsForChip,
 		getOrderedProjectChipTypes,
 		resolveInstrumentPreviewChip
 	} from '../../services/instrument/instrument-filter';
@@ -59,106 +58,22 @@
 	import { newSongOptions } from '../../config/app-menu';
 	import IconCarbonChevronRight from '~icons/carbon/chevron-right';
 	import EmptySongPatternBackdrop from './EmptySongPatternBackdrop.svelte';
-	import { getVirtualIndicesForHardwareChannel } from '../../models/virtual-channels';
-	import { findLastSpeedCommand } from '../../services/audio/playback-speed';
-	import {
-		buildSongCarryOptions,
-		transportPlayFromPosition,
-		transportTogglePlayback,
-		type SongTransportTarget
-	} from '../../services/audio/song-transport';
 
 	let {
-		chipProcessors,
+		session,
 		patternEditor = $bindable(),
-		activeEditorIndex = $bindable(0),
 		onaction
 	}: {
-		chipProcessors: ChipProcessor[];
+		session: SongSession;
 		patternEditor?: PatternEditor | null;
-		activeEditorIndex?: number;
 		onaction?: (data: { action: string; songIndex?: number }) => void;
 	} = $props();
 
-	let sharedPatternOrderIndex = $state(0);
-	let laneOrderIndices = $state<number[]>([]);
-	let laneRows = $state<number[]>([]);
-	const orderSongIndex = $derived(projectStore.independentOrders ? activeEditorIndex : 0);
-	const orderLanes = $derived(
-		projectStore.independentOrders ? projectStore.songs.map((_, index) => index) : [0]
-	);
-
-	function getOrderIndex(index: number): number {
-		if (!projectStore.independentOrders) return sharedPatternOrderIndex;
-		return clampPatternOrderIndex(
-			laneOrderIndices[index] ?? 0,
-			projectStore.orderForSong(index).patternOrder.length
-		);
-	}
-
-	function setOrderIndex(index: number, position: number): void {
-		if (projectStore.independentOrders) laneOrderIndices[index] = position;
-		else sharedPatternOrderIndex = position;
-	}
-
-	function getRow(index: number): number {
-		return projectStore.independentOrders ? (laneRows[index] ?? 0) : sharedSelectedRow;
-	}
-
-	function setRow(index: number, row: number): void {
-		if (projectStore.independentOrders) laneRows[index] = row;
-		else sharedSelectedRow = row;
-	}
-
-	function laneClock(index: number): SequenceClock {
-		return new SequenceClock(
-			projectStore.patterns[index] ?? [],
-			projectStore.orderForSong(index)
-		);
-	}
-
-	function getLaneStart(index: number, origin: LanePosition): SequencePosition {
-		return alignSequencePosition(laneClock(origin.songIndex), laneClock(index), origin);
-	}
-
-	function followLanesFrom(origin: LanePosition): void {
-		patternEditors.forEach((editor, index) => {
-			if (index === origin.songIndex || !projectStore.songs[index]) return;
-			const { orderIndex, row } = getLaneStart(index, origin);
-			editor?.armPlaybackFollow(orderIndex, row);
-		});
-	}
-
-	$effect.pre(() => {
-		projectStore.activeSongIndex = activeEditorIndex;
-	});
-
-	const laneFollower = new LaneFollower();
-
-	$effect(() => {
-		if (!projectStore.independentOrders) return;
-		const positions = orderLanes.map((lane) => ({
-			orderIndex: getOrderIndex(lane),
-			row: getRow(lane)
-		}));
-		if (playbackStore.isPlaying) {
-			laneFollower.remember(positions);
-			return;
-		}
-		const leader = activeEditorIndex;
-		untrack(() => {
-			const aligned = laneFollower.follow(leader, positions, (lane, origin) =>
-				getLaneStart(lane, { songIndex: leader, ...origin })
-			);
-			aligned.forEach(({ orderIndex, row }, lane) => {
-				if (positions[lane].orderIndex !== orderIndex) setOrderIndex(lane, orderIndex);
-				if (positions[lane].row !== row) setRow(lane, row);
-			});
-		});
-	});
+	const chipProcessors = $derived(session.chipProcessors);
+	const activeEditorIndex = $derived(session.activeSongIndex);
+	const orderSongIndex = $derived(session.laneOf(activeEditorIndex));
 
 	let orderListPick = $state(0);
-	let sharedSelectedRow = $state(0);
 	let songViewContainer: HTMLDivElement;
 	let patternEditors: PatternEditor[] = $state([]);
 	let pianoRollView: PianoRollView | null = $state(null);
@@ -169,21 +84,6 @@
 	let selectedFieldKey = $state<string | null>(null);
 	let selectedChannelIndex = $state(-1);
 	let instrumentsChipType = $state('');
-
-	function clampPatternOrderIndex(index: number, patternOrderLength: number): number {
-		if (patternOrderLength <= 0) return 0;
-		return Math.min(Math.max(index, 0), patternOrderLength - 1);
-	}
-
-	$effect(() => {
-		const clampedIndex = clampPatternOrderIndex(
-			sharedPatternOrderIndex,
-			projectStore.patternOrder.length
-		);
-		if (sharedPatternOrderIndex !== clampedIndex) {
-			sharedPatternOrderIndex = clampedIndex;
-		}
-	});
 
 	$effect(() => {
 		if (rightPanelActiveTabId === 'details') {
@@ -216,11 +116,6 @@
 		for (const editor of patternEditors) {
 			editor?.clearSelection();
 		}
-		activeEditorIndex = 0;
-		sharedPatternOrderIndex = 0;
-		sharedSelectedRow = 0;
-		laneOrderIndices = [];
-		laneRows = [];
 		selectedColumn = 0;
 		selectedFieldKey = null;
 		selectedChannelIndex = -1;
@@ -232,7 +127,6 @@
 		tick().then(() => {
 			const firstEditor = patternEditors[0];
 			patternEditor = firstEditor ?? null;
-			firstEditor?.resetToBeginning?.();
 			firstEditor?.requestRedraw?.();
 		});
 	}
@@ -255,11 +149,7 @@
 		patternEditor?.runEditorCommand(action);
 	}
 
-	function handleEditorCursor(cursor: {
-		column: number;
-		fieldKey: string | null;
-		channelIndex: number;
-	}): void {
+	function handleEditorCursor(cursor: PatternEditorCursor): void {
 		selectedColumn = cursor.column;
 		selectedFieldKey = cursor.fieldKey;
 		selectedChannelIndex = cursor.channelIndex;
@@ -272,112 +162,9 @@
 		});
 	});
 
-	function findOrCreateMasterPattern(patternId: number) {
-		const song = projectStore.songs[0];
-		const songPatterns = projectStore.patterns[0] ?? [];
-		const schema = chipProcessors[0]?.chip.schema;
-		if (!song || !schema) return songPatterns.find((pattern) => pattern.id === patternId);
-		const found = PatternService.findOrCreatePattern(
-			songPatterns,
-			patternId,
-			song.getSchema() ?? schema,
-			song.getEffectiveChannelLabels(),
-			song.defaultPatternLength ?? projectStore.getDefaultPatternLength()
-		);
-		if (found.newPatterns !== songPatterns) {
-			projectStore.updatePatterns(0, found.newPatterns);
-		}
-		return found.pattern;
-	}
-
-	function masterTransportTarget(): SongTransportTarget | null {
-		const editor = patternEditors[0];
-		const processor = chipProcessors[0];
-		if (!editor || !processor) return null;
-		const chipProcessorsNow = chipProcessors;
-		return {
-			get audioReady() {
-				return processor.isAudioNodeAvailable();
-			},
-			get hasPattern() {
-				const patternId = projectStore.patternOrder[sharedPatternOrderIndex];
-				if (patternId === undefined) return false;
-				return (projectStore.patterns[0] ?? []).some((pattern) => pattern.id === patternId);
-			},
-			get playing() {
-				return services.audioService.playing;
-			},
-			get orderIndex() {
-				return sharedPatternOrderIndex;
-			},
-			get row() {
-				return sharedSelectedRow;
-			},
-			stop: () => services.audioService.stop(),
-			playFromRow: (row, orderIndex, getSpeed, options) =>
-				services.audioService.playFromRow(row, orderIndex, getSpeed, options),
-			initPlayback: () => initAllChipsForPlayback(),
-			initPlayPattern: () => initAllChipsForPlayPattern(),
-			getSpeedForChip,
-			getSpeedForPlayPattern,
-			fallbackSpeed: () => projectStore.getInitialSpeed(),
-			buildCarry: (orderIndex, startRow) => {
-				const singleChip = chipProcessorsNow.length <= 1;
-				return buildSongCarryOptions({
-					patternsBySong: projectStore.patterns,
-					patternOrder: projectStore.patternOrder,
-					tables: projectStore.tables,
-					orderIndex,
-					startRow,
-					focusChipIndex: 0,
-					chips: singleChip
-						? [
-								{
-									schema: patternEditingChip(
-										processor.chip,
-										projectStore.songs[0]
-									).schema,
-									virtualChannelMap:
-										projectStore.songs[0]?.virtualChannelMap ?? {},
-									patternById: findOrCreateMasterPattern
-								}
-							]
-						: chipProcessorsNow.map((chipProcessor, index) => ({
-								schema: patternEditingChip(
-									chipProcessor.chip,
-									projectStore.songs[index]
-								).schema,
-								virtualChannelMap:
-									projectStore.songs[index]?.virtualChannelMap ?? {},
-								patternById: (patternId: number) =>
-									(projectStore.patterns[index] ?? []).find(
-										(pattern) => pattern.id === patternId
-									)
-							}))
-				});
-			},
-			follow: {
-				armAt: (orderIndex, row) => editor.armPlaybackFollow(orderIndex, row),
-				discardPending: () => editor.discardPlaybackPending(),
-				cancelSeek: () => editor.cancelPlaybackSeek(),
-				clearGate: () => editor.clearPlaybackGate()
-			},
-			playPatternBacktrackOrderIndex: () => 0,
-			markPlaying: () => {}
-		};
-	}
-
 	function togglePlaybackFromPiano(): void {
-		if (projectStore.independentOrders && !services.audioService.playing) {
-			patternEditors[activeEditorIndex]?.togglePlayback();
-			return;
-		}
-		if (services.audioService.playing) {
-			services.audioService.stop();
-			return;
-		}
-		const target = masterTransportTarget();
-		if (target) transportTogglePlayback(target);
+		if (session.playing) session.stop();
+		else session.togglePlayback(orderSongIndex);
 	}
 
 	let lengthDraft = $state<{ lane: number; patternId: number; value: string } | null>(null);
@@ -425,7 +212,7 @@
 				patternEditors[editorIndex]?.clearSelection();
 			}
 		}
-		activeEditorIndex = index;
+		session.activeSongIndex = index;
 		const editor = patternEditors[index];
 		if (editor) {
 			patternEditor = editor;
@@ -460,67 +247,11 @@
 		return true;
 	}
 
-	function getHardwareChannelLabels(chipIndex: number): string[] {
-		return (
-			projectStore.songs[chipIndex]?.getSchema()?.channelLabels ??
-			chipProcessors[chipIndex]?.chip.schema.channelLabels ??
-			schemaForChip(projectStore.songs[chipIndex]?.chipType).channelLabels
-		);
-	}
-
-	function oscilloscopeChannelLabel(label: string): string {
-		const parts = label.split(' ');
-		if (parts.length === 2 && /^\d+$/.test(parts[1] ?? '')) {
-			return `${parts[0]?.[0] ?? ''}${parts[1]}`;
-		}
-		if (label.length <= 4) return label;
-		return label.slice(0, 3);
-	}
-
-	function oscilloscopeChipNumber(songIndex: number): number | null {
-		const type = chipProcessors[songIndex]?.chip.type;
-		if (!type) return null;
-		const count = chipProcessors.filter((processor) => processor.chip.type === type).length;
-		if (count < 2) return null;
-		return songIndex + 1;
-	}
-
-	function getVirtualIndicesForOscilloscopeChannel(chipIndex: number, hwIndex: number): number[] {
-		return getVirtualIndicesForHardwareChannel(
-			hwIndex,
-			getHardwareChannelLabels(chipIndex),
-			projectStore.songs[chipIndex]?.virtualChannelMap ?? {}
-		);
-	}
-
-	function isHardwareChannelMuted(chipIndex: number, hwIndex: number): boolean {
-		return channelMuteStore.areChannelsMuted(
-			chipIndex,
-			getVirtualIndicesForOscilloscopeChannel(chipIndex, hwIndex)
-		);
-	}
-
 	function toggleOscilloscopeChannelMute(flatIndex: number): void {
-		let remaining = flatIndex;
-		for (let chipIndex = 0; chipIndex < chipProcessors.length; chipIndex++) {
-			const labels = getHardwareChannelLabels(chipIndex);
-			if (remaining < labels.length) {
-				const virtualIndices = getVirtualIndicesForOscilloscopeChannel(
-					chipIndex,
-					remaining
-				);
-				const muted = !channelMuteStore.areChannelsMuted(chipIndex, virtualIndices);
-				channelMuteStore.setChannelsMuted(chipIndex, virtualIndices, muted);
-				const processor = chipProcessors[chipIndex];
-				for (const virtualIndex of virtualIndices) {
-					processor?.setChannelMute(virtualIndex, muted);
-				}
-				patternEditors.forEach((editor) => editor?.requestRedraw?.());
-				return;
-			}
-			remaining -= labels.length;
-		}
+		toggleScopeChannelMute(chipProcessors, flatIndex);
+		patternEditors.forEach((editor) => editor?.requestRedraw?.());
 	}
+
 	const previewChip = $derived(
 		resolveInstrumentPreviewChip(
 			chipProcessors.map((processor) => processor.chip),
@@ -528,51 +259,12 @@
 			activeChipProcessor?.chip
 		)
 	);
-	const previewRowRequest = $derived.by(() => {
-		const chip = previewChip;
-		const loader = chip?.loadPreviewRow;
-		if (!chip || !loader) return null;
-		return { type: chip.type, chip, promise: loader() };
-	});
-	const previewChannelLabels = $derived.by(() => {
-		const chip = previewChip;
-		const activeChip = activeChipProcessor?.chip;
-		if (!chip || !activeChip || chip.type !== activeChip.type) return undefined;
-		const labels = projectStore.songs[activeEditorIndex]?.getEffectiveChannelLabels();
-		return labels && labels.length > 0 ? labels : undefined;
-	});
-	const previewChannelIndex = $derived.by(() => {
-		const labels = previewChannelLabels;
-		if (!labels || selectedChannelIndex < 0) return 0;
-		return Math.min(selectedChannelIndex, labels.length - 1);
-	});
-	const previewInstrumentId = $derived.by(() => {
-		const chipType = previewChip?.type;
-		if (!chipType) return '';
-		const chipInstruments = filterInstrumentsForChip(projectStore.bankInstruments, chipType);
-		const selectedId = editorStateStore.getCurrentInstrument(chipType);
-		if (selectedId && chipInstruments.some((instrument) => instrument.id === selectedId)) {
-			return selectedId;
-		}
-		return chipInstruments[0]?.id ?? '';
-	});
-	const previewTuningTable = $derived.by(() => {
-		void tuningTableVersion;
-		const chipType = previewChip?.type;
-		if (!chipType) return [];
-		const songIndex = chipProcessors.findIndex((processor) => processor.chip.type === chipType);
-		if (songIndex >= 0) {
-			return projectStore.songs[songIndex]?.tuningTable ?? [];
-		}
-		return projectStore.songs[activeEditorIndex]?.tuningTable ?? [];
-	});
-
 	const services: { audioService: AudioService } = getContext('container');
 
-	let previewSpaceHandler = $state<(() => void) | null>(null);
+	let previewControls = $state.raw<PreviewControls | null>(null);
 	let rightPanelEl: HTMLDivElement | null = $state(null);
-	setContext('registerPreviewSpaceHandler', (fn: (() => void) | null) => {
-		previewSpaceHandler = fn;
+	setContext<RegisterPreviewControls>('registerPreviewControls', (controls) => {
+		previewControls = controls;
 	});
 
 	setContext('requestPatternRedraw', () => {
@@ -639,14 +331,14 @@
 
 	$effect(() => {
 		const el = rightPanelEl;
-		const handler = previewSpaceHandler;
+		const controls = previewControls;
 		if (!el) return;
 		return addScopedShortcutListener(
 			el,
 			previewPlaybackActionIds,
 			(event, _action, container) => {
 				if (event.repeat) return;
-				if (handler) {
+				if (controls) {
 					event.preventDefault();
 					event.stopPropagation();
 					const active = document.activeElement as HTMLElement | null;
@@ -654,7 +346,7 @@
 						active.blur?.();
 						container.focus();
 					}
-					handler();
+					controls.togglePlaying();
 				}
 			}
 		);
@@ -689,119 +381,10 @@
 				)
 			]
 		);
-		if (index === sharedPatternOrderIndex) {
-			sharedSelectedRow = 0;
+		if (index === session.orderIndex(0)) {
+			session.setRow(index, 0);
 		}
 		patternEditors.forEach((editor) => editor?.requestRedraw?.());
-	}
-
-	function resolveSpeedAt(orderIndex: number, row: number): number | null {
-		if (projectStore.songs.length === 0) return null;
-		const lastSpeed = findLastSpeedCommand(
-			projectStore.patterns,
-			projectStore.patternOrder,
-			orderIndex,
-			row,
-			projectStore.tables
-		);
-		return lastSpeed?.speed ?? projectStore.getInitialSpeed();
-	}
-
-	function getSpeedForChip(_chipIndex: number): number | null {
-		return resolveSpeedAt(sharedPatternOrderIndex, sharedSelectedRow);
-	}
-
-	function initAllChips(playPattern: boolean) {
-		if (projectStore.independentOrders) {
-			initIndependentChips();
-			return;
-		}
-		const patternId = projectStore.patternOrder[sharedPatternOrderIndex];
-		const patternOrderIndexForInit = playPattern ? 0 : sharedPatternOrderIndex;
-
-		if (playPattern) {
-			services.audioService.setPlayPatternRestoreOrder(
-				[...projectStore.patternOrder],
-				patternId,
-				projectStore.loopPointId
-			);
-			services.audioService.updateOrder([patternId], 0);
-		}
-
-		chipProcessors.forEach((chipProcessor, index) => {
-			const song = projectStore.songs[index];
-			const songPatterns = projectStore.patterns[index];
-			if (!song || !songPatterns) return;
-
-			const hwLabels = getHardwareChannelLabels(index);
-			chipProcessor.sendVirtualChannelConfig(
-				song.virtualChannelMap ?? {},
-				hwLabels.length,
-				song.virtualChannelRoles ?? {}
-			);
-
-			chipProcessor.sendInitTables(itemsForSong(projectStore.tables, index));
-
-			chipProcessor.sendInitTuningTable(song.tuningTable);
-			chipProcessor.sendInitInstruments(
-				filterInstrumentsForChip(projectStore.instruments, chipProcessor.chip.type, index)
-			);
-
-			const currentPattern = songPatterns.find((p) => p.id === patternId);
-			if (!currentPattern) return;
-
-			chipProcessor.sendInitPattern(currentPattern, patternOrderIndexForInit);
-		});
-
-		if (!playPattern) {
-			services.audioService.updateOrder(projectStore.patternOrder, projectStore.loopPointId);
-		}
-	}
-
-	function initIndependentChips() {
-		chipProcessors.forEach((processor, index) => {
-			const song = projectStore.songs[index];
-			if (!song) return;
-			const { patternOrder, loopPointId } = projectStore.orderForSong(index);
-			const orderIndex = getOrderIndex(index);
-			processor.updateOrder([...patternOrder], loopPointId, true);
-			processor.sendVirtualChannelConfig(
-				song.virtualChannelMap,
-				getHardwareChannelLabels(index).length,
-				song.virtualChannelRoles
-			);
-			processor.sendInitTables(itemsForSong(projectStore.tables, index));
-			processor.sendInitTuningTable(song.tuningTable);
-			processor.sendInitInstruments(
-				filterInstrumentsForChip(projectStore.instruments, processor.chip.type, index)
-			);
-			const pattern = projectStore.patterns[index]?.find(
-				(item) => item.id === patternOrder[orderIndex]
-			);
-			if (pattern) processor.sendInitPattern(pattern, orderIndex);
-		});
-	}
-
-	$effect(() => {
-		const independent = projectStore.independentOrders;
-		const orders = chipProcessors.map((_, index) => projectStore.orderForSong(index));
-		if (services.audioService.getPlayPatternId() !== null) return;
-		chipProcessors.forEach((processor, index) => {
-			const order = orders[index];
-			processor.updateOrder([...order.patternOrder], order.loopPointId, independent);
-		});
-	});
-
-	function initAllChipsForPlayback() {
-		initAllChips(false);
-	}
-
-	function initAllChipsForPlayPattern() {
-		initAllChips(true);
-	}
-
-	function getSpeedForPlayPattern(_chipIndex: number): number | null {
-		return resolveSpeedAt(sharedPatternOrderIndex, 0);
 	}
 
 	const rightPanelTabs = $derived([
@@ -810,12 +393,8 @@
 		{ id: 'details', label: 'Details', icon: IconCarbonInformationSquare }
 	]);
 
-	function orderLaneOf(index: number): number {
-		return projectStore.independentOrders ? index : 0;
-	}
-
 	function lanePatternId(lane: number): number {
-		return projectStore.orderForSong(lane).patternOrder[getOrderIndex(lane)];
+		return projectStore.orderForSong(lane).patternOrder[session.orderIndex(lane)];
 	}
 
 	function lanePatternLength(lane: number): number | null {
@@ -836,13 +415,6 @@
 	function editPatternLength(lane: number, value: string): void {
 		lengthDraft = { lane, patternId: lanePatternId(lane), value };
 	}
-
-	$effect(() => {
-		const len = lanePatternLength(orderSongIndex);
-		if (len !== null && getRow(orderSongIndex) >= len) {
-			setRow(orderSongIndex, Math.max(0, len - 1));
-		}
-	});
 
 	function resizeLanePattern(lane: number, length: number): void {
 		const patternId = lanePatternId(lane);
@@ -872,8 +444,8 @@
 				projectStore.diffPatterns(beforePatterns)
 			);
 		}
-		if (getRow(lane) >= length) {
-			setRow(lane, Math.max(0, length - 1));
+		if (session.row(lane) >= length) {
+			session.setRow(lane, Math.max(0, length - 1));
 		}
 		patternEditors.forEach((editor) => editor?.requestRedraw?.());
 	}
@@ -913,7 +485,7 @@
 								projectStore.independentOrders &&
 									'border-pattern-empty focus-within:border-pattern-text focus-within:border-opacity-50 border transition-colors duration-150'
 							]}>
-							{#each orderLanes as lane (`${lane}-${orderLanes.length}`)}
+							{#each session.lanes as lane (`${lane}-${session.lanes.length}`)}
 								<div class="flex h-full flex-col">
 									{#if projectStore.independentOrders}
 										<button
@@ -933,17 +505,17 @@
 									<div class="min-h-0 flex-1">
 										<PatternOrder
 											songIndex={lane}
-											laneCount={orderLanes.length}
+											laneCount={session.lanes.length}
 											isActive={orderSongIndex === lane}
 											onActivate={projectStore.independentOrders
 												? () => activateEditor(lane)
 												: undefined}
 											bind:currentPatternOrderIndex={
-												() => getOrderIndex(lane),
-												(position) => setOrderIndex(lane, position)
+												() => session.orderIndex(lane),
+												(position) => session.setOrderIndex(lane, position)
 											}
 											bind:selectedRow={
-												() => getRow(lane), (row) => setRow(lane, row)
+												() => session.row(lane), (row) => session.setRow(lane, row)
 											}
 											onMakeUnique={projectStore.independentOrders
 												? undefined
@@ -954,10 +526,7 @@
 											}}
 											onPatternSelect={(index, immediate) => {
 												if (orderSongIndex === lane) orderListPick += 1;
-												patternEditors[lane]?.markPatternChangeFromUser?.(
-													index,
-													immediate
-												);
+												session.jumpToOrder(lane, index, immediate);
 											}} />
 									</div>
 								</div>
@@ -980,12 +549,12 @@
 									editPatternLength(orderSongIndex, value)}
 								onpatternlengthcommit={() => commitPatternLength(orderSongIndex)}
 								bind:currentPatternOrderIndex={
-									() => getOrderIndex(orderSongIndex),
-									(position) => setOrderIndex(orderSongIndex, position)
+									() => session.orderIndex(orderSongIndex),
+									(position) => session.setOrderIndex(orderSongIndex, position)
 								}
 								bind:selectedRow={
-									() => getRow(orderSongIndex),
-									(row) => setRow(orderSongIndex, row)
+									() => session.row(orderSongIndex),
+									(row) => session.setRow(orderSongIndex, row)
 								}
 								onchannelchange={(songIndex, channelIndex, fieldKey) => {
 									activateEditor(songIndex);
@@ -993,17 +562,8 @@
 									selectedFieldKey = fieldKey;
 								}}
 								ontoggleplayback={togglePlaybackFromPiano}
-								onseekplayback={(orderIndex, row) => {
-									if (projectStore.independentOrders) {
-										patternEditors[activeEditorIndex]?.playFromPosition(
-											orderIndex,
-											row
-										);
-										return;
-									}
-									const target = masterTransportTarget();
-									if (target) transportPlayFromPosition(target, orderIndex, row);
-								}} />
+								onseekplayback={(orderIndex, row) =>
+									session.playFromPosition(orderIndex, row, orderSongIndex)} />
 						</div>
 					{/if}
 					<div
@@ -1075,7 +635,7 @@
 														? 'opacity-50'
 														: ''}">
 													<Input
-														value={patternLengthText(orderLaneOf(i))}
+														value={patternLengthText(session.laneOf(i))}
 														id="pattern-length-input-{i}"
 														type="number"
 														min="1"
@@ -1091,7 +651,7 @@
 														oninput={(e) => {
 															if (!playbackStore.isPlaying) {
 																editPatternLength(
-																	orderLaneOf(i),
+																	session.laneOf(i),
 																	(e.target as HTMLInputElement)
 																		.value
 																);
@@ -1099,7 +659,7 @@
 														}}
 														onblur={() => {
 															if (!playbackStore.isPlaying) {
-																commitPatternLength(orderLaneOf(i));
+																commitPatternLength(session.laneOf(i));
 															}
 														}}
 														onkeydown={(e: KeyboardEvent) => {
@@ -1109,7 +669,7 @@
 															}
 															if (e.key === 'Enter') {
 																e.preventDefault();
-																commitPatternLength(orderLaneOf(i));
+																commitPatternLength(session.laneOf(i));
 																(
 																	e.target as HTMLInputElement
 																)?.blur();
@@ -1125,7 +685,7 @@
 																if (!playbackStore.isPlaying) {
 																	activateEditor(i);
 																	stepPatternLength(
-																		orderLaneOf(i),
+																		session.laneOf(i),
 																		1
 																	);
 																}
@@ -1142,7 +702,7 @@
 																if (!playbackStore.isPlaying) {
 																	activateEditor(i);
 																	stepPatternLength(
-																		orderLaneOf(i),
+																		session.laneOf(i),
 																		-1
 																	);
 																}
@@ -1172,20 +732,21 @@
 										<div class="flex flex-1 flex-col overflow-hidden">
 											{#key `${i}-${chipProcessor.chip.type}-${patternChip.schema.globalTemplate}`}
 												<PatternEditor
+													{session}
 													bind:this={patternEditors[i]}
 													songIndex={i}
 													bind:currentPatternOrderIndex={
-														() => getOrderIndex(i),
-														(position) => setOrderIndex(i, position)
+														() => session.orderIndex(i),
+														(position) => session.setOrderIndex(i, position)
+													}
+													bind:selectedColumn={
+														() => session.column(i),
+														(column) => session.setColumn(i, column)
 													}
 													bind:selectedRow={
-														() => getRow(i), (row) => setRow(i, row)
+														() => session.row(i), (row) => session.setRow(i, row)
 													}
-													{getLaneStart}
-													onLanesStart={followLanesFrom}
 													isActive={activeEditorIndex === i}
-													isPlaybackMaster={i === 0 ||
-														projectStore.independentOrders}
 													onCursorChange={activeEditorIndex === i
 														? handleEditorCursor
 														: undefined}
@@ -1206,10 +767,6 @@
 																document.activeElement
 														)}
 													{onaction}
-													initAllChips={initAllChipsForPlayback}
-													{initAllChipsForPlayPattern}
-													{getSpeedForChip}
-													{getSpeedForPlayPattern}
 													{tuningTableVersion}
 													chip={patternChip}
 													{chipProcessor}
@@ -1285,44 +842,18 @@
 			</div>
 			{#if projectStore.songs.length > 0 && activeEditorIndex < projectStore.songs.length}
 				<div class="flex shrink-0 flex-col border-t border-[var(--color-app-border)]/50">
-					{#if settingsStore.showInstrumentPreview && previewRowRequest}
-						{#key previewRowRequest.type}
-							{#await previewRowRequest.promise then module}
-								{@const PreviewRow = module.default}
-								<div
-									class="flex flex-col gap-2 bg-[var(--color-app-surface)] px-2 py-3">
-									<PreviewRow
-										chip={previewRowRequest.chip}
-										instrumentId={previewInstrumentId}
-										tuningTable={previewTuningTable}
-										channelIndex={previewChannelIndex}
-										channelLabels={previewChannelLabels} />
-								</div>
-							{/await}
-						{/key}
+					{#if settingsStore.showInstrumentPreview && previewChip}
+						<InstrumentPreview
+							chip={previewChip}
+							{chipProcessors}
+							songIndex={activeEditorIndex}
+							channelIndex={selectedChannelIndex}
+							{tuningTableVersion} />
 					{/if}
 					{#if settingsStore.showOscilloscopes}
-						{@const muteTick = channelMuteStore.muteState}
 						<div class="border-t border-[var(--color-app-border)]/50">
 							<ChannelOscilloscopes
-								groups={projectStore.songs.map((_, songIndex) => {
-									muteTick;
-									const labels = getHardwareChannelLabels(songIndex);
-									const multiple = projectStore.songs.length > 1;
-									const ordinal = oscilloscopeChipNumber(songIndex);
-									const chipName = chipProcessors[songIndex]?.chip.name ?? '';
-									const numberedChipName = ordinal
-										? `${ordinal} ${chipName}`
-										: chipName;
-									return {
-										title: multiple ? numberedChipName : '',
-										channels: labels.map((label, hwIndex) => ({
-											label: oscilloscopeChannelLabel(label),
-											title: ordinal ? `${ordinal} ${label}` : label,
-											muted: isHardwareChannelMuted(songIndex, hwIndex)
-										}))
-									};
-								})}
+								groups={channelScopeGroups(chipProcessors)}
 								onChannelClick={toggleOscilloscopeChannelMute} />
 						</div>
 					{/if}
@@ -1333,10 +864,10 @@
 	{#if projectStore.songs.length > 0 && activeEditorIndex < projectStore.songs.length && activeChipProcessor}
 		<StatusBar
 			songIndex={activeEditorIndex}
-			selectedRow={getRow(orderSongIndex)}
+			selectedRow={session.row(orderSongIndex)}
 			{selectedFieldKey}
 			{selectedChannelIndex}
-			currentPatternOrderIndex={getOrderIndex(orderSongIndex)}
+			currentPatternOrderIndex={session.orderIndex(orderSongIndex)}
 			chip={patternChips[activeEditorIndex] ?? activeChipProcessor.chip} />
 	{/if}
 </div>

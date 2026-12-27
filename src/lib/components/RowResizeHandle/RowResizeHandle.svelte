@@ -17,14 +17,13 @@
 	let resizeStartY = $state(0);
 	let resizeStartCount = $state(0);
 
-	function beginRowResize(e: MouseEvent) {
-		e.preventDefault();
+	function beginRowResize(e: PointerEvent) {
 		isResizingRows = true;
 		resizeStartY = e.clientY;
 		resizeStartCount = rowCount;
 	}
 
-	function handleRowResizeMove(e: MouseEvent) {
+	function handleRowResizeMove(e: PointerEvent) {
 		if (!isResizingRows) return;
 		const deltaY = e.clientY - resizeStartY;
 		const deltaRows = Math.round(deltaY / rowHeightPx);
@@ -38,31 +37,37 @@
 
 	$effect(() => {
 		if (!isResizingRows) return;
-		const onMove = (e: MouseEvent) => handleRowResizeMove(e);
+		const onMove = (e: PointerEvent) => handleRowResizeMove(e);
 		const onUp = () => endRowResize();
-		window.addEventListener('mousemove', onMove);
-		window.addEventListener('mouseup', onUp);
+		window.addEventListener('pointermove', onMove);
+		window.addEventListener('pointerup', onUp);
+		window.addEventListener('pointercancel', onUp);
 		return () => {
-			window.removeEventListener('mousemove', onMove);
-			window.removeEventListener('mouseup', onUp);
+			window.removeEventListener('pointermove', onMove);
+			window.removeEventListener('pointerup', onUp);
+			window.removeEventListener('pointercancel', onUp);
 		};
 	});
 </script>
 
 <div
-	class="flex cursor-ns-resize items-center justify-center gap-1 py-1 text-[var(--color-app-text-muted)] transition-colors hover:bg-[var(--color-app-surface-hover)] hover:text-[var(--color-app-text-secondary)] {isResizingRows
+	class="flex cursor-ns-resize touch-none items-center justify-center py-1 text-[var(--color-app-text-muted)] transition-colors hover:bg-[var(--color-app-surface-hover)] hover:text-[var(--color-app-text-secondary)] {isResizingRows
 		? 'bg-[var(--color-app-surface-hover)]'
 		: ''}"
 	role="button"
 	tabindex="0"
 	aria-label="Drag to add or remove rows"
 	title="Drag to add or remove rows"
-	onmousedown={beginRowResize}
+	onpointerdown={beginRowResize}
+	onmousedown={(e) => e.preventDefault()}
+	ontouchend={(e) => e.preventDefault()}
 	onkeydown={(e) => {
 		if (e.key === 'Enter' || e.key === ' ') {
 			e.preventDefault();
 		}
 	}}>
-	<IconCarbonArrowsVertical class="h-3 w-3" />
-	<span class="text-[0.65rem]">{rowCount} {rowCount === 1 ? 'row' : 'rows'}</span>
+	<div class="phone:sticky phone:inset-x-2 flex items-center gap-1 pointer-coarse:py-1.5">
+		<IconCarbonArrowsVertical class="h-3 w-3" />
+		<span class="text-[0.65rem]">{rowCount} {rowCount === 1 ? 'row' : 'rows'}</span>
+	</div>
 </div>

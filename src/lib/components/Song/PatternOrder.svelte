@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Pattern } from '../../models/song';
 	import { getPatternOrderColors } from '../../utils/pattern-order-colors';
+	import { untrack } from 'svelte';
 	import { setupCanvas as setupCanvasUtil } from '../../utils/canvas-utils';
 	import { PatternService } from '../../services/pattern/pattern-service';
 	import { PatternOrderRenderer } from '../../ui-rendering/pattern-order-renderer';
@@ -18,6 +19,8 @@
 	import ColorPickerModal from '../Modal/ColorPickerModal.svelte';
 	import { projectStore } from '../../stores/project.svelte';
 	import type { ProjectDiff } from '../../models/history';
+	import { gridTouchGestures, type PointerPosition } from '../../utils/grid-touch-gestures';
+	import { clampStripScroll, scrollStripTo } from '../../utils/order-strip-scroll';
 	import { PATTERN_EDITOR_CONSTANTS } from './types';
 
 	interface Props {
@@ -27,6 +30,8 @@
 		currentPatternOrderIndex: number;
 		selectedRow: number;
 		lineHeight?: number;
+		/** Shows a strip from left to right instead of a column. */
+		horizontal?: boolean;
 		onActivate?: () => void;
 		onPatternSelect?: (index: number, immediate?: boolean) => void;
 		onMakeUnique?: (index: number) => void;
@@ -39,6 +44,7 @@
 		songIndex = 0,
 		laneCount = 1,
 		isActive = true,
+		horizontal = false,
 		onActivate,
 		onPatternSelect,
 		onMakeUnique,
@@ -78,12 +84,18 @@
 		return record;
 	});
 
-	const FONT_SIZE = 14;
+	const MAX_FONT_SIZE = 20;
+	/** Leaves room for the loop marker at the left edge. */
+	const CELL_TEXT_MARGIN = 4;
+	const cellWidth = $derived(horizontal ? 36 : 32);
+	const cellHeight = $derived(horizontal ? 34 : 28);
+	/** The size of a cell in the direction of the list. */
+	const cellLength = $derived(horizontal ? cellWidth : cellHeight);
+	const fontSize = $derived(Math.min(settingsStore.patternEditorFontSize, MAX_FONT_SIZE));
+	const fontFamily = $derived(settingsStore.patternEditorFontFamily);
 	const isLane = $derived(laneCount > 1);
-	const CELL_WIDTH = 32;
-	const CELL_HEIGHT = 28;
 	const PADDING = 12;
-	const padding = $derived(isLane && songIndex > 0 ? 0 : PADDING);
+	const padding = $derived(horizontal || (isLane && songIndex > 0) ? 0 : PADDING);
 	const FADE_HEIGHT = 30;
 	const BUTTON_SIZE = 22;
 	const BUTTON_SPACING = 2;
@@ -92,18 +104,40 @@
 	let containerDiv: HTMLDivElement;
 	let canvas: HTMLCanvasElement;
 	let ctx: CanvasRenderingContext2D;
-	const laneWidth = $derived(padding + CELL_WIDTH);
+	/** The visible size in the direction of the list. */
+	let trackLength = $state(PATTERN_EDITOR_CONSTANTS.DEFAULT_CANVAS_HEIGHT);
+	const laneWidth = $derived(padding + (horizontal ? cellHeight : cellWidth));
 	const lanesAfter = $derived(isLane ? laneCount - 1 - songIndex : 0);
 	const canvasWidth = $derived(
-		lanesAfter > 0
-			? laneWidth
-			: laneWidth + BUTTON_SPACING + BUTTON_COLUMN_WIDTH + PADDING
+		horizontal
+			? trackLength
+			: lanesAfter > 0
+				? laneWidth
+				: laneWidth + BUTTON_SPACING + BUTTON_COLUMN_WIDTH + PADDING
 	);
-	let canvasHeight = $state(PATTERN_EDITOR_CONSTANTS.DEFAULT_CANVAS_HEIGHT);
+	const canvasHeight = $derived(horizontal ? cellHeight : trackLength);
+
+	let stripScroll = $state(0);
+	const strip = $derived({ length: trackLength, cellLength, count: patternOrder.length });
+	/** The middle of the first position. A column keeps the current position in its middle. */
+	const trackStart = $derived(
+		horizontal
+			? cellLength / 2 - stripScroll
+			: trackLength / 2 - currentPatternOrderIndex * cellLength
+	);
+
+	$effect(() => {
+		if (!horizontal) return;
+		const index = currentPatternOrderIndex;
+		const target = strip;
+		// Starting a song brings back a position that was swiped away.
+		playbackStore.isPlaying;
+		stripScroll = untrack(() => scrollStripTo(stripScroll, index, target));
+	});
 
 	let COLORS = $state(getPatternOrderColors());
 	let FONTS = $derived.by(() => {
-		const family = settingsStore.uiFontFamily;
+		const family = fontFamily;
 		const isGeneric = family === 'monospace' || family === 'sans-serif';
 		const fontStack = isGeneric ? family : `"${family}"`;
 		return {
@@ -117,7 +151,7 @@
 	let lastPatternOrderLength = -1;
 	let lastLoopPointId = -1;
 	let lastHoveredIndex: number | null = null;
-	let lastCanvasHeight = -1;
+	let lastTrackLength = -1;
 	let needsSetup = true;
 
 	$effect(() => {
@@ -126,11 +160,13 @@
 		const orderIndex = currentPatternOrderIndex;
 		const orderLength = patternOrder.length;
 		const loopId = loopPointId;
-		const height = canvasHeight;
+		const length = trackLength;
 		const hover = hoveredIndex;
 		projectStore.songs.length;
 		patternsRecord;
 		patternOrderColors;
+		stripScroll;
+		isActive;
 
 		if (needsSetup || !ctx) {
 			ctx = canvas.getContext('2d')!;
@@ -139,13 +175,13 @@
 			lastDrawnOrderIndex = orderIndex;
 			lastPatternOrderLength = orderLength;
 			lastLoopPointId = loopId;
-			lastCanvasHeight = height;
+			lastTrackLength = length;
 			lastHoveredIndex = hover;
 			draw();
 			return;
 		}
 
-		const sizeChanged = height !== lastCanvasHeight;
+		const sizeChanged = length !== lastTrackLength;
 		const orderChanged =
 			orderIndex !== lastDrawnOrderIndex ||
 			orderLength !== lastPatternOrderLength ||
@@ -159,12 +195,12 @@
 		lastDrawnOrderIndex = orderIndex;
 		lastPatternOrderLength = orderLength;
 		lastLoopPointId = loopId;
-		lastCanvasHeight = height;
+		lastTrackLength = length;
 		lastHoveredIndex = hover;
 		draw();
 
-		if (orderChanged && lastMouseY !== null && lastMouseX !== null && !isDragging) {
-			updateCursor(lastMouseY, lastMouseX);
+		if (orderChanged && lastPointer !== null && !isDragging) {
+			updateCursor(lastPointer);
 		}
 	});
 
@@ -174,17 +210,27 @@
 		editingPatternValue = '';
 	});
 
+	/** Wide fonts get smaller, so that two digits fit in a cell. */
+	function fitFontSize(): number {
+		const available = cellWidth - 2 * CELL_TEXT_MARGIN;
+		const { width } = ctx.measureText('00');
+		return width > available ? Math.floor((fontSize * available) / width) : fontSize;
+	}
+
 	function setupCanvas(): void {
 		setupCanvasUtil({
 			canvas,
 			ctx,
 			width: canvasWidth,
 			height: canvasHeight,
-			fontSize: FONT_SIZE,
+			fontSize,
 			fonts: FONTS,
 			textAlign: 'center',
 			textBaseline: 'middle'
 		});
+
+		const fittedFontSize = fitFontSize();
+		ctx.font = `${fittedFontSize}px ${FONTS.mono}`;
 
 		renderer = new PatternOrderRenderer({
 			ctx,
@@ -192,20 +238,20 @@
 			fonts: FONTS,
 			canvasWidth,
 			canvasHeight,
-			fontSize: FONT_SIZE,
-			cellWidth: CELL_WIDTH,
-			cellHeight: CELL_HEIGHT,
-			padding
+			fontSize: fittedFontSize,
+			cellWidth,
+			cellHeight,
+			padding,
+			horizontal
 		});
 	}
 
 	function updateSize(): void {
 		if (!containerDiv || containerDiv.clientHeight <= 0) return;
 
-		canvasHeight = Math.max(
-			PATTERN_EDITOR_CONSTANTS.MIN_CANVAS_HEIGHT,
-			containerDiv.clientHeight
-		);
+		trackLength = horizontal
+			? containerDiv.clientWidth
+			: Math.max(PATTERN_EDITOR_CONSTANTS.MIN_CANVAS_HEIGHT, containerDiv.clientHeight);
 	}
 
 	$effect(() => {
@@ -236,7 +282,7 @@
 	});
 
 	$effect(() => {
-		const family = settingsStore.uiFontFamily;
+		const family = fontFamily;
 		FONTS;
 		if (!ctx || !canvas) return;
 
@@ -245,7 +291,7 @@
 
 		if (!family || family === 'monospace' || family === 'sans-serif') return;
 
-		const fontSpec = `${FONT_SIZE}px "${family}"`;
+		const fontSpec = `${fontSize}px "${family}"`;
 		if (document.fonts.check(fontSpec)) return;
 
 		let cancelled = false;
@@ -374,7 +420,16 @@
 	}
 
 	function getVisibleRange() {
-		const visibleCount = Math.floor(canvasHeight / CELL_HEIGHT);
+		if (horizontal) {
+			return {
+				startIndex: Math.floor(stripScroll / cellLength),
+				endIndex: Math.min(
+					patternOrder.length - 1,
+					Math.ceil((stripScroll + trackLength) / cellLength) - 1
+				)
+			};
+		}
+		const visibleCount = Math.floor(canvasHeight / cellHeight);
 		const halfVisible = Math.floor(visibleCount / 2);
 		const startIndex = Math.max(0, currentPatternOrderIndex - halfVisible);
 
@@ -385,6 +440,12 @@
 	}
 
 	const scrollIndicators = $derived.by(() => {
+		if (horizontal) {
+			return {
+				hasMoreAbove: stripScroll > 0,
+				hasMoreBelow: stripScroll < clampStripScroll(Infinity, strip)
+			};
+		}
 		const { startIndex, endIndex } = getVisibleRange();
 		return {
 			hasMoreAbove: startIndex > 0,
@@ -395,7 +456,6 @@
 	function draw(): void {
 		if (!ctx || !renderer) return;
 
-		const centerY = canvasHeight / 2;
 		const hasSongs = projectStore.songs.length > 0;
 
 		renderer.drawBackground(canvasHeight);
@@ -408,19 +468,20 @@
 			const patternId = patternOrder[i];
 			const pattern = patternsRecord[patternId];
 
-			const y = centerY - (currentPatternOrderIndex - i) * CELL_HEIGHT;
+			const center = trackStart + i * cellLength;
 
-			if (y < -CELL_HEIGHT || y > canvasHeight + CELL_HEIGHT) continue;
+			if (center < -cellLength || center > trackLength + cellLength) continue;
 
 			const isSelected = i === currentPatternOrderIndex;
-			const isHovered = hoveredIndex === i;
+			// After a touch, the browser leaves its last position hovered.
+			const isHovered = !horizontal && hoveredIndex === i;
 			const isEditing = editingPatternIndex === i;
 			const isDraggingThis = isDragging && draggedIndex === i;
 
 			renderer.drawPatternCell({
 				pattern,
 				patternId,
-				y,
+				center,
 				isSelected,
 				isHovered,
 				isEditing,
@@ -430,17 +491,15 @@
 				orderIndexColor: patternOrderColors[i],
 				isLoopMarker: i === loopPointId,
 				isMissingPattern: hasSongs && pattern === undefined,
-				isDimmed: isLane && !isActive
+				isDimmed: isLane && !isActive,
+				isFocused: isActive
 			});
 		}
 
 		if (isDragging && dropTargetIndex !== null && draggedIndex !== dropTargetIndex) {
-			const dropY = centerY - (currentPatternOrderIndex - dropTargetIndex) * CELL_HEIGHT;
-			const indicatorY =
-				dropTargetIndex > (draggedIndex ?? -1)
-					? dropY + CELL_HEIGHT / 2
-					: dropY - CELL_HEIGHT / 2;
-			renderer.drawDropIndicator(indicatorY);
+			const target = trackStart + dropTargetIndex * cellLength;
+			const isLater = dropTargetIndex > (draggedIndex ?? -1);
+			renderer.drawDropIndicator(target + (isLater ? cellLength : -cellLength) / 2);
 		}
 	}
 
@@ -449,9 +508,21 @@
 	let isDragging: boolean = $state(false);
 	let draggedIndex: number | null = $state(null);
 	let dropTargetIndex: number | null = $state(null);
-	let dragStartY: number | null = null;
+	let dragStart: number | null = null;
 	let justFinishedDrag: boolean = $state(false);
 	const DRAG_THRESHOLD = 5;
+
+	/** Where the pointer is along the list, and how far across it. */
+	function locate(position: PointerPosition): { along: number; across: number } {
+		const rect = canvas.getBoundingClientRect();
+		const x = position.clientX - rect.left;
+		const y = position.clientY - rect.top;
+		return horizontal ? { along: x, across: y } : { along: y, across: x };
+	}
+
+	function indexAt(along: number): number {
+		return Math.round((along - trackStart) / cellLength);
+	}
 
 	function handleClick(event: MouseEvent): void {
 		if (justFinishedDrag) {
@@ -459,19 +530,15 @@
 			return;
 		}
 
-		const rect = canvas.getBoundingClientRect();
-		const x = event.clientX - rect.left;
-		const y = event.clientY - rect.top;
-		const centerY = canvasHeight / 2;
-
-		const clickedIndex = Math.round(currentPatternOrderIndex + (y - centerY) / CELL_HEIGHT);
+		const { along, across } = locate(event);
+		const clickedIndex = indexAt(along);
 
 		if (clickedIndex >= 0 && clickedIndex < patternOrder.length) {
 			if (playbackStore.isPlaying && clickedIndex === currentPatternOrderIndex) {
 				return;
 			}
 
-			if (x <= laneWidth && x >= padding) {
+			if (across <= laneWidth && across >= padding) {
 				finishPatternEdit();
 				switchPattern(clickedIndex);
 				editingPatternIndex = clickedIndex;
@@ -486,31 +553,64 @@
 		}
 	}
 
-	function handleMouseDown(event: MouseEvent): void {
+	function handleMouseDown(event: PointerPosition): void {
 		if (isDragging) return;
 
 		onActivate?.();
 		justFinishedDrag = false;
 
-		const rect = canvas.getBoundingClientRect();
-		const x = event.clientX - rect.left;
-		const y = event.clientY - rect.top;
-		const centerY = canvasHeight / 2;
+		const { along, across } = locate(event);
 
-		if (x < padding || x > laneWidth) return;
+		if (across < padding || across > laneWidth) return;
 
-		const clickedIndex = Math.round(currentPatternOrderIndex + (y - centerY) / CELL_HEIGHT);
+		const clickedIndex = indexAt(along);
 
 		if (clickedIndex >= 0 && clickedIndex < patternOrder.length) {
 			if (editingPatternIndex !== null && editingPatternIndex !== clickedIndex) {
 				finishPatternEdit();
 			}
-			dragStartY = y;
+			dragStart = along;
 			draggedIndex = clickedIndex;
 		}
 	}
 
-	function handleMouseUp(event: MouseEvent): void {
+	function movePosition(fromIndex: number, toIndex: number): void {
+		const before = {
+			patternOrder: [...order.patternOrder],
+			loopPointId: order.loopPointId,
+			patternOrderColors: { ...order.patternOrderColors }
+		};
+		const result = PatternService.movePatternInOrder(
+			patternOrder,
+			fromIndex,
+			toIndex
+		);
+		order.patternOrder = result.newPatternOrder;
+		moveColor(fromIndex, toIndex);
+		adjustLoopPointAfterMove(fromIndex, toIndex);
+		recordPatternOrderHistory('patternOrder.move', 'Move pattern order slot', before);
+
+		if (currentPatternOrderIndex === fromIndex) {
+			currentPatternOrderIndex = toIndex;
+			onPatternSelect?.(toIndex);
+		} else if (
+			fromIndex < currentPatternOrderIndex &&
+			toIndex >= currentPatternOrderIndex
+		) {
+			currentPatternOrderIndex--;
+			onPatternSelect?.(currentPatternOrderIndex);
+		} else if (
+			fromIndex > currentPatternOrderIndex &&
+			toIndex <= currentPatternOrderIndex
+		) {
+			currentPatternOrderIndex++;
+			onPatternSelect?.(currentPatternOrderIndex);
+		}
+
+		afterPatternOperation();
+	}
+
+	function handleMouseUp(): void {
 		const wasDragging = isDragging;
 
 		if (
@@ -519,39 +619,7 @@
 			dropTargetIndex !== null &&
 			draggedIndex !== dropTargetIndex
 		) {
-			const before = {
-				patternOrder: [...order.patternOrder],
-				loopPointId: order.loopPointId,
-				patternOrderColors: { ...order.patternOrderColors }
-			};
-			const result = PatternService.movePatternInOrder(
-				patternOrder,
-				draggedIndex,
-				dropTargetIndex
-			);
-			order.patternOrder = result.newPatternOrder;
-			moveColor(draggedIndex, dropTargetIndex);
-			adjustLoopPointAfterMove(draggedIndex, dropTargetIndex);
-			recordPatternOrderHistory('patternOrder.move', 'Move pattern order slot', before);
-
-			if (currentPatternOrderIndex === draggedIndex) {
-				currentPatternOrderIndex = dropTargetIndex;
-				onPatternSelect?.(dropTargetIndex);
-			} else if (
-				draggedIndex < currentPatternOrderIndex &&
-				dropTargetIndex >= currentPatternOrderIndex
-			) {
-				currentPatternOrderIndex--;
-				onPatternSelect?.(currentPatternOrderIndex);
-			} else if (
-				draggedIndex > currentPatternOrderIndex &&
-				dropTargetIndex <= currentPatternOrderIndex
-			) {
-				currentPatternOrderIndex++;
-				onPatternSelect?.(currentPatternOrderIndex);
-			}
-
-			afterPatternOperation();
+			movePosition(draggedIndex, dropTargetIndex);
 		}
 
 		if (wasDragging) {
@@ -561,12 +629,12 @@
 		isDragging = false;
 		draggedIndex = null;
 		dropTargetIndex = null;
-		dragStartY = null;
+		dragStart = null;
 
 		draw();
 
-		if (lastMouseY !== null && lastMouseX !== null) {
-			updateCursor(lastMouseY, lastMouseX);
+		if (lastPointer !== null) {
+			updateCursor(lastPointer);
 		}
 	}
 
@@ -578,6 +646,40 @@
 		if (newIndex >= 0 && newIndex < patternOrder.length) {
 			switchPattern(newIndex, false);
 		}
+	}
+
+	const touchGestures = gridTouchGestures({
+		get axis() {
+			return horizontal ? 'x' : 'y';
+		},
+		// A strip scrolls freely, so it counts pixels instead of positions.
+		rowHeight: () => (horizontal ? 1 : cellLength),
+		onScroll: scrollByTouch,
+		onSelectStart: startTouchDrag,
+		onSelectMove: handleMouseMove,
+		onSelectEnd: handleMouseUp
+	});
+
+	function scrollByTouch(positions: number): void {
+		if (horizontal) {
+			stripScroll = clampStripScroll(stripScroll + positions, strip);
+			return;
+		}
+		onActivate?.();
+		const target = Math.min(
+			Math.max(currentPatternOrderIndex + positions, 0),
+			patternOrder.length - 1
+		);
+		if (target !== currentPatternOrderIndex) switchPattern(target, false);
+	}
+
+	function startTouchDrag(position: PointerPosition): boolean {
+		handleMouseDown(position);
+		if (draggedIndex === null) return false;
+		finishPatternEdit();
+		isDragging = true;
+		draw();
+		return true;
 	}
 
 	function startPatternEdit(index: number): void {
@@ -600,15 +702,18 @@
 
 	function handleKeyDown(event: KeyboardEvent): void {
 		const { key } = event;
-		if (key === 'ArrowUp' || key === 'ArrowDown' || (key >= '0' && key <= '9')) onActivate?.();
+		const [previousKey, nextKey] = horizontal
+			? ['ArrowLeft', 'ArrowRight']
+			: ['ArrowUp', 'ArrowDown'];
+		if (key === previousKey || key === nextKey || (key >= '0' && key <= '9')) onActivate?.();
 
-		if (key === 'ArrowUp') {
+		if (key === previousKey) {
 			event.preventDefault();
 			movePatternSelection(-1);
 			return;
 		}
 
-		if (key === 'ArrowDown') {
+		if (key === nextKey) {
 			event.preventDefault();
 			movePatternSelection(1);
 			return;
@@ -622,15 +727,7 @@
 				editingPatternValue = '';
 				draw();
 			} else if (key >= '0' && key <= '9') {
-				if (editingPatternValue.length < 2) {
-					editingPatternValue += key;
-					applyPatternEditValue(editingPatternValue);
-					if (editingPatternValue.length === 2) {
-						editingPatternIndex = null;
-						editingPatternValue = '';
-					}
-					draw();
-				}
+				enterDigit(key);
 			} else if (key === 'Backspace') {
 				editingPatternValue = editingPatternValue.slice(0, -1);
 				draw();
@@ -638,12 +735,20 @@
 			return;
 		}
 
-		if (key >= '0' && key <= '9') {
-			startPatternEdit(currentPatternOrderIndex);
-			editingPatternValue += key;
-			applyPatternEditValue(editingPatternValue);
-			draw();
+		if (key >= '0' && key <= '9') enterDigit(key);
+	}
+
+	/** Types a digit of the pattern number at the current position. */
+	export function enterDigit(digit: string): void {
+		if (editingPatternIndex === null) startPatternEdit(currentPatternOrderIndex);
+		if (editingPatternValue.length >= 2) return;
+		editingPatternValue += digit;
+		applyPatternEditValue(editingPatternValue);
+		if (editingPatternValue.length === 2) {
+			editingPatternIndex = null;
+			editingPatternValue = '';
 		}
+		draw();
 	}
 
 	function applyPatternEditValue(value: string): void {
@@ -690,38 +795,21 @@
 		draw();
 	}
 
-	let lastMouseY: number | null = null;
-	let lastMouseX: number | null = null;
+	let lastPointer: { along: number; across: number } | null = null;
 	let hoveredIndex: number | null = null;
 	let hoveredButton: 'remove' | 'up' | 'add' | 'clone' | null = $state(null);
 	let contextMenuPosition: { x: number; y: number } | null = $state(null);
 	let contextMenuPatternIndex: number | null = $state(null);
 
-	function updateCursor(mouseY?: number, mouseX?: number): void {
-		if (!canvas || mouseY === undefined) return;
+	function updateCursor({ along, across }: { along: number; across: number }): void {
+		if (!canvas) return;
 
-		const centerY = canvasHeight / 2;
 		const { startIndex, endIndex } = getVisibleRange();
 
 		let newHoveredIndex: number | null = null;
 
-		const buttonAreaLeft = laneWidth + BUTTON_SPACING;
-		const buttonAreaRight = buttonAreaLeft + BUTTON_SIZE;
-		const totalHeight = BUTTON_SIZE * 4 + BUTTON_SPACING * 3;
-		const buttonAreaTop = centerY - totalHeight / 2;
-		const buttonAreaBottom = buttonAreaTop + totalHeight;
-
-		const isInButtonArea =
-			mouseX !== undefined &&
-			mouseX >= buttonAreaLeft &&
-			mouseX <= buttonAreaRight &&
-			mouseY >= buttonAreaTop &&
-			mouseY <= buttonAreaBottom;
-
-		if (!isInButtonArea && mouseX !== undefined && mouseX <= laneWidth) {
-			const calculatedIndex = Math.round(
-				currentPatternOrderIndex + (mouseY - centerY) / CELL_HEIGHT
-			);
+		if (across <= laneWidth) {
+			const calculatedIndex = indexAt(along);
 
 			const isOverPattern =
 				calculatedIndex >= 0 &&
@@ -749,8 +837,8 @@
 		selectedRow = 0;
 		onPatternSelect?.(index, immediate);
 
-		if (lastMouseY !== null && lastMouseX !== null) {
-			updateCursor(lastMouseY, lastMouseX);
+		if (lastPointer !== null) {
+			updateCursor(lastPointer);
 		}
 	}
 
@@ -759,20 +847,17 @@
 		lastPatternOrderLength = -1;
 		draw();
 
-		if (lastMouseY !== null && lastMouseX !== null) {
-			updateCursor(lastMouseY, lastMouseX);
+		if (lastPointer !== null) {
+			updateCursor(lastPointer);
 		}
 	}
 
-	function handleMouseMove(event: MouseEvent): void {
-		const rect = canvas.getBoundingClientRect();
-		const y = event.clientY - rect.top;
-		const x = event.clientX - rect.left;
-		lastMouseY = y;
-		lastMouseX = x;
+	function handleMouseMove(event: PointerPosition): void {
+		const pointer = locate(event);
+		lastPointer = pointer;
 
-		if (draggedIndex !== null && !isDragging && dragStartY !== null) {
-			if (Math.abs(y - dragStartY) > DRAG_THRESHOLD) {
+		if (draggedIndex !== null && !isDragging && dragStart !== null) {
+			if (Math.abs(pointer.along - dragStart) > DRAG_THRESHOLD) {
 				if (editingPatternIndex !== null) {
 					editingPatternIndex = null;
 					editingPatternValue = '';
@@ -784,10 +869,7 @@
 		}
 
 		if (isDragging && draggedIndex !== null) {
-			const centerY = canvasHeight / 2;
-			const newDropTargetIndex = Math.round(
-				currentPatternOrderIndex + (y - centerY) / CELL_HEIGHT
-			);
+			const newDropTargetIndex = indexAt(pointer.along);
 
 			if (newDropTargetIndex >= 0 && newDropTargetIndex < patternOrder.length) {
 				if (dropTargetIndex !== newDropTargetIndex) {
@@ -797,7 +879,7 @@
 			}
 			canvas.style.cursor = 'grabbing';
 		} else {
-			updateCursor(y, x);
+			updateCursor(pointer);
 		}
 	}
 
@@ -805,13 +887,12 @@
 		const previousHoveredIndex = hoveredIndex;
 		hoveredIndex = null;
 		hoveredButton = null;
-		lastMouseY = null;
-		lastMouseX = null;
+		lastPointer = null;
 
 		if (!isDragging) {
 			canvas.style.cursor = 'default';
 			draggedIndex = null;
-			dragStartY = null;
+			dragStart = null;
 		}
 
 		if (previousHoveredIndex !== null) {
@@ -955,7 +1036,7 @@
 		afterPatternOperation();
 	}
 
-	const buttonStartX = $derived(laneWidth + lanesAfter * CELL_WIDTH + BUTTON_SPACING);
+	const buttonStartX = $derived(laneWidth + lanesAfter * cellWidth + BUTTON_SPACING);
 	const buttonCenterY = $derived(canvasHeight / 2);
 	const totalHeight = BUTTON_SIZE * 4 + BUTTON_SPACING * 3;
 	const startY = $derived(buttonCenterY - totalHeight / 2);
@@ -968,15 +1049,13 @@
 
 	function handleContextMenu(event: MouseEvent): void {
 		event.preventDefault();
-		const rect = canvas.getBoundingClientRect();
-		const x = event.clientX - rect.left;
-		const y = event.clientY - rect.top;
-		const centerY = canvasHeight / 2;
-
-		const clickedIndex = Math.round(currentPatternOrderIndex + (y - centerY) / CELL_HEIGHT);
+		// A long press drags by touch, and Android also reports it as a right click.
+		if (isDragging) return;
+		const { along, across } = locate(event);
+		const clickedIndex = indexAt(along);
 
 		if (clickedIndex >= 0 && clickedIndex < patternOrder.length) {
-			if (x >= padding && x <= laneWidth) {
+			if (across >= padding && across <= laneWidth) {
 				contextMenuPatternIndex = clickedIndex;
 				contextMenuPosition = { x: event.clientX, y: event.clientY };
 			}
@@ -996,8 +1075,13 @@
 
 		const index = contextMenuPatternIndex;
 		closeContextMenu();
+		runPositionAction(data.action, index);
+	}
 
-		if (data.action === 'loop-set') {
+	export function runPositionAction(action: string, index = currentPatternOrderIndex): void {
+		// The action can move the positions, so the next digit must not go to the old one.
+		finishPatternEdit();
+		if (action === 'loop-set') {
 			const before = { loopPointId: order.loopPointId };
 			order.loopPointId = index;
 			recordPatternOrderHistory('patternOrder.loopPoint', `Set loop marker to ${index}`, before);
@@ -1005,7 +1089,7 @@
 			return;
 		}
 
-		if (data.action === 'loop-clear') {
+		if (action === 'loop-clear') {
 			const before = { loopPointId: order.loopPointId };
 			order.loopPointId = 0;
 			recordPatternOrderHistory('patternOrder.loopPoint', 'Clear loop marker', before);
@@ -1013,7 +1097,7 @@
 			return;
 		}
 
-		if (data.action === 'color-clear') {
+		if (action === 'color-clear') {
 			const before = { patternOrderColors: { ...order.patternOrderColors } };
 			const next = { ...patternOrderColors };
 			delete next[index];
@@ -1023,7 +1107,7 @@
 			return;
 		}
 
-		if (data.action === 'color-picker') {
+		if (action === 'color-picker') {
 			open(ColorPickerModal, {
 				initialColor: patternOrderColors[index] ?? '#808080'
 			})
@@ -1039,7 +1123,13 @@
 			return;
 		}
 
-		switch (data.action) {
+		switch (action) {
+			case 'move-earlier':
+				if (index > 0) movePosition(index, index - 1);
+				break;
+			case 'move-later':
+				if (index < patternOrder.length - 1) movePosition(index, index + 1);
+				break;
 			case 'make-unique':
 				makePatternUniqueAtIndex(index);
 				break;
@@ -1057,12 +1147,17 @@
 		}
 	}
 
-	const contextMenuItems = $derived.by((): MenuItem[] => {
-		const hideLoopMenuItem = contextMenuPatternIndex === 0 && loopPointId === 0;
+	const contextMenuItems = $derived(positionActions(contextMenuPatternIndex));
+
+	/** What can be done with a position of the order, the current one if none is given. */
+	export function positionActions(
+		index: number | null = currentPatternOrderIndex
+	): MenuItem[] {
+		const hideLoopMenuItem = index === 0 && loopPointId === 0;
 		const loopMenuItem: MenuItem | null =
 			hideLoopMenuItem
 				? null
-				: contextMenuPatternIndex !== null && contextMenuPatternIndex === loopPointId
+				: index !== null && index === loopPointId
 					? { label: 'Clear loop marker', type: 'normal', action: 'loop-clear' }
 					: { label: 'Set loop marker', type: 'normal', action: 'loop-set' };
 		const base: MenuItem[] = [
@@ -1079,24 +1174,27 @@
 			{ label: 'Color...', type: 'normal', action: 'color-picker' }
 		];
 		const hasCustomColor =
-			contextMenuPatternIndex !== null &&
-			patternOrderColors[contextMenuPatternIndex] !== undefined;
+			index !== null && patternOrderColors[index] !== undefined;
 		return hasCustomColor
 			? [...base, { label: 'Clear color', type: 'normal' as const, action: 'color-clear' }]
 			: base;
-	});
+	}
 </script>
 
-<div class="relative h-full" style="width: {canvasWidth}px;">
+<div
+	class={['relative', !horizontal && 'h-full']}
+	style={horizontal ? `height: ${canvasHeight}px` : `width: ${canvasWidth}px`}>
 	<div
 		bind:this={containerDiv}
 		class={[
 			'relative h-full overflow-hidden',
 			!isLane &&
+				!horizontal &&
 				'border border-pattern-empty transition-colors duration-150 focus-within:border-pattern-text focus-within:border-opacity-50'
 		]}>
 		<canvas
 			bind:this={canvas}
+			{@attach touchGestures}
 			tabindex="0"
 			onclick={handleClick}
 			onwheel={handleWheel}
@@ -1107,34 +1205,48 @@
 			onmouseleave={handleMouseLeave}
 			onmouseenter={handleMouseEnter}
 			oncontextmenu={handleContextMenu}
-			class="bg-pattern-bg block focus:outline-none"
+			class={[
+				'bg-pattern-bg block focus:outline-none',
+				horizontal ? 'touch-pan-y' : 'touch-pan-x'
+			]}
 			style="width: {canvasWidth}px; height: {canvasHeight}px;"></canvas>
 
-		{#if scrollIndicators.hasMoreAbove}
+		{#if horizontal}
+			{#if scrollIndicators.hasMoreAbove}
+				<div
+					class="pointer-events-none absolute inset-y-0 left-0 w-4 bg-gradient-to-r from-[var(--color-order-bg)] to-transparent">
+				</div>
+			{/if}
+			{#if scrollIndicators.hasMoreBelow}
+				<div
+					class="pointer-events-none absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-[var(--color-order-bg)] to-transparent">
+				</div>
+			{/if}
+		{:else if scrollIndicators.hasMoreAbove}
 			<div
 				class="pointer-events-none absolute inset-x-0 top-0 z-[1] flex justify-center"
 				style="height: {FADE_HEIGHT}px; background: linear-gradient(to bottom, var(--color-order-bg), transparent);">
 				{#if isActive}
 					<span
 						class="font-mono leading-none text-[var(--color-order-text)]"
-						style="font-size: {FONT_SIZE}px; padding-top: 1px;">▲</span>
+						style="font-size: {fontSize}px; padding-top: 1px;">▲</span>
 				{/if}
 			</div>
 		{/if}
-		{#if scrollIndicators.hasMoreBelow}
+		{#if !horizontal && scrollIndicators.hasMoreBelow}
 			<div
 				class="pointer-events-none absolute inset-x-0 bottom-0 z-[1] flex items-end justify-center"
 				style="height: {FADE_HEIGHT}px; background: linear-gradient(to top, var(--color-order-bg), transparent);">
 				{#if isActive}
 					<span
 						class="font-mono leading-none text-[var(--color-order-text)]"
-						style="font-size: {FONT_SIZE}px; padding-bottom: 1px;">▼</span>
+						style="font-size: {fontSize}px; padding-bottom: 1px;">▼</span>
 				{/if}
 			</div>
 		{/if}
 
 	</div>
-	{#if isActive}
+	{#if isActive && !horizontal}
 		<div
 			class="pointer-events-none absolute z-[2]"
 			style="left: {buttonStartX}px; top: {startY}px; width: {BUTTON_SIZE}px;">

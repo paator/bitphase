@@ -20,6 +20,7 @@
 	import { CommitNumericInput } from '../CommitNumericInput';
 	import { keybindingsStore } from '../../stores/keybindings.svelte';
 	import { ShortcutString } from '../../utils/shortcut-string';
+	import { touchPaint } from '../../utils/touch-paint';
 	import {
 		ACTION_INCREMENT_VALUE,
 		ACTION_DECREMENT_VALUE,
@@ -270,6 +271,7 @@
 <div
 	class="w-full overflow-x-auto outline-none focus:outline-none"
 	bind:this={editorContainerRef}
+	{@attach touchPaint}
 	tabindex="-1">
 	<RowEditorNameField bind:name={editorSync.name} class="mb-2" />
 

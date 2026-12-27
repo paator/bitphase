@@ -28,7 +28,7 @@
 		<div class="flex items-center gap-2">
 			{props.title}
 			{#if props.icon}
-				<props.icon />
+				<props.icon class={props.actions && 'phone:max-[429px]:hidden'} />
 			{/if}
 		</div>
 		<div class="flex items-center gap-2">

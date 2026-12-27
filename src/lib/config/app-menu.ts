@@ -3,6 +3,7 @@ import { getAllChips } from '../chips/registry';
 import { buildEditMenuItems } from './keybindings';
 import { getDemoMenuItems } from './demo-songs';
 import { buildExportMenuItems } from './export-formats';
+import { ACTION_OPEN_ANY } from '../services/file/project/file-import';
 import type { ChipConfiguration } from '../services/file/chip-configuration';
 
 const demoMenuItems: MenuItem[] = getDemoMenuItems();
@@ -16,6 +17,9 @@ export type NewSongOption = {
 };
 
 export const ACTION_CHECK_FOR_UPDATES = 'check-for-updates';
+export const ACTION_TOUCH_CONTROLS = 'touch-controls';
+export const ACTION_PHONE_VIEW = 'phone-view';
+export const ACTION_FULL_EDITOR = 'full-editor';
 export const ACTION_RECOVER_SESSION = 'recover-session';
 
 const NEW_SONG_ACTION_PREFIX = 'new-song-';
@@ -45,7 +49,8 @@ export function buildMenuItems(
 	chipConfig: ChipConfiguration,
 	experimentalFeatures = false,
 	desktop = false,
-	hasRecoverableSession = false
+	hasRecoverableSession = false,
+	isPhone = false
 ): MenuItem[] {
 	return [
 		{
@@ -90,6 +95,15 @@ export function buildMenuItems(
 		{
 			label: 'View',
 			items: [
+				...(isPhone
+					? [
+							{
+								label: 'Phone view',
+								type: 'normal' as const,
+								action: ACTION_PHONE_VIEW
+							}
+						]
+					: []),
 				...(experimentalFeatures
 					? [
 							{
@@ -147,4 +161,38 @@ export function buildMenuItems(
 			]
 		}
 	];
+}
+
+/** What the phone view shows in place of a menu item, or null where it has nothing to offer. */
+const PHONE_REPLACEMENTS: Record<string, MenuItem | null> = {
+	open: { label: 'Open', type: 'normal', action: ACTION_OPEN_ANY },
+	'import-module': null,
+	[ACTION_PHONE_VIEW]: { label: 'Full editor', type: 'normal', action: ACTION_FULL_EDITOR },
+	'edit-view-tracker': null,
+	'edit-view-piano-roll': null,
+	'toggle-expand-panel': null
+};
+
+/** The menus for the phone view. Its editors have their own buttons for the Edit menu. */
+export function toPhoneMenuItems(menus: MenuItem[]): MenuItem[] {
+	return menus
+		.filter(({ label }) => label !== 'Edit')
+		.map((menu) => ({
+			...menu,
+			items: menu.items?.flatMap((item) => {
+				if (item.action === 'documentation') {
+					return [
+						item,
+						{
+							label: 'Touch controls',
+							type: 'normal' as const,
+							action: ACTION_TOUCH_CONTROLS
+						}
+					];
+				}
+				const replacement = PHONE_REPLACEMENTS[item.action ?? ''];
+				if (replacement === null) return [];
+				return [replacement ?? item];
+			})
+		}));
 }

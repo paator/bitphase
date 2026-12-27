@@ -2,7 +2,6 @@
 	import { itemsForSong } from '../../utils/song-bank';
 	import type { Pattern } from '../../models/song';
 	import type { Chip } from '../../chips/types';
-	import type { Table } from '../../models/project';
 	import { playbackStore } from '../../stores/playback.svelte';
 	import { projectStore } from '../../stores/project.svelte';
 	import {
@@ -12,7 +11,8 @@
 		resolveSchemaField
 	} from '../../chips/base/channel-effect-columns';
 	import { describePatternEffect, getEffectFromPattern } from '../../chips/base/effect-status';
-	import { createTempoRowClock } from '../../services/playback/tempo-row-frames';
+	import { formatTime } from '../../utils/format-time';
+	import { SongTimeline } from '../../services/playback/song-timeline';
 
 	let {
 		songIndex,
@@ -57,26 +57,6 @@
 	);
 
 	const schema = $derived(chip.schema);
-
-	function getTableById(tables: Table[], id: number): Table | undefined {
-		return tables.find((t) => t.id === id);
-	}
-
-	function advanceSpeedTablePosition(position: number, table: Table): number {
-		let next = position + 1;
-		if (next >= table.rows.length) {
-			next = table.loop >= 0 && table.loop < table.rows.length ? table.loop : 0;
-		}
-		return next;
-	}
-
-	function getFirstNonZeroSpeedTablePosition(table: Table): number {
-		let position = 0;
-		while (position < table.rows.length && (table.rows[position] ?? 0) <= 0) {
-			position++;
-		}
-		return position >= table.rows.length ? 0 : position;
-	}
 
 	const helpMessage = $derived.by(() => {
 		if (!pattern || selectedRow < 0 || selectedRow >= pattern.length || !selectedFieldKey) {
@@ -166,160 +146,25 @@
 		return describe(selectedFieldKey, value) ?? '';
 	});
 
-	function patternsAtOrderIndex(
-		lists: Pattern[][],
-		order: number[],
-		orderIdx: number
-	): Pattern[] {
-		const out: Pattern[] = [];
-		if (orderIdx >= order.length) return out;
-		const id = order[orderIdx];
-		for (const songPatterns of lists) {
-			const p = songPatterns.find((x) => x.id === id);
-			if (p) out.push(p);
-		}
-		return out;
-	}
-
-	function findSpeedEffectOnRow(
-		pattern: Pattern,
-		rowIdx: number
-	): { parameter: number; tableIndex?: number } | null {
-		const SPEED_EFFECT_TYPE = 'S'.charCodeAt(0);
-		let effect: { parameter: number; tableIndex?: number } | null = null;
-		for (const channel of pattern.channels) {
-			const row = channel.rows[rowIdx];
-			for (const slot of row?.effects ?? []) {
-				if (!slot || slot.effect !== SPEED_EFFECT_TYPE) continue;
-				effect = slot;
-			}
-		}
-		return effect;
-	}
-
-	function getRowSpeedWithTables(
-		patternsAtOrder: Pattern[],
-		rowIdx: number,
-		currentSpeed: number,
-		speedTableId: number,
-		speedTablePosition: number,
-		tables: Table[]
-	): { speed: number; nextTableId: number; nextTablePosition: number } {
-		let effect: { parameter: number; tableIndex?: number } | null = null;
-		for (const pattern of patternsAtOrder) {
-			if (rowIdx < 0 || rowIdx >= pattern.length) continue;
-			const e = findSpeedEffectOnRow(pattern, rowIdx);
-			if (e) effect = e;
-		}
-
-		if (effect?.tableIndex !== undefined && effect.tableIndex >= 0) {
-			const table = getTableById(tables, effect.tableIndex);
-			if (!table?.rows?.length) {
-				return {
-					speed: currentSpeed,
-					nextTableId: -1,
-					nextTablePosition: 0
-				};
-			}
-			const position = getFirstNonZeroSpeedTablePosition(table);
-			const speedValue = table.rows[position] ?? 0;
-			const nextPosition = advanceSpeedTablePosition(position, table);
-			return {
-				speed: speedValue > 0 ? speedValue : currentSpeed,
-				nextTableId: effect.tableIndex,
-				nextTablePosition: nextPosition
-			};
-		}
-
-		if (effect && effect.parameter > 0) {
-			return {
-				speed: effect.parameter,
-				nextTableId: -1,
-				nextTablePosition: 0
-			};
-		}
-
-		if (speedTableId >= 0) {
-			const table = getTableById(tables, speedTableId);
-			if (table?.rows?.length) {
-				const speedValue = table.rows[speedTablePosition] ?? 0;
-				const nextPosition = advanceSpeedTablePosition(speedTablePosition, table);
-				return {
-					speed: speedValue > 0 ? speedValue : currentSpeed,
-					nextTableId: speedTableId,
-					nextTablePosition: nextPosition
-				};
-			}
-		}
-
-		return {
-			speed: currentSpeed,
-			nextTableId: speedTableId,
-			nextTablePosition: speedTablePosition
-		};
-	}
-
-	function calculateTimeToPosition(
-		patternOrder: number[],
-		patternLists: Pattern[][],
-		tables: Table[],
-		targetPatternOrderIndex: number,
-		targetRow: number,
-		initialSpeed: number,
-		interruptFrequency: number,
-		tempo: number
-	): number {
-		let totalTime = 0;
-		let currentSpeed = initialSpeed;
-		let speedTableId = -1;
-		let speedTablePosition = 0;
-		const clock = createTempoRowClock(tempo, interruptFrequency);
-
-		for (let orderIdx = 0; orderIdx <= targetPatternOrderIndex; orderIdx++) {
-			if (orderIdx >= patternOrder.length) break;
-
-			const patternsAtOrder = patternsAtOrderIndex(patternLists, patternOrder, orderIdx);
-			const leader = patternsAtOrder[TIMELINE_SONG_INDEX] ?? patternsAtOrder[0] ?? null;
-			if (!leader) continue;
-
-			const maxRow = orderIdx === targetPatternOrderIndex ? targetRow : leader.length - 1;
-
-			for (let rowIdx = 0; rowIdx <= maxRow; rowIdx++) {
-				const result = getRowSpeedWithTables(
-					patternsAtOrder,
-					rowIdx,
-					currentSpeed,
-					speedTableId,
-					speedTablePosition,
-					tables
-				);
-				currentSpeed = result.speed;
-				speedTableId = result.nextTableId;
-				speedTablePosition = result.nextTablePosition;
-
-				totalTime += clock.secondsForSpeed(currentSpeed);
-			}
-		}
-
-		return totalTime;
-	}
-
-	const currentTime = $derived.by(() => {
-		if (!timelinePatternAtOrder || patternOrder.length === 0) {
-			return 0;
-		}
-
-		return calculateTimeToPosition(
+	const timeline = $derived(
+		new SongTimeline({
+			patternsBySong: patternLists,
 			patternOrder,
-			patternLists,
 			tables,
-			currentPatternOrderIndex,
-			timelineRowForDisplay,
-			speed,
+			initialSpeed: speed,
 			interruptFrequency,
 			tempo
-		);
-	});
+		})
+	);
+	const currentMoment = $derived(
+		timelinePatternAtOrder
+			? timeline.endOf(currentPatternOrderIndex, timelineRowForDisplay)
+			: { ticks: 0, seconds: 0 }
+	);
+	const currentTime = $derived(currentMoment.seconds);
+	const sampleCounter = $derived(currentMoment.ticks);
+	const maxSampleCounter = $derived(timeline.total.ticks);
+	const maxTime = $derived(timeline.total.seconds);
 
 	let baseTime = $state(0);
 	let baseTimestamp = $state(0);
@@ -330,115 +175,6 @@
 		playbackStore.isPlaying;
 		baseTime = currentTime;
 		baseTimestamp = Date.now();
-	});
-
-	function formatTime(seconds: number): string {
-		const minutes = Math.floor(seconds / 60);
-		const secs = Math.floor(seconds % 60);
-		return `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-	}
-
-	function calculateSampleCounter(
-		patternOrder: number[],
-		patternLists: Pattern[][],
-		tables: Table[],
-		targetPatternOrderIndex: number,
-		targetRow: number,
-		initialSpeed: number
-	): number {
-		let totalSamples = 0;
-		let currentSpeed = initialSpeed;
-		let speedTableId = -1;
-		let speedTablePosition = 0;
-
-		for (let orderIdx = 0; orderIdx <= targetPatternOrderIndex; orderIdx++) {
-			if (orderIdx >= patternOrder.length) break;
-
-			const patternsAtOrder = patternsAtOrderIndex(patternLists, patternOrder, orderIdx);
-			const leader = patternsAtOrder[TIMELINE_SONG_INDEX] ?? patternsAtOrder[0] ?? null;
-			if (!leader) continue;
-
-			const maxRow = orderIdx === targetPatternOrderIndex ? targetRow : leader.length - 1;
-
-			for (let rowIdx = 0; rowIdx <= maxRow; rowIdx++) {
-				const result = getRowSpeedWithTables(
-					patternsAtOrder,
-					rowIdx,
-					currentSpeed,
-					speedTableId,
-					speedTablePosition,
-					tables
-				);
-				currentSpeed = result.speed;
-				speedTableId = result.nextTableId;
-				speedTablePosition = result.nextTablePosition;
-				totalSamples += result.speed;
-			}
-		}
-
-		return totalSamples;
-	}
-
-	const sampleCounter = $derived.by(() => {
-		if (!timelinePatternAtOrder || patternOrder.length === 0) {
-			return 0;
-		}
-
-		return calculateSampleCounter(
-			patternOrder,
-			patternLists,
-			tables,
-			currentPatternOrderIndex,
-			timelineRowForDisplay,
-			speed
-		);
-	});
-
-	const maxSampleCounter = $derived.by(() => {
-		if (patternOrder.length === 0) {
-			return 0;
-		}
-
-		const lastPatternIndex = patternOrder.length - 1;
-		const lastPatternId = patternOrder[lastPatternIndex];
-		const lastPattern = timelinePatterns.find((p) => p.id === lastPatternId);
-		if (!lastPattern) {
-			return 0;
-		}
-
-		return calculateSampleCounter(
-			patternOrder,
-			patternLists,
-			tables,
-			lastPatternIndex,
-			lastPattern.length - 1,
-			speed
-		);
-	});
-
-	const maxTime = $derived.by(() => {
-		void playbackStore.isPlaying;
-		if (patternOrder.length === 0) {
-			return 0;
-		}
-
-		const lastPatternIndex = patternOrder.length - 1;
-		const lastPatternId = patternOrder[lastPatternIndex];
-		const lastPattern = timelinePatterns.find((p) => p.id === lastPatternId);
-		if (!lastPattern) {
-			return 0;
-		}
-
-		return calculateTimeToPosition(
-			patternOrder,
-			patternLists,
-			tables,
-			lastPatternIndex,
-			lastPattern.length - 1,
-			speed,
-			interruptFrequency,
-			tempo
-		);
 	});
 
 	const displayedTime = $derived.by(() => {

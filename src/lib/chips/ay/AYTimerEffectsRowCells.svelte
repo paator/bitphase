@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { BooleanPaintableCell } from '../../components/RowEditorTable';
 	import IconCarbonChartWinLoss from '~icons/carbon/chart-win-loss';
 	import IconCarbonEdit from '~icons/carbon/edit';
 	import IconCarbonSettingsAdjust from '~icons/carbon/settings-adjust';
@@ -10,10 +11,12 @@
 	let {
 		index,
 		selected = false,
+		phone = false,
 		isExpanded = false
 	}: {
 		index: number;
 		selected?: boolean;
+		phone?: boolean;
 		isExpanded?: boolean;
 	} = $props();
 
@@ -167,7 +170,25 @@
 	}
 </script>
 
-{#if panel === 'mix'}
+{#snippet switchCell(field: TimerEffectDragField, active: boolean, title: string)}
+	<BooleanPaintableCell
+		{active}
+		{selected}
+		{title}
+		onPaintBegin={() => controller.beginDragTimerEffect(index, field)}
+		onPaintOver={() => controller.dragOverTimerEffect(index, field)} />
+{/snippet}
+
+{#if phone}
+	{#if panel === 'mix'}
+		{@render switchCell('sid', sidEnabled, 'SID')}
+		{@render switchCell('syncbuzzer', syncbuzzerEnabled, 'Syncbuzzer')}
+	{:else if panel === 'fm'}
+		{@render switchCell('fm', fmEnabled, 'FM')}
+	{:else}
+		{@render switchCell('envFm', envFmEnabled, 'Envelope FM')}
+	{/if}
+{:else if panel === 'mix'}
 <td
 	data-timer-effect-cell
 	data-row-index={index}
@@ -235,6 +256,7 @@
 	<input
 		type="text"
 		class={numericInputClass()}
+		aria-label="Semitone detune"
 		value={toneDetuneFocused ? toneDetuneText : controller.formatSignedNum(rowToneDetune)}
 		onfocus={handleToneDetuneFocus}
 		oninput={(e) => handleToneDetuneInput((e.target as HTMLInputElement).value)}
@@ -244,6 +266,7 @@
 	<input
 		type="text"
 		class={numericInputClass()}
+		aria-label="Period detune"
 		value={detuneFocused ? detuneText : controller.formatSignedNum(rowDetune)}
 		onfocus={handleDetuneFocus}
 		oninput={(e) => handleDetuneInput((e.target as HTMLInputElement).value)}

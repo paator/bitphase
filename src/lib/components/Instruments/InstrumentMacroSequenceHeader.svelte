@@ -38,7 +38,7 @@
 	const iconClass = $derived(macroIconClass(isExpanded));
 	const stepLabel = $derived(sequenceLength === 1 ? 'step' : 'steps');
 	const buttonClass =
-		'flex h-5 w-5 cursor-pointer items-center justify-center rounded text-[var(--color-app-text-muted)] transition-all duration-150 hover:scale-110 hover:bg-[var(--color-app-surface-hover)] hover:text-[var(--color-app-text-secondary)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100';
+		'flex h-5 w-5 cursor-pointer pointer-coarse:h-9 pointer-coarse:w-10 items-center justify-center rounded text-[var(--color-app-text-muted)] transition-all duration-150 hover:scale-110 hover:bg-[var(--color-app-surface-hover)] hover:text-[var(--color-app-text-secondary)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100';
 </script>
 
 <header class="flex items-center gap-3 border-b border-[var(--color-app-border)] px-2 py-1 text-xs">

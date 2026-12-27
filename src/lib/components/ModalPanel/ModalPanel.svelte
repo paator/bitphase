@@ -48,7 +48,7 @@
 	);
 </script>
 
-<div class="flex {outerClass} {width} {height} flex-col {className}">
+<div class="flex max-w-full {outerClass} {width} {height} flex-col {className}">
 	<div
 		class="flex shrink-0 items-center border-b border-[var(--color-app-border)] bg-[var(--color-app-surface)] {headerPadding} {headerActions || subtitle
 			? 'justify-between gap-3'

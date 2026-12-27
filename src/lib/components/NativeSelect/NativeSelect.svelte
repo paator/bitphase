@@ -25,7 +25,7 @@
 	} = $props();
 
 	const selectClass =
-		'cursor-pointer rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-2 py-1.5 text-xs text-[var(--color-app-text-secondary)] focus:border-[var(--color-app-primary)] focus:outline-none';
+		'cursor-pointer rounded pointer-coarse:min-h-9 border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-2 py-1.5 text-xs text-[var(--color-app-text-secondary)] focus:border-[var(--color-app-primary)] focus:outline-none';
 </script>
 
 <select

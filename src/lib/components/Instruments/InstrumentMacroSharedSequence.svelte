@@ -121,8 +121,13 @@
 			(releaseIndex === loopIndex ? MACRO_LOOP_HANDLE_WIDTH / 2 : 0)
 	);
 	const lengthHandleLeft = $derived(sequenceWidth);
+	const contentWidth = $derived(
+		Math.max(sequenceWidth, lengthHandleLeft + MACRO_LENGTH_HANDLE_WIDTH)
+	);
 	const lengthHandleHeight = $derived(Math.max(16, stackHeight - 4));
 
+	let scrollerWidth = $state(0);
+	let scrollLeft = $state(0);
 	let scrollerEl = $state<HTMLDivElement | null>(null);
 	let sequenceEl = $state<HTMLDivElement | null>(null);
 	let loopHandleEl = $state<HTMLDivElement | null>(null);
@@ -535,14 +540,15 @@
 		onAddStep={() => setLength(sequenceLength + 1)} />
 
 	<div class="flex min-w-0 items-stretch">
-		<div bind:this={scrollerEl} class="min-w-0 flex-1 overflow-x-auto overflow-y-hidden pr-2">
+		<div
+			bind:this={scrollerEl}
+			bind:clientWidth={scrollerWidth}
+			class="min-w-0 flex-1 overflow-x-auto overflow-y-hidden pr-2"
+			onscroll={(event) => (scrollLeft = event.currentTarget.scrollLeft)}>
 			<div
 				bind:this={sequenceEl}
 				class="relative w-fit"
-				style="width: {Math.max(
-					sequenceWidth,
-					lengthHandleLeft + MACRO_LENGTH_HANDLE_WIDTH
-				)}px"
+				style="width: {contentWidth}px"
 				role="group"
 				aria-label="{label} sequence"
 				onpointermove={handlePointerMove}
@@ -624,6 +630,18 @@
 			</div>
 		{/if}
 	</div>
+	{#if scrollerEl && contentWidth > scrollerWidth}
+		<!-- A finger on the bars draws, so touch screens need another way to scroll. -->
+		<input
+			type="range"
+			class="mx-2 hidden h-9 w-[calc(100%-1rem)] pointer-coarse:block"
+			aria-label="Scroll {label}"
+			min={0}
+			max={scrollerEl.scrollWidth - scrollerWidth}
+			value={scrollLeft}
+			oninput={(event) =>
+				scrollerEl?.scrollTo({ left: event.currentTarget.valueAsNumber })} />
+	{/if}
 	{#if textFields.length > 0 || flagFields.length > 1}
 		<div class="flex flex-col gap-1 px-2 pt-1 pb-2">
 			{#each textFields as field (field.id)}

@@ -76,6 +76,12 @@ export function midiNoteToNoteString(midiNote: number): string | null {
 	return formatNoteFromEnum(parsed.noteName, parsed.octave);
 }
 
+export function noteStringToMidiNote(noteStr: string): number | null {
+	const { noteName, octave } = parseNoteFromString(noteStr);
+	if (!isPitchedNoteName(noteName)) return null;
+	return (octave + 1) * 12 + (noteName - NoteName.C);
+}
+
 export function formatNoteFromEnum(noteName: NoteName, octave: number): string {
 	const notes = [
 		'---',

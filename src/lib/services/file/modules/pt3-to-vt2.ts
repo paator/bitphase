@@ -1,7 +1,4 @@
-const PT3_MAGIC_PREFIXES: { prefix: string; minLen: number }[] = [
-	{ prefix: 'ProTracker 3.', minLen: 13 },
-	{ prefix: 'Vortex Tracker II', minLen: 17 }
-];
+const PT3_MAGIC_PREFIXES = ['ProTracker 3.', 'Vortex Tracker II'];
 
 const MAX_PAT_LEN = 256;
 const DEF_PAT_LEN = 64;
@@ -41,6 +38,7 @@ const POSITION_LIST_END = 0xff;
 const TURBOSOUND_MARKER = 0x62;
 const NO_TURBOSOUND_PATTERNS = 0x20;
 const PT36_TURBOSOUND_PATTERNS = 48;
+const MAX_POSITIONS = 255;
 const MIN_PATTERN_ADDRESS = 100;
 const MAX_COMMAND_DELAY = 15;
 const COMMAND_PARAMETER_MASK = 0xff;
@@ -177,6 +175,34 @@ function getPatternLineString(pat: Pattern, line: number): string {
 	return r;
 }
 
+function pt3Magic(data: Uint8Array): string | undefined {
+	const header = String.fromCharCode(...data.slice(0, 32));
+	return PT3_MAGIC_PREFIXES.find((prefix) => header.startsWith(prefix));
+}
+
+/**
+ * Checks the order and the pattern pointers. Modules play without their header text, so some have
+ * it replaced or erased.
+ */
+function hasPT3Layout(data: Uint8Array): boolean {
+	const end = data.indexOf(POSITION_LIST_END, POSITION_LIST);
+	const patternsPointer = readU16LE(data, 0x67);
+	if (end <= POSITION_LIST || end - POSITION_LIST > MAX_POSITIONS) return false;
+	if (readU8(data, 0x64) === 0 || patternsPointer <= end) return false;
+	return data.slice(POSITION_LIST, end).every((position) => {
+		if (position % 3 !== 0 || position / 3 > MAX_PAT_NUM) return false;
+		return [0, 2, 4].every((channel) => {
+			const pointer = readU16LE(data, patternsPointer + position * 2 + channel);
+			return pointer >= MIN_PATTERN_ADDRESS && pointer < data.length;
+		});
+	});
+}
+
+export function isPT3Buffer(buffer: ArrayBuffer): boolean {
+	const data = new Uint8Array(buffer);
+	return pt3Magic(data) !== undefined || hasPT3Layout(data);
+}
+
 function parsePT3(data: Uint8Array): VTM {
 	const size = data.length;
 	if (size < 0xc9 + 1) {
@@ -184,15 +210,13 @@ function parsePT3(data: Uint8Array): VTM {
 	}
 
 	const headerStr = String.fromCharCode(...data.slice(0, Math.min(32, size)));
-	const matchedMagic = PT3_MAGIC_PREFIXES.find(
-		(m) => headerStr.length >= m.minLen && headerStr.startsWith(m.prefix)
-	);
-	if (!matchedMagic) {
+	const magic = pt3Magic(data);
+	if (!magic && !hasPT3Layout(data)) {
 		const preview = headerStr.replace(/[^\x20-\x7e]/g, '.').slice(0, 32);
 		throw new Error(`Invalid PT3 file: wrong magic (got "${preview}")`);
 	}
 
-	const isProTracker = matchedMagic.prefix === 'ProTracker 3.';
+	const isProTracker = magic === 'ProTracker 3.';
 	let featuresLevel = 1;
 	if (isProTracker) {
 		const ver = data[13];

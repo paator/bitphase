@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { viewModeStore } from '../../stores/view-mode.svelte';
 	import type { Instrument } from '../../models/song';
 	import IconCarbonVolumeUp from '~icons/carbon/volume-up';
 	import IconCarbonArrowsVertical from '~icons/carbon/arrows-vertical';
@@ -55,6 +56,7 @@
 	const pt3Mode = $derived(projectStore.pt3Mode);
 	const visibleTab = $derived(pt3Mode ? 'mixer' : activeTab);
 	const classicEditor = $derived(pt3Mode || settingsStore.classicInstrumentEditor);
+	const phoneClassic = $derived(classicEditor && viewModeStore.showsPhoneView);
 
 	const instrumentTabs = $derived.by((): PillTab[] => [
 		{ id: 'mixer', label: 'Mixer', icon: IconCarbonVolumeUp, disabled: hasSample },
@@ -154,12 +156,24 @@
 	});
 </script>
 
-<div class="w-full max-w-full min-w-0 overflow-x-auto outline-none focus:outline-none" tabindex="-1">
+<div
+	class={[
+		'w-full max-w-full min-w-0 outline-none focus:outline-none',
+		(!phoneClassic || visibleTab === 'sample') && 'overflow-x-auto'
+	]}
+	tabindex="-1">
 	<InstrumentEditorIdentity {instrument} {onInstrumentChange} />
 
 	{#if !pt3Mode}
-		<div class="mt-3 ml-2 mr-2 flex items-center justify-between gap-2">
+		<div
+			class={[
+				'mt-3 flex items-center justify-between',
+				phoneClassic ? 'gap-1' : 'phone:flex-wrap mx-2 gap-2'
+			]}>
 			<PillTabs
+				class={phoneClassic
+					? 'min-w-0 flex-1 [&_svg]:hidden [&>button]:flex-auto [&>button]:justify-center [&>button]:px-1! [&>button]:whitespace-nowrap'
+					: ''}
 				bind:activeTabId={activeTab}
 				tabs={instrumentTabs}
 				onSelect={(tabId) => {
@@ -172,7 +186,10 @@
 	{/if}
 
 	{#if visibleTab === 'timer' && timerEffects.waveformEditorRowIndex !== null}
-		<AYTimerWaveformDrawer rowIndex={timerEffects.waveformEditorRowIndex} {isExpanded} />
+		<AYTimerWaveformDrawer
+			{phoneClassic}
+			rowIndex={timerEffects.waveformEditorRowIndex}
+			{isExpanded} />
 	{/if}
 
 	{#if visibleTab === 'sample'}

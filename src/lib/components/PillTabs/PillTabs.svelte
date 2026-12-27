@@ -50,7 +50,7 @@
 		<button
 			type="button"
 			disabled={tab.disabled}
-			class="{buttonClass} {activeTabId === tab.id
+			class="{buttonClass} pointer-coarse:min-h-9 pointer-coarse:px-3 {activeTabId === tab.id
 				? 'bg-[var(--color-app-primary)] text-white'
 				: inactiveClass} {tab.disabled
 				? 'cursor-not-allowed opacity-40'

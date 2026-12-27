@@ -84,7 +84,7 @@
 			</span>
 		</button>
 		<div
-			class="absolute top-1 right-1 flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+			class="absolute top-1 right-1 flex pointer-coarse:hidden gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
 			{#if showCopy}
 				<OverlayIconButton icon={IconCarbonCopy} title={copyTitle} onclick={onCopy} />
 			{/if}

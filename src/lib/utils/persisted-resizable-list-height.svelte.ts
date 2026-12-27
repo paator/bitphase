@@ -20,14 +20,14 @@ export function createPersistedResizableListHeight(options: {
 	let resizeStartY = $state(0);
 	let resizeStartHeight = $state(0);
 
-	function beginResize(e: MouseEvent) {
+	function beginResize(e: PointerEvent) {
 		e.preventDefault();
 		isResizing = true;
 		resizeStartY = e.clientY;
 		resizeStartHeight = listHeight;
 	}
 
-	function handleMove(e: MouseEvent) {
+	function handleMove(e: PointerEvent) {
 		if (!isResizing) return;
 		const deltaY = e.clientY - resizeStartY;
 		const newHeight = Math.max(min, Math.min(max, resizeStartHeight + deltaY));
@@ -43,13 +43,15 @@ export function createPersistedResizableListHeight(options: {
 		if (!isResizing) return;
 		document.body.style.cursor = 'ns-resize';
 		document.body.style.userSelect = 'none';
-		window.addEventListener('mousemove', handleMove);
-		window.addEventListener('mouseup', endResize);
+		window.addEventListener('pointermove', handleMove);
+		window.addEventListener('pointerup', endResize);
+		window.addEventListener('pointercancel', endResize);
 		return () => {
 			document.body.style.cursor = '';
 			document.body.style.userSelect = '';
-			window.removeEventListener('mousemove', handleMove);
-			window.removeEventListener('mouseup', endResize);
+			window.removeEventListener('pointermove', handleMove);
+			window.removeEventListener('pointerup', endResize);
+			window.removeEventListener('pointercancel', endResize);
 		};
 	});
 

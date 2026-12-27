@@ -76,7 +76,7 @@
 	}
 
 	const hexInputClass =
-		'h-7 rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 uppercase disabled:cursor-not-allowed disabled:opacity-50';
+		'h-7 pointer-coarse:h-9 rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 uppercase disabled:cursor-not-allowed disabled:opacity-50';
 </script>
 
 {#snippet columnField(
@@ -129,7 +129,7 @@
 		<div class="flex flex-col gap-0.5">
 			<span class="text-[var(--color-app-text-muted)]">Inst</span>
 			<div
-				class="flex h-7 w-8 items-center rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 uppercase"
+				class="flex h-7 pointer-coarse:h-9 w-8 items-center rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 uppercase"
 				title="Current instrument (select in Instruments panel)">
 				{instrumentId}
 			</div>
@@ -148,7 +148,7 @@
 			<div class="flex flex-col gap-0.5">
 				<span class="text-[var(--color-app-text-muted)]">Rate</span>
 				<div
-					class="flex h-7 w-14 items-center rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 uppercase focus:border-[var(--color-app-primary)] focus:outline-none {playground.isDisabled
+					class="flex h-7 pointer-coarse:h-9 w-14 items-center rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 uppercase focus:border-[var(--color-app-primary)] focus:outline-none {playground.isDisabled
 						? 'pointer-events-none cursor-not-allowed opacity-50'
 						: ''}"
 					role="textbox"
@@ -209,7 +209,7 @@
 						if (playground.noteInputEl === element) playground.noteInputEl = null;
 					};
 				}}
-				class="flex h-7 max-w-[10rem] min-w-14 items-center rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 focus:border-[var(--color-app-primary)] focus:outline-none {playground.isDisabled
+				class="flex h-7 pointer-coarse:h-9 max-w-[10rem] min-w-14 items-center rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 focus:border-[var(--color-app-primary)] focus:outline-none {playground.isDisabled
 					? 'pointer-events-none cursor-not-allowed opacity-50'
 					: ''}"
 				role="textbox"

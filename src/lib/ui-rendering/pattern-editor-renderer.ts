@@ -97,6 +97,8 @@ export interface RowRenderData {
 
 interface RowLayoutPixels {
 	channelPositions: number[];
+	/** Where the text of each channel ends, without the space before the next one. */
+	channelTextEnds: number[];
 	globalColumns: Array<{ fieldKey: string; x: number; width: number }>;
 	anchorSeparatorXs: number[];
 }
@@ -165,6 +167,7 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 	private layoutCacheKey = '';
 	private layoutCache: RowLayoutPixels = {
 		channelPositions: [],
+		channelTextEnds: [],
 		globalColumns: [],
 		anchorSeparatorXs: []
 	};
@@ -314,7 +317,9 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 
 	drawChannelLabels(data: ChannelLabelData): void {
 		this.effectColumnControlsEnabled = data.effectColumnControlsEnabled !== false;
-		const channelPositions = this.calculateChannelPositions(data.rowString);
+		const { channelPositions, channelTextEnds, globalColumns } = this.getRowLayout(
+			data.rowString
+		);
 		const centerY = this.lineHeight / 2;
 		const borderWidth = 1;
 		const hasLevels = data.channelLevels !== undefined;
@@ -322,18 +327,11 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 		this.fillRect(0, 0, this.canvasWidth, this.lineHeight, this.patternColors.patternBg);
 
 		this.save();
-		const currentFont = this.ctx.font;
-		let boldFont = currentFont;
-		if (!/\b(bold|700|800|900)\b/.test(currentFont)) {
-			boldFont = currentFont.replace(/^(\d+px\s+)/, '$1bold ');
-		}
-		this.setFont(boldFont);
 		this.setTextBaseline('middle');
 
 		if (this.schema.globalColumnLabels) {
-			const globalPositions = this.calculateGlobalColumnPositions(data.rowString);
 			const textColor = this.patternColors.patternRowNum || this.patternColors.patternText;
-			for (const { fieldKey, x, width } of globalPositions) {
+			for (const { fieldKey, x, width } of globalColumns) {
 				const label = this.schema.globalColumnLabels[fieldKey];
 				if (label) {
 					const labelWidth = this.measureText(label);
@@ -357,6 +355,7 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 			this.drawVirtualChannelGroupLabels(
 				data,
 				channelPositions,
+				channelTextEnds,
 				separatorMargin,
 				borderWidth
 			);
@@ -370,6 +369,7 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 					),
 					i,
 					channelPositions,
+					channelTextEnds[i],
 					separatorMargin,
 					borderWidth,
 					data.channelMuted[i] ?? false
@@ -403,6 +403,7 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 	private drawVirtualChannelGroupLabels(
 		data: ChannelLabelData,
 		channelPositions: number[],
+		channelTextEnds: number[],
 		separatorMargin: number,
 		borderWidth: number
 	): void {
@@ -423,6 +424,7 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 						),
 						idx,
 						channelPositions,
+						channelTextEnds[idx],
 						separatorMargin,
 						borderWidth,
 						data.channelMuted[idx] ?? false
@@ -450,6 +452,7 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 					this.channelHeaderText(virtualText, vchIdx, data),
 					vchIdx,
 					channelPositions,
+					channelTextEnds[vchIdx],
 					separatorMargin,
 					borderWidth,
 					data.channelMuted[vchIdx] ?? false
@@ -494,6 +497,7 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 		label: string,
 		index: number,
 		channelPositions: number[],
+		textEnd: number,
 		separatorMargin: number,
 		borderWidth: number,
 		isMuted: boolean
@@ -514,7 +518,8 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 			? controlLayout.width * 2 + controlLayout.gap + controlLayout.margin * 2
 			: 0;
 		const textAreaWidth = Math.max(0, buttonWidth - controlsWidth);
-		const textX = buttonX + Math.max(0, (textAreaWidth - (labelWidth - 8)) / 2);
+		const centeredX = (channelStart + textEnd - labelWidth) / 2;
+		const textX = Math.max(buttonX, Math.min(centeredX, buttonX + textAreaWidth - labelWidth));
 		const headerColor = this.patternColors.patternRowNum || this.patternColors.patternText;
 		const textColor = isMuted ? this.patternColors.patternEmpty : headerColor;
 		const borderColor = isMuted
@@ -1003,12 +1008,6 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 		this.ctx.fill();
 	}
 
-	calculateGlobalColumnPositions(
-		rowString: string
-	): Array<{ fieldKey: string; x: number; width: number }> {
-		return this.getRowLayout(rowString).globalColumns;
-	}
-
 	calculateChannelPositions(rowString: string): number[] {
 		return this.getRowLayout(rowString).channelPositions;
 	}
@@ -1036,6 +1035,7 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 			fieldKey?: string;
 			length?: number;
 		}> = [];
+		const channelTextEndPositions: number[] = [];
 		PatternTemplateParser.walkRow(
 			rowString,
 			this.schema,
@@ -1046,6 +1046,9 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 				},
 				onChannelStart(_index, pos) {
 					marks.push({ kind: 'channel', pos });
+				},
+				onChannelField(channelIndex, _key, field, pos) {
+					channelTextEndPositions[channelIndex] = pos + field.length;
 				}
 			},
 			this.virtualChannelMap
@@ -1072,7 +1075,10 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 		const anchorSeparatorXs = globalColumns
 			.filter((column) => column.x >= firstChannelX)
 			.map((column) => column.x);
-		const layout = { channelPositions, globalColumns, anchorSeparatorXs };
+		const channelTextEnds = channelPositions.map(
+			(x, index) => xAt[channelTextEndPositions[index]] ?? x
+		);
+		const layout = { channelPositions, channelTextEnds, globalColumns, anchorSeparatorXs };
 		this.layoutCacheKey = cacheKey;
 		this.layoutCache = layout;
 		this.anchorSeparatorXs = anchorSeparatorXs;

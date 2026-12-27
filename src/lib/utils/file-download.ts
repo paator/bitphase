@@ -1,4 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
+import { filePickerAccept } from './file-picker-accept';
 import { message } from '@tauri-apps/plugin-dialog';
 
 const DOWNLOAD_URL_LIFETIME_MS = 60_000;
@@ -37,7 +38,7 @@ export function pickFileAsText(accept = '.json'): Promise<string> {
 	return new Promise((resolve, reject) => {
 		const input = document.createElement('input');
 		input.type = 'file';
-		input.accept = accept;
+		input.accept = filePickerAccept(accept);
 		input.onchange = async (e) => {
 			const file = (e.target as HTMLInputElement).files?.[0];
 			if (!file) {

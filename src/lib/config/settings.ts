@@ -75,6 +75,7 @@ export const settingsItems: SettingsItem[] = [
 		type: 'number',
 		defaultValue: PATTERN_EDITOR_PAGE_STEP_DEFAULT,
 		setting: 'patternEditorPageStep',
+		fullEditorOnly: true,
 		category: 'general',
 		min: PATTERN_EDITOR_PAGE_STEP_MIN,
 		max: PATTERN_EDITOR_PAGE_STEP_MAX,
@@ -86,6 +87,7 @@ export const settingsItems: SettingsItem[] = [
 		type: 'number',
 		defaultValue: PATTERN_EDITOR_SCROLL_ROWS_DEFAULT,
 		setting: 'patternEditorScrollRows',
+		fullEditorOnly: true,
 		category: 'general',
 		min: PATTERN_EDITOR_SCROLL_ROWS_MIN,
 		max: PATTERN_EDITOR_SCROLL_ROWS_MAX,
@@ -106,6 +108,7 @@ export const settingsItems: SettingsItem[] = [
 		type: 'toggle',
 		defaultValue: true,
 		setting: 'showInstrumentPreview',
+		fullEditorOnly: true,
 		category: 'general'
 	},
 	{
@@ -123,6 +126,7 @@ export const settingsItems: SettingsItem[] = [
 		type: 'toggle',
 		defaultValue: false,
 		setting: 'debugMode',
+		fullEditorOnly: true,
 		category: 'general'
 	},
 	{
@@ -131,6 +135,7 @@ export const settingsItems: SettingsItem[] = [
 		type: 'toggle',
 		defaultValue: false,
 		setting: 'experimentalFeatures',
+		fullEditorOnly: true,
 		category: 'general'
 	},
 	{
@@ -234,6 +239,7 @@ export const settingsItems: SettingsItem[] = [
 		type: 'toggle',
 		defaultValue: false,
 		setting: 'pianoRollGhostNotes',
+		fullEditorOnly: true,
 		category: 'appearance'
 	},
 	{
@@ -250,6 +256,14 @@ export const settingsItems: SettingsItem[] = [
 		]
 	}
 ];
+
+/** Leaves out the settings, or tabs of settings, that the phone view has no use for. */
+export function settingsForView<T extends { fullEditorOnly?: boolean }>(
+	items: T[],
+	phoneView: boolean
+): T[] {
+	return phoneView ? items.filter((item) => !item.fullEditorOnly) : items;
+}
 
 export const generalSettings = settingsItems.filter((item) => item.category === 'general');
 export const keyboardSettings = settingsItems.filter((item) => item.category === 'keyboard');

@@ -48,7 +48,7 @@
 		onclick={openColorPicker}
 		title="Set instrument color"
 		aria-label="Set instrument color"
-		class="flex h-7 w-10 cursor-pointer items-center justify-center rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)]"
+		class="flex h-7 w-10 pointer-coarse:h-9 cursor-pointer items-center justify-center rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)]"
 		style:background={swatchColor || undefined}>
 		<IconCarbonColorPalette class={['h-3.5 w-3.5', iconClass]} />
 	</button>

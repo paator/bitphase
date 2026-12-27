@@ -14,6 +14,12 @@ import { MAX_TABLE_ID } from '../../utils/table-id';
 export const PT3_INSTRUMENT_SLOTS = 31;
 export const PT3_TABLE_SLOTS = 15;
 
+/** The highest number that a pattern field of a PT3 song accepts, if it names an item. */
+export const PT3_FIELD_SLOTS: Record<string, number | undefined> = {
+	instrument: PT3_INSTRUMENT_SLOTS,
+	table: PT3_TABLE_SLOTS
+};
+
 export interface Pt3Banks {
 	instruments: Instrument[];
 	tables: Table[];

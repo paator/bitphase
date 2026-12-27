@@ -5,9 +5,11 @@
 
 	let {
 		rowIndex,
+		phoneClassic = false,
 		isExpanded = false
 	}: {
 		rowIndex: number;
+		phoneClassic?: boolean;
 		isExpanded?: boolean;
 	} = $props();
 
@@ -16,7 +18,7 @@
 	let overlayEl: HTMLElement | null = $state(null);
 
 	onMount(() => {
-		const panel = document.getElementById('instrument-detail-panel');
+		const panel = phoneClassic ? null : document.getElementById('instrument-detail-panel');
 		const target = panel ?? document.body;
 		if (overlayEl) target.appendChild(overlayEl);
 	});
@@ -36,15 +38,25 @@
 
 <div bind:this={overlayEl} class="contents">
 	<div
-		class="absolute inset-0 z-30 bg-black/40 backdrop-blur-[1px]"
+		class={[
+			phoneClassic ? 'fixed' : 'absolute',
+			'inset-0 z-30 bg-black/40 backdrop-blur-[1px]'
+		]}
 		role="presentation"
 		onkeydown={(e) => e.key === 'Escape' && handleDiscard()}>
 	</div>
 	<div
-		class="absolute inset-0 z-40 flex items-center justify-center pointer-events-none"
-		aria-hidden="true">
+		class={[
+			phoneClassic ? 'fixed p-2' : 'absolute',
+			'pointer-events-none inset-0 z-40 flex items-center justify-center'
+		]}>
 		<div
-			class="pointer-events-auto w-[480px] overflow-hidden rounded-lg border border-[var(--color-app-border)] bg-[var(--color-app-surface)] shadow-2xl"
+			class={[
+				'pointer-events-auto w-[480px] rounded-lg border border-[var(--color-app-border)] bg-[var(--color-app-surface)] shadow-2xl',
+				phoneClassic
+					? 'max-h-[95dvh] max-w-full overflow-y-auto overscroll-contain [&_button]:min-h-9 [&_button]:min-w-9'
+					: 'overflow-hidden'
+			]}
 			role="dialog"
 			aria-label="Waveform editor"
 			aria-modal="true">

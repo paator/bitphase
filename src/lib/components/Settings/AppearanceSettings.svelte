@@ -9,7 +9,8 @@
 	import IconCarbonAdd from '~icons/carbon/add';
 	import IconCarbonDocumentImport from '~icons/carbon/document-import';
 	import { downloadJson, pickFileAsText } from '../../utils/file-download';
-	import { appearanceSettings } from '../../config/settings';
+	import { appearanceSettings, settingsForView } from '../../config/settings';
+	import { viewModeStore } from '../../stores/view-mode.svelte';
 	import type { Settings } from './types';
 	import SettingField from './SettingField.svelte';
 
@@ -39,7 +40,10 @@
 			groups.push({ family: patternEditorFontFamily, size: patternEditorFontSize });
 		}
 
-		const otherSettings = appearanceSettings.filter(
+		const otherSettings = settingsForView(
+			appearanceSettings,
+			viewModeStore.showsPhoneView
+		).filter(
 			(item) =>
 				item.setting !== 'patternEditorFontFamily' &&
 				item.setting !== 'patternEditorFontSize'
@@ -137,10 +141,10 @@
 
 <div class="flex flex-col gap-4">
 	{#if appearanceSettings.length > 0}
-		<div class="flex flex-col gap-4">
+		<div class="phone:*:mb-0 flex flex-col gap-4">
 			{#each groupedSettings.groups as group (group.family?.setting ?? '')}
 				{#if group.family && group.size}
-					<div class="flex items-end gap-4">
+					<div class="phone:flex-col phone:items-stretch flex items-end gap-4">
 						<div class="flex-1">
 							<SettingField item={group.family} bind:tempSettings />
 						</div>
@@ -156,7 +160,7 @@
 		</div>
 	{/if}
 
-	<div class="flex items-center justify-between">
+	<div class="phone:gap-2 phone:flex-wrap flex items-center justify-between">
 		<h3 class="text-sm font-semibold text-[var(--color-app-text-primary)]">Themes</h3>
 		<div class="flex gap-2">
 			<Button variant="secondary" onclick={handleImportTheme}>
@@ -171,7 +175,7 @@
 				{#snippet children()}
 					<div class="flex items-center gap-2">
 						<IconCarbonAdd class="h-4 w-4" />
-						<span>Create Theme</span>
+						<span class="whitespace-nowrap">Create Theme</span>
 					</div>
 				{/snippet}
 			</Button>

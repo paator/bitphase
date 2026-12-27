@@ -2,7 +2,7 @@
 	import { invoke, isTauri } from '@tauri-apps/api/core';
 	import MenuBar from './lib/components/Menu/MenuBar.svelte';
 	import './app.css';
-	import { buildMenuItems } from './lib/config/app-menu';
+	import { buildMenuItems, toPhoneMenuItems } from './lib/config/app-menu';
 	import { buildChipConfiguration } from './lib/services/file/chip-configuration';
 	import { handleFileImport } from './lib/services/file/project/file-import';
 	import { handleFileExport } from './lib/services/file/project/file-export';
@@ -51,7 +51,9 @@
 	import { runAppBootstrap } from './lib/app-bootstrap';
 	import { createMenuActionHandler } from './lib/services/app/menu-action-handler';
 	import type { MenuActionContext } from './lib/services/app/menu-action-context';
-	import type { ChipProcessor } from './lib/chips/base/processor';
+	import { SongSession } from './lib/services/song-session/song-session.svelte';
+	import { viewModeStore } from './lib/stores/view-mode.svelte';
+	import PhoneShell from './lib/components/Phone/PhoneShell.svelte';
 	import { projectStore } from './lib/stores/project.svelte';
 	import HistoryFeedback from './lib/components/History/HistoryFeedback.svelte';
 	import { undoRedoStore } from './lib/stores/undo-redo.svelte';
@@ -92,6 +94,8 @@
 	});
 
 	const projectService = new ProjectService(container.audioService);
+	const session = new SongSession(container.audioService);
+	session.attach();
 
 	async function openDocumentation(): Promise<void> {
 		if (desktop) await invoke('open_documentation');
@@ -126,12 +130,6 @@
 	onDestroy(() => {
 		void container.audioService.dispose();
 	});
-	let chipProcessors = $state<ChipProcessor[]>([]);
-
-	function syncChipProcessors() {
-		chipProcessors = container.audioService.chipProcessors;
-	}
-
 	$effect(() => {
 		const volume = settingsStore.volume;
 		container.audioService.setVolume(volume);
@@ -152,7 +150,6 @@
 		}
 	});
 
-	let activeSongIndex = $state(0);
 	let songView: SongView | null = $state(null);
 	let startupAttempt = $state(0);
 	let startupFailure = $state<string | null>(null);
@@ -170,7 +167,8 @@
 			buildChipConfiguration(chipTypes),
 			settingsStore.experimentalFeatures,
 			desktop,
-			projectStore.initialized && hasRecoverableSession
+			projectStore.initialized && hasRecoverableSession,
+			viewModeStore.isPhone
 		);
 	});
 
@@ -194,7 +192,7 @@
 				}
 			});
 			if (token !== startupToken || projectStore.initialized) return;
-			syncChipProcessors();
+			session.syncChipProcessors();
 			if (result.status === 'failed') {
 				startupFailure = result.message;
 				return;
@@ -217,7 +215,7 @@
 			if (token !== startupToken) return;
 			await autobackupService.clearAutobackup();
 			if (token !== startupToken) return;
-			syncChipProcessors();
+			session.syncChipProcessors();
 			projectStore.applyProject(project);
 			autobackupService.saveAutobackup(project);
 			startupFailure = null;
@@ -297,6 +295,7 @@
 	let patternEditor: PatternEditor | null = $state(null);
 
 	const menuActionContext: MenuActionContext = {
+		playback: session,
 		getPatternEditor: () => patternEditor,
 		getCurrentProject: () => projectStore.getCurrentProject(),
 		applyProject: (project) => {
@@ -307,17 +306,17 @@
 			projectStore.removeSong(index);
 			container.audioService.removeChipProcessor(index);
 			container.audioService.updateInstruments(projectStore.instruments);
-			syncChipProcessors();
+			session.syncChipProcessors();
 		},
 		addSong: (song) => {
 			projectStore.addSong(song);
-			syncChipProcessors();
+			session.syncChipProcessors();
 		},
 		setActiveSongIndex: (index) => {
-			activeSongIndex = index;
+			session.activeSongIndex = index;
 		},
 		getSongsLength: () => projectStore.songs.length,
-		getActiveSongIndex: () => activeSongIndex,
+		getActiveSongIndex: () => session.activeSongIndex,
 		container,
 		projectService,
 		playbackStore,
@@ -340,11 +339,10 @@
 		readPreservedBackup: () => autobackupService.getPreservedAutobackup(),
 		clearAutobackup: () => autobackupService.clearAutobackup(),
 		resetPatternEditor: () => {
-			activeSongIndex = 0;
+			session.reset();
 			songView?.resetEditorState?.();
-			patternEditor?.resetToBeginning?.();
 		},
-		syncChipProcessors,
+		syncChipProcessors: () => session.syncChipProcessors(),
 		checkForUpdates,
 		openDocumentation,
 		toggleExpandPanel: () => {
@@ -352,7 +350,8 @@
 		},
 		runPatternEditCommand: (action) => {
 			if (!canRunPatternEditCommand(action, currentPatternEditTarget())) return;
-			songView?.runVisibleEditCommand(action);
+			if (songView) songView.runVisibleEditCommand(action);
+			else patternEditor?.runEditorCommand(action);
 		}
 	};
 
@@ -360,7 +359,7 @@
 
 	async function handleMenuAction(data: { action: string; songIndex?: number }) {
 		await baseHandleMenuAction(data);
-		syncChipProcessors();
+		session.syncChipProcessors();
 	}
 
 	setContext('container', container);
@@ -411,21 +410,30 @@
 <svelte:window onkeydown={handleGlobalKeyDown} onkeyup={handleGlobalKeyUp} />
 
 <main
-	class="flex h-screen flex-col gap-1 overflow-hidden bg-[var(--color-app-surface-secondary)] font-sans text-xs text-[var(--color-app-text-primary)]">
-	<MenuBar {menuItems} onAction={handleMenuAction} />
+	class="flex {viewModeStore.showsPhoneView
+		? 'h-dvh'
+		: 'h-screen'} flex-col gap-1 overflow-hidden bg-[var(--color-app-surface-secondary)] font-sans text-xs text-[var(--color-app-text-primary)]">
+	{#if !viewModeStore.showsPhoneView}
+		<MenuBar {menuItems} onAction={handleMenuAction} />
+	{/if}
 	{#if desktopUpdateStatus}
 		<p role="status" class="px-2 py-1 text-[var(--color-app-text-secondary)]">
 			{desktopUpdateStatus}
 		</p>
 	{/if}
 	<div class="flex-1 overflow-hidden">
-		{#if projectStore.initialized}
+		{#if projectStore.initialized && viewModeStore.showsPhoneView}
+			<PhoneShell
+				bind:patternEditor
+				{session}
+				menuItems={toPhoneMenuItems(menuItems)}
+				onaction={handleMenuAction} />
+		{:else if projectStore.initialized}
 			<SongView
 				bind:this={songView}
 				bind:patternEditor
-				bind:activeEditorIndex={activeSongIndex}
-				onaction={handleMenuAction}
-				{chipProcessors} />
+				{session}
+				onaction={handleMenuAction} />
 		{:else if startupFailure}
 			<div class="flex h-full items-center justify-center p-6">
 				<div

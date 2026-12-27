@@ -31,6 +31,7 @@
 			? 'bg-[var(--color-app-surface-active)]'
 			: 'bg-[var(--color-app-surface)] hover:bg-[var(--color-app-surface-secondary)]'}"
 	tabindex="-1"
+	data-paint-cell
 	title={String(value)}
 	onmousedown={() => onPaintBegin(index, value)}
 	onmouseover={() => onPaintOver(index, value)}

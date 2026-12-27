@@ -23,7 +23,7 @@
 
 <button
 	type="button"
-	class="flex cursor-pointer items-center gap-1.5 rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface-secondary)] px-2 py-1.5 text-xs text-[var(--color-app-text-tertiary)] transition-colors hover:bg-[var(--color-app-surface-hover)] hover:text-[var(--color-app-text-primary)] disabled:cursor-not-allowed disabled:opacity-50 {className}"
+	class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded border pointer-coarse:h-10 pointer-coarse:px-3 border-[var(--color-app-border)] bg-[var(--color-app-surface-secondary)] px-2 py-1.5 text-xs text-[var(--color-app-text-tertiary)] transition-colors hover:bg-[var(--color-app-surface-hover)] hover:text-[var(--color-app-text-primary)] disabled:cursor-not-allowed disabled:opacity-50 phone:min-w-0 phone:flex-1 phone:flex-col phone:justify-center phone:gap-0.5 phone:px-0 phone:text-[10px] {className}"
 	{onclick}
 	{disabled}
 	{title}>

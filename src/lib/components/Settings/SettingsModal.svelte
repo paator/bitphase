@@ -3,10 +3,12 @@
 		settingsItems,
 		generalSettings,
 		keyboardSettings,
-		ayYmSettings
+		ayYmSettings,
+		settingsForView
 	} from '../../config/settings';
 	import { settingsStore } from '../../stores/settings.svelte';
 	import { editorStateStore } from '../../stores/editor-state.svelte';
+	import { viewModeStore } from '../../stores/view-mode.svelte';
 	import type { Settings, SettingsTabState } from './types';
 	import Button from '../Button/Button.svelte';
 	import ConfirmModal from '../Modal/ConfirmModal.svelte';
@@ -71,12 +73,14 @@
 
 	const hasTabConflicts = $derived(keyboardTabState?.hasConflictsValue ?? false);
 
-	const tabs = [
+	const phoneView = viewModeStore.showsPhoneView;
+	const allTabs = [
 		{ id: 'general', label: 'General' },
-		{ id: 'keyboard', label: 'Keyboard' },
+		{ id: 'keyboard', label: 'Keyboard', fullEditorOnly: true },
 		{ id: 'appearance', label: 'Appearance' },
 		{ id: 'ayYm', label: 'AY/YM' }
 	];
+	const tabs = settingsForView(allTabs, phoneView);
 
 	async function requestMidiAccessAndLoadDevices() {
 		if (!midiService.isSupported() || midiRequestingAccess) return;
@@ -97,7 +101,7 @@
 	function handleSave() {
 		if (hasTabConflicts) return;
 		for (const item of settingsItems) {
-			settingsStore.set(item.setting, tempSettings[item.setting]);
+			settingsStore.set(item.setting, tempSettings[item.setting], phoneView);
 		}
 		if (!tempSettings.experimentalFeatures) {
 			editorStateStore.setEditView('tracker');
@@ -145,7 +149,7 @@
 			{#snippet children(tabId)}
 				<div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4">
 					{#if tabId === 'general'}
-						{#each generalSettings as item (item.setting)}
+						{#each settingsForView(generalSettings, phoneView) as item (item.setting)}
 							<SettingField {item} bind:tempSettings />
 						{/each}
 					{:else if tabId === 'keyboard'}
