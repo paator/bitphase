@@ -10,7 +10,7 @@ Open the tracker at [bitphase.app](https://bitphase.app/) or build the app yours
 | ----------------------------------------------------- | ------------------------------------------------- |
 | AY-3-8910 / YM2149F (MSX, Atari ST, ZX Spectrum 128k) | Primary - full editor, playback, and export paths |
 | 2A03 / 2A07 (NES)                                     | Supported - editor, playback, import, and export  |
-| SAA1099 (SAM Coupé, CMS / Game Blaster)               | Work in progress - editor, playback, E-Tracker import, and VGM |
+| SAA1099 (SAM Coupé, CMS / Game Blaster)               | Supported - editor, playback, E-Tracker import, and VGM |
 
 ## What's in these docs
 

@@ -13,7 +13,7 @@ A modern web-based chiptune tracker for composing on retro sound chips. A projec
 
 - **AY-3-8910 / YM2149F** - ZX Spectrum, MSX, Atari ST, and other 8-bit machines
 - **2A03 / 2A07** - NES / Famicom. Each song is NTSC, PAL, or Dendy
-- **SAA1099** (work in progress) - SAM Coupé and Creative Music System / Game Blaster
+- **SAA1099** - SAM Coupé and Creative Music System / Game Blaster
 
 User documentation lives in [`docs/`](docs/index.md) (`pnpm docs:dev`).
 
@@ -34,7 +34,7 @@ User documentation lives in [`docs/`](docs/index.md) (`pnpm docs:dev`).
 - AY/YM instrument editor with tone, noise, envelope, and sample playback
 - Timer effects (waveform, PWM, and related AY timer instruments)
 - NES instrument editor for the five 2A03 channels: two pulses, triangle, noise, and DPCM
-- SAA1099 instrument editor (work in progress) with stereo volume, tone, noise, and envelope macros
+- SAA1099 instrument editor with stereo volume, tone, noise, and envelope macros
 - Tables (known as Ornaments in Vortex Tracker 2)
 - Built-in instrument presets
 - Instrument preview playground
@@ -189,7 +189,7 @@ bitphase/
 │       ├── chips/           # Chip implementations and registry
 │       │   ├── ay/          # AY-8910 (schema, adapter, renderer, processor)
 │       │   ├── nes/         # 2A03 (schema, adapter, renderer, processor)
-│       │   ├── saa/         # SAA1099, work in progress
+│       │   ├── saa/         # SAA1099
 │       │   └── base/        # Shared chip interfaces
 │       ├── components/      # Svelte UI components
 │       │   ├── AppLayout/

@@ -16,7 +16,7 @@ import type { Chip } from '../types';
 export const SAA_CHIP: Chip = {
 	type: 'saa',
 	name: 'SAA1099',
-	newSong: { label: 'SAA1099 (WIP)', examples: 'SAM Coupé, Creative Music System' },
+	newSong: { label: 'SAA1099', examples: 'SAM Coupé, Creative Music System' },
 	wasmUrl: 'saa/saasound.wasm',
 	audioSlotKind: SAA_AUDIO_SLOT_KIND,
 	processorMap: (chip) => new SAAProcessor(chip),

@@ -59,7 +59,7 @@ Each channel is:
 
 ### SAA1099
 
-Work in progress. Six channels, **A** through **F**, split into two groups of three. Each group has its own noise and envelope columns, placed between the channel blocks:
+Six channels, **A** through **F**, split into two groups of three. Each group has its own noise and envelope columns, placed between the channel blocks:
 
 | Label | Where     | What it is                                      |
 | ----- | --------- | ----------------------------------------------- |
