@@ -16,7 +16,7 @@ if ! command -v em++ &> /dev/null; then
     exit 1
 fi
 
-mkdir -p public/ay public/nes public/saa public/ymfm
+mkdir -p public/ay public/nes public/saa public/ymfm public/emu2413
 
 EMCC_ARGS="\
     -O3 \
@@ -50,6 +50,11 @@ emcc ${EMCC_ARGS} \
 	external/nsfplug/nes_mmc5.c \
     -o public/nes/nes_mmc5.wasm \
     -s EXPORTED_FUNCTIONS='["_nes_mmc5_Init", "_nes_mmc5_Reset", "_nes_mmc5_Tick", "_nes_mmc5_Render", "_nes_mmc5_Write", "_nes_mmc5_SetMask", "_nes_mmc5_SetStereoMix", "_nes_mmc5_TickFrameSequence"]'
+
+emcc ${EMCC_ARGS} \
+	external/emu2413/emu2413.c \
+    -o public/emu2413/emu2413.wasm \
+    -s EXPORTED_FUNCTIONS='["_OPLL_new", "_OPLL_delete", "_OPLL_setChipType", "_OPLL_setRate", "_OPLL_writeIO", "_OPLL_calc", "_OPLL_reset", "_malloc", "_free"]'
 
 em++ ${EMPP_ARGS} \
 	external/saasound/SAAAmp.cpp \

@@ -2,3 +2,6 @@
 	path = external/ayumi
 	url = https://github.com/paator/ayumi.git
 	branch = master
+[submodule "external/emu2413"]
+	path = external/emu2413
+	url = https://github.com/digital-sound-antiques/emu2413.git
