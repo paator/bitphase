@@ -5,6 +5,10 @@
 #define CHIP_RESAMPLER_FIR_SIZE 192
 #define CHIP_RESAMPLER_MAX_SOURCE 128
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 struct chip_output_resampler {
   int channel_count;
   double render_rate;
@@ -44,5 +48,9 @@ void chip_output_resampler_process_frame(struct chip_output_resampler* r);
 double* chip_output_resampler_source(struct chip_output_resampler* r);
 double* chip_output_resampler_output(struct chip_output_resampler* r);
 int chip_output_resampler_max_source(void);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

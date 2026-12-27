@@ -9,6 +9,8 @@ $emccArgs = "-O3", "-DNDEBUG",
     "-s", "ENVIRONMENT=web", "-s", "STANDALONE_WASM=1", "--no-entry",
     "-I", "external/chip_output_resampler"
 
+$emppArgs = $emccArgs, "-fno-exceptions", "-fno-rtti"
+
 $resamplerSrc = "external/chip_output_resampler/chip_output_resampler.c"
 $ayumiArgs = "external/ayumi/ayumi.c", $resamplerSrc, "-o", "public/ay/ayumi.wasm",
     "-s", "EXPORTED_FUNCTIONS=`"[\`"_ayumi_configure\`", \`"_ayumi_set_pan\`", \`"_ayumi_set_tone\`", \`"_ayumi_set_noise\`", \`"_ayumi_set_mixer\`", \`"_ayumi_set_volume\`", \`"_ayumi_set_timer_effect\`", \`"_ayumi_set_timer_effect_slot\`", \`"_ayumi_set_timer_effect_waveform\`", \`"_ayumi_timer_effect_reset\`", \`"_ayumi_get_timer_effect_active_period\`", \`"_ayumi_get_registers\`", \`"_ayumi_struct_size\`", \`"_ayumi_set_envelope\`", \`"_ayumi_set_envelope_shape\`", \`"_ayumi_process\`", \`"_ayumi_remove_dc\`", \`"_malloc\`", \`"_free\`"]`""
@@ -29,6 +31,17 @@ $saaSoundArgs = "external/saasound/SAAAmp.cpp",
 	"external/saasound/SAASound.cpp",
     "-o", "public/saa/saasound.wasm",
     "-s", "EXPORTED_FUNCTIONS=`"[\`"_newSAASND\`", \`"_deleteSAASND\`", \`"_SAASNDSetSoundParameters\`", \`"_SAASNDWriteAddress\`", \`"_SAASNDWriteData\`", \`"_SAASNDWriteAddressData\`", \`"_SAASNDClear\`", \`"_SAASNDGetCurrentSoundParameters\`", \`"_SAASNDGetCurrentBytesPerSample\`", \`"_SAASNDGetBytesPerSample\`", \`"_SAASNDGetCurrentSampleRate\`", \`"_SAASNDGetSampleRate\`", \`"_SAASNDGenerateMany\`", \`"_SAASNDSetClockRate\`", \`"_SAASNDSetSampleRate\`", \`"_SAASNDSetOversample\`", \`"_SAASNDSetHighpass\`", \`"_SAASNDGenerateManySeparate\`", \`"_SAASNDSetOutputMixerBitmask\`", \`"_malloc\`", \`"_free\`"]`""
+
+$ymfmArgs = "-Iexternal/ymfm/src",
+ 	$resamplerSrc,
+ 	"external/ymfm/ymfm_bitphase.cpp",
+	"external/ymfm/src/ymfm_adpcm.cpp",
+	"external/ymfm/src/ymfm_opl.cpp",
+	"external/ymfm/src/ymfm_opm.cpp",
+	"external/ymfm/src/ymfm_opn.cpp",
+	"external/ymfm/src/ymfm_pcm.cpp",
+    "-o", "public/ymfm/ymfm.wasm",
+    "-s", "EXPORTED_FUNCTIONS=`"[\`"_ymfm_create\`", \`"_ymfm_delete\`", \`"_ymfm_get_num_outputs\`", \`"_ymfm_get_sample_rate\`", \`"_ymfm_set_external_memory\`", \`"_ymfm_write\`", \`"_ymfm_read\`", \`"_ymfm_generate\`", \`"_chip_output_resampler_create\`", \`"_chip_output_resampler_destroy\`", \`"_chip_output_resampler_configure\`", \`"_chip_output_resampler_reset\`", \`"_chip_output_resampler_samples_for_frame\`", \`"_chip_output_resampler_process_frame\`", \`"_chip_output_resampler_source\`", \`"_chip_output_resampler_output\`", \`"_chip_output_resampler_max_source\`", \`"_malloc\`", \`"_free\`"]`""
 
 $python = $null
 foreach ($name in @('python', 'python3')) {
@@ -90,5 +103,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $python $emccPy @emccArgs @nesMmc5Args
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& $python $emppPy @emccArgs @saaSoundArgs
+& $python $emppPy @emppArgs @saaSoundArgs
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& $python $emppPy @emppArgs @ymfmArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
