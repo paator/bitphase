@@ -17,7 +17,7 @@ describe('wasm build scripts', () => {
 	const windows = exportsByModule('build-wasm.ps1');
 
 	it('build the same modules', () => {
-		expect(Object.keys(unix)).toHaveLength(4);
+		expect(Object.keys(unix)).toHaveLength(5);
 		expect(Object.keys(windows)).toEqual(Object.keys(unix));
 	});
 

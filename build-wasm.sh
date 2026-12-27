@@ -16,7 +16,7 @@ if ! command -v em++ &> /dev/null; then
     exit 1
 fi
 
-mkdir -p public/ay public/nes public/saa
+mkdir -p public/ay public/nes public/saa public/ymfm
 
 EMCC_ARGS="\
     -O3 \

@@ -93,7 +93,7 @@ if (-not $python) {
     exit 1
 }
 
-foreach ($dir in @('public/ay', 'public/nes', 'public/saa')) {
+foreach ($dir in @('public/ay', 'public/nes', 'public/saa', 'public/ymfm')) {
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
 }
 
