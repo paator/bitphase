@@ -470,6 +470,7 @@ class PsgExportService {
 
 		state.pt3Mode = song.getSetting(PT3_MODE_SETTING) === true;
 		state.setTuningTable(song.tuningTable);
+		state.setCommandDelayStyle(song.commandDelayStyle);
 		state.setInstruments(filteredInstruments);
 		state.setTables(itemsForSong(project.tables, songIndex));
 		if (ownsTimeline) {

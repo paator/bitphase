@@ -20,25 +20,25 @@ const GENERAL_EFFECT_HINTS: Record<number, EffectStatusHint> = {
 	['A'.charCodeAt(0)]: {
 		format: 'AXYZ',
 		name: 'Arpeggio',
-		params: 'X: steps; Y: offset; Z: offset'
+		params: 'X: step length; Y: offset; Z: offset'
 	},
 	['V'.charCodeAt(0)]: {
 		format: 'VXYZ',
 		name: 'Vibrato',
-		params: 'X: delay; Y: speed; Z: depth'
+		params: 'X: step length; Y: speed; Z: depth'
 	},
-	1: { format: '1XYZ', name: 'Slide Down', params: 'X: delay; YZ: step' },
-	2: { format: '2XYZ', name: 'Slide Up', params: 'X: delay; YZ: step' },
+	1: { format: '1XYZ', name: 'Slide Down', params: 'X: step length; YZ: step size' },
+	2: { format: '2XYZ', name: 'Slide Up', params: 'X: step length; YZ: step size' },
 	['P'.charCodeAt(0)]: {
 		format: 'PXYZ',
 		name: 'Portamento',
-		params: 'X: delay; YZ: speed'
+		params: 'X: step length; YZ: speed'
 	},
 	4: { format: '4.XY', name: 'Instrument Position', params: 'XY: tick' },
 	5: { format: '5.XY', name: 'Table Position', params: 'XY: row' },
 	6: { format: '6.XY', name: 'On/Off', params: 'X: on; Y: off' },
 	7: { format: '7.XY', name: 'Note Delay', params: 'XY: ticks' },
-	8: { format: '8XYZ', name: 'Volume Slide', params: 'X: delay; Y: up; Z: down' },
+	8: { format: '8XYZ', name: 'Volume Slide', params: 'X: step length; Y: up; Z: down' },
 	['D'.charCodeAt(0)]: { format: 'D.XY', name: 'Detune', params: 'XY: signed, 80=0' },
 	['S'.charCodeAt(0)]: { format: 'S.XY', name: 'Speed', params: 'XY: ticks' },
 	['Q'.charCodeAt(0)]: { format: 'Q...', name: 'Song End', params: 'stops after this row' },
@@ -49,22 +49,22 @@ const GENERAL_TABLE_HINTS: Record<number, EffectStatusHint> = {
 	['A'.charCodeAt(0)]: {
 		format: 'AXTY',
 		name: 'Arpeggio',
-		params: 'X: steps; Y: table'
+		params: 'X: step length; Y: table'
 	},
 	['V'.charCodeAt(0)]: {
 		format: 'VXTY',
 		name: 'Vibrato',
-		params: 'X: delay; Y: table'
+		params: 'X: step length; Y: table'
 	},
-	1: { format: '1XTY', name: 'Slide Down', params: 'X: delay; Y: table' },
-	2: { format: '2XTY', name: 'Slide Up', params: 'X: delay; Y: table' },
+	1: { format: '1XTY', name: 'Slide Down', params: 'X: step length; Y: table' },
+	2: { format: '2XTY', name: 'Slide Up', params: 'X: step length; Y: table' },
 	['P'.charCodeAt(0)]: {
 		format: 'PXTY',
 		name: 'Portamento',
-		params: 'X: delay; Y: table'
+		params: 'X: step length; Y: table'
 	},
 	6: { format: '6.TY', name: 'On/Off', params: 'Y: table' },
-	8: { format: '8XTY', name: 'Volume Slide', params: 'X: delay; Y: table' },
+	8: { format: '8XTY', name: 'Volume Slide', params: 'X: step length; Y: table' },
 	['D'.charCodeAt(0)]: { format: 'D.TY', name: 'Detune', params: 'Y: table' },
 	['S'.charCodeAt(0)]: { format: 'S.TY', name: 'Speed', params: 'Y: table' }
 };

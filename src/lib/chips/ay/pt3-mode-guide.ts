@@ -40,6 +40,7 @@ function enableGuide(songCount: number): Pt3ModeGuide {
 				title: 'What changes in your song',
 				items: [
 					'Tables are called ornaments.',
+					'Commands delay style changes to VortexTracker. If the song used the Bitphase style, slides with step length 0 get step length 1, so they sound the same.',
 					'Empty noise cells mean 00, and an envelope shape turns the ornament off unless the row sets one. Bitphase rewrites these cells to keep the sound as close as possible.',
 					'An instrument number on a row without a note does nothing. Where a note is already playing, Bitphase writes it again on that row.',
 					'Speed is B.XY, portamento is 3XYZ, and envelope slides are 9XYZ and AXYZ in a channel. If a channel has two effects on a row, the extra speed or envelope slide moves to a free channel.',

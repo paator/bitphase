@@ -11,6 +11,7 @@
 		fullHeight?: boolean;
 		actions?: {
 			label: string;
+			shortLabel?: string;
 			icon: Component;
 			onClick: () => void;
 			class?: ClassValue;
@@ -42,7 +43,16 @@
 							class="flex items-center gap-1 {action.class || ''}">
 							<action.icon class="h-3 w-3" />
 							{#if action.label}
-								<span class="font-medium">{action.label}</span>
+								<span
+									class={[
+										'font-medium',
+										action.shortLabel && 'phone:max-[479px]:sr-only'
+									]}>{action.label}</span>
+							{/if}
+							{#if action.shortLabel}
+								<span
+									class="phone:max-[479px]:inline hidden font-medium"
+									aria-hidden="true">{action.shortLabel}</span>
 							{/if}
 						</Button>
 					{/each}

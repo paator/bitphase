@@ -195,6 +195,7 @@ export class AYChipRenderer implements ChipRenderer {
 		state.setAymFrequency(chipFrequency);
 		state.pt3Mode = song.getSetting(PT3_MODE_SETTING) === true;
 		state.setTuningTable(song.tuningTable);
+		state.setCommandDelayStyle(song.commandDelayStyle);
 		const songIndex = project.songs.indexOf(song);
 		state.setInstruments(
 			filterInstrumentsForChip(project.instruments, song.chipType ?? 'ay', songIndex)

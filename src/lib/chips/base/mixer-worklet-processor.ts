@@ -1,6 +1,7 @@
 import type { Chip } from '../types';
 import type { Pattern, Instrument } from '../../models/song';
 import type { Table } from '../../models/project';
+import { COMMAND_DELAY_STYLE_SETTING } from '../../models/command-delay-style';
 import type { ChipProcessor } from './processor';
 import type { ChipPlaybackDebugState, ChipPlaybackDebugUpdate } from './playback-debug';
 import type { ChipSettings } from '../../services/audio/chip-settings';
@@ -86,6 +87,9 @@ export abstract class MixerWorkletChipProcessor<TChipCommand extends MixerChipCo
 	subscribeToSettings(chipSettings: ChipSettings): void {
 		const handlers: Record<string, ParameterHandler> = {
 			...this.parameterHandlerMap,
+			[COMMAND_DELAY_STYLE_SETTING]: onString((value) =>
+				this.sendUpdateCommandDelayStyle(value)
+			),
 			tuningTable: (value) => {
 				if (Array.isArray(value) && value.length > 0) {
 					this.sendInitTuningTable(value as number[]);
@@ -265,6 +269,10 @@ export abstract class MixerWorkletChipProcessor<TChipCommand extends MixerChipCo
 
 	sendUpdateTempo(tempo: number): void {
 		this.bridge.sendCommand({ type: 'update_tempo', tempo });
+	}
+
+	sendUpdateCommandDelayStyle(commandDelayStyle: string): void {
+		this.bridge.sendCommand({ type: 'update_command_delay_style', commandDelayStyle });
 	}
 
 	updateParameter(parameter: string, value: unknown): void {

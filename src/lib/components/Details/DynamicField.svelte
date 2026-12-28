@@ -107,7 +107,7 @@
 				min={setting.min}
 				max={setting.max}
 				live={false}
-				class="min-w-0 flex-1 overflow-x-auto rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-2 py-1 text-xs text-[var(--color-app-text-secondary)] accent-[var(--color-app-primary)] placeholder-[var(--color-app-text-muted)] focus:border-[var(--color-app-primary)] focus:outline-none"
+				class="w-0 min-w-0 flex-1 overflow-x-auto rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-2 py-1 text-xs text-[var(--color-app-text-secondary)] accent-[var(--color-app-primary)] placeholder-[var(--color-app-text-muted)] focus:border-[var(--color-app-primary)] focus:outline-none"
 				onValueChange={handleChange}
 				oncommit={handleChange} />
 			{#if hint}

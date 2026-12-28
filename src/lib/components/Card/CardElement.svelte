@@ -5,6 +5,7 @@
 </script>
 
 <div class="flex flex-col gap-0.5">
-	<span class="text-[10px] text-[var(--color-app-text-tertiary)]">{label}:</span>
+	<span class="phone:whitespace-nowrap text-[10px] text-[var(--color-app-text-tertiary)]"
+		>{label}:</span>
 	{@render children()}
 </div>

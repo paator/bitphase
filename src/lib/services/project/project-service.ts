@@ -1,3 +1,4 @@
+import { CommandDelayStyle } from '../../models/command-delay-style';
 import { Project } from '../../models/project';
 import { Song } from '../../models/song';
 import type { Chip } from '../../chips/types';
@@ -22,6 +23,8 @@ export class ProjectService {
 	async createNewSong(chip: Chip, existingSongs: Song[] = []): Promise<Song> {
 		const newSong = new Song(chip.schema);
 		newSong.chipType = chip.type;
+		newSong.commandDelayStyle =
+			existingSongs[0]?.commandDelayStyle ?? CommandDelayStyle.Bitphase;
 		applySchemaDefaults(newSong, chip.schema);
 		this.applyChipDefaults(newSong, chip.schema);
 		if (existingSongs.length > 0) {
@@ -39,7 +42,8 @@ export class ProjectService {
 		this.audioService.clearChipProcessors();
 		for (const song of songs) {
 			const chip =
-				getChipByType(song.chipType || DEFAULT_CHIP_TYPE) ?? getChipByType(DEFAULT_CHIP_TYPE)!;
+				getChipByType(song.chipType || DEFAULT_CHIP_TYPE) ??
+				getChipByType(DEFAULT_CHIP_TYPE)!;
 			await this.audioService.addChipProcessor(chip);
 		}
 	}
@@ -93,7 +97,10 @@ export class ProjectService {
 				if (chip.schema.settings) {
 					for (const setting of chip.schema.settings) {
 						const sourceValue = sourceRecord[setting.key];
-						if (sourceValue !== undefined && targetRecord[setting.key] !== sourceValue) {
+						if (
+							sourceValue !== undefined &&
+							targetRecord[setting.key] !== sourceValue
+						) {
 							targetRecord[setting.key] = sourceValue;
 						}
 					}

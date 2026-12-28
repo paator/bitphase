@@ -23,6 +23,12 @@
 			</span>
 			{projectStore.settings.author}
 		</p>
+		{#if projectStore.notes}
+			<p
+				class="phone:landscape:max-h-10 max-h-24 overflow-y-auto px-3 pb-2 text-xs break-words whitespace-pre-wrap select-text">
+				{projectStore.notes}
+			</p>
+		{/if}
 		{#if settingsStore.showOscilloscopes}
 			<div class="phone:landscape:hidden mt-1">
 				<ChannelOscilloscopes

@@ -71,6 +71,7 @@ export type MixerSlotCommand =
 	| { type: 'init_instruments'; instruments: WorkletInstrumentPayload[] }
 	| { type: 'update_int_frequency'; intFrequency: number }
 	| { type: 'update_tempo'; tempo: number }
+	| { type: 'update_command_delay_style'; commandDelayStyle: string }
 	| { type: 'set_channel_mute'; channelIndex: number; muted: boolean }
 	| {
 			type: 'change_pattern_during_playback';

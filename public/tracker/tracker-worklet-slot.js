@@ -269,6 +269,9 @@ export class TrackerWorkletSlot extends WorkletSlotBase {
 			case 'update_tempo':
 				this.handleUpdateTempo(data);
 				break;
+			case 'update_command_delay_style':
+				this.state.setCommandDelayStyle(data.commandDelayStyle);
+				break;
 			case 'init_tables':
 				this.handleInitTables(data);
 				break;

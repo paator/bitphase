@@ -147,8 +147,8 @@ const AY_EFFECT_STATUS_HINTS: EffectStatusHint[] = [
 ];
 
 export const PT3_ENVELOPE_SLIDE_HINTS: readonly EffectStatusHint[] = [
-	{ format: '9XYZ', name: 'Envelope period slide up', params: 'X: delay; YZ: step' },
-	{ format: 'AXYZ', name: 'Envelope period slide down', params: 'X: delay; YZ: step' }
+	{ format: '9XYZ', name: 'Envelope period slide up', params: 'X: step length; YZ: step size' },
+	{ format: 'AXYZ', name: 'Envelope period slide down', params: 'X: step length; YZ: step size' }
 ];
 
 export function describeAyEffect(effect: {

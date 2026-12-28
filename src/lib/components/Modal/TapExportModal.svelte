@@ -4,6 +4,7 @@
 	import FormField from '../FormField/FormField.svelte';
 	import { NativeSelect } from '../NativeSelect';
 	import { ModalPanel } from '../ModalPanel';
+	import TextArea from '../TextArea/TextArea.svelte';
 	import type { Project } from '../../models/project';
 	import type { Song } from '../../models/song';
 	import { DEFAULT_CHIP_TYPE } from '../../chips/chip-registration';
@@ -164,13 +165,11 @@
 				id="tap-message"
 				label="Screen message"
 				description="Printed by BASIC while the tune plays, using the Spectrum font. 32 characters fit on a line.">
-				<textarea
+				<TextArea
 					id="tap-message"
 					bind:value={message}
-					rows="4"
-					maxlength={TAP_SCREEN_MESSAGE_LIMIT}
-					class="w-full resize-none rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-2 py-1 text-xs text-[var(--color-app-text-secondary)] focus:border-[var(--color-app-primary)] focus:outline-none"
-				></textarea>
+					rows={4}
+					maxlength={TAP_SCREEN_MESSAGE_LIMIT} />
 			</FormField>
 		{/if}
 

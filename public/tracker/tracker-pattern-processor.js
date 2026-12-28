@@ -610,7 +610,10 @@ class TrackerPatternProcessor {
 		const param = hasTableIndex
 			? this._getEffectTableValue(channelIndex, effect.effect)
 			: effect.parameter;
-		const slideState = EffectAlgorithms.initSlide(direction * param, effect.delay);
+		const slideState = EffectAlgorithms.initSlide(
+			direction * param,
+			this.state.resolveSlideDelay(effect.delay)
+		);
 		this.state.channelSlideStep[channelIndex] = slideState.step;
 		this.state.channelSlideDelay[channelIndex] = slideState.delay;
 		this.state.channelSlideCount[channelIndex] = slideState.counter;

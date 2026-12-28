@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ProjectService } from '../../../../src/lib/services/project/project-service';
 import '../../../../src/lib/chips/registry';
 import { Project } from '../../../../src/lib/models/project';
+import { CommandDelayStyle } from '@/lib/models/command-delay-style';
 import { Song } from '../../../../src/lib/models/song';
 import type { Chip } from '../../../../src/lib/chips/types';
 import type { AudioService } from '../../../../src/lib/services/audio/audio-service';
@@ -144,6 +145,21 @@ describe('ProjectService', () => {
 			ProjectService.ensureChipSettingsConsistency([ay, nes]);
 
 			expect(nes.interruptFrequency).toBe(60);
+		});
+
+		it('uses the Bitphase commands delay style in a new project', async () => {
+			const song = await projectService.createNewSong(createMockChip());
+
+			expect(song.commandDelayStyle).toBe(CommandDelayStyle.Bitphase);
+		});
+
+		it('takes the commands delay style of the project it is added to', async () => {
+			const existing = new Song();
+			existing.chipType = 'nes';
+
+			const song = await projectService.createNewSong(createMockChip(), [existing]);
+
+			expect(song.commandDelayStyle).toBe(CommandDelayStyle.VortexTracker);
 		});
 
 		it('should inherit defaultPatternLength from an existing song', async () => {

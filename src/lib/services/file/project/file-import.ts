@@ -2,7 +2,14 @@ import type { Chip } from '../../../chips/types';
 import { findModuleImporter, moduleImportAccept, unknownModuleMessage } from '../module-importers';
 import { octaveRangeNoteCount } from '../../../utils/note-utils';
 import { filePickerAccept } from '../../../utils/file-picker-accept';
-import { Project, Table, normalizeInitialSpeed, normalizeTempo } from '../../../models/project';
+import { parseCommandDelayStyle } from '../../../models/command-delay-style';
+import {
+	Project,
+	Table,
+	normalizeInitialSpeed,
+	normalizeNotes,
+	normalizeTempo
+} from '../../../models/project';
 import {
 	Song,
 	Pattern,
@@ -128,7 +135,8 @@ function reconstructProject(data: FileRecord, getChip: (chipType: string) => Chi
 		patternOrderColors,
 		instruments,
 		normalizeInitialSpeed(data.initialSpeed ?? legacySong?.initialSpeed),
-		normalizeTempo(data.tempo ?? legacySong?.tempo)
+		normalizeTempo(data.tempo ?? legacySong?.tempo),
+		normalizeNotes(data.notes)
 	);
 	return project;
 }
@@ -155,6 +163,7 @@ function reconstructSong(data: FileRecord, getChip: (chipType: string) => Chip |
 	const song = new Song(schema);
 	if (typeof data.title === 'string') song.title = data.title;
 	if (typeof data.author === 'string') song.author = data.author;
+	song.commandDelayStyle = parseCommandDelayStyle(data.commandDelayStyle);
 
 	const sequence = data.sequence as FileRecord | undefined;
 	if (sequence && Array.isArray(sequence.patternOrder)) {

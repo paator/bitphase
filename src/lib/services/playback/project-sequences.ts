@@ -21,7 +21,8 @@ export function projectForSong(project: Project, songIndex: number): Project {
 		sequence.patternOrderColors,
 		project.instruments,
 		sequence.initialSpeed,
-		project.tempo
+		project.tempo,
+		project.notes
 	);
 }
 

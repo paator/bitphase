@@ -87,7 +87,7 @@ Regardless whether you built your own instance or you went to bitphase.app, you 
 | Order list            | Arrange which patterns play, and in what order    |
 | Instruments           | Edit sound and behavior settings for instruments  |
 | Tables                | Tables used by instruments and effects            |
-| Song / project fields | Title, author, chip settings and more             |
+| Song / project fields | Title, author, notes, chip settings and more      |
 
 ## Create a project
 

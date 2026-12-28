@@ -231,6 +231,7 @@ export class AyVgmCodec extends PatternFollowingVgmCodec<
 
 		state.pt3Mode = song.getSetting(PT3_MODE_SETTING) === true;
 		state.setTuningTable(song.tuningTable);
+		state.setCommandDelayStyle(song.commandDelayStyle);
 		state.setInstruments(lane.instruments);
 		state.setTables(itemsForSong(project.tables, lane.songIndex));
 		if (typeof state.setChipVariant === 'function') {

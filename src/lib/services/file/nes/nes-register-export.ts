@@ -417,6 +417,7 @@ export async function captureNesRegisterFrames(
 
 	const state = new NesState();
 	state.setTuningTable(song.tuningTable);
+	state.setCommandDelayStyle(song.commandDelayStyle);
 	state.setInstruments(filterInstrumentsForChip(project.instruments, song.chipType ?? 'nes'));
 	state.setTables(project.tables);
 	state.setPatternOrder(project.patternOrder || [0]);

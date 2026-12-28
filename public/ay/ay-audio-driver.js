@@ -807,7 +807,10 @@ class AYAudioDriver {
 
 	_initEnvelopeSlide(state, effect, hasTableIndex, direction) {
 		const param = hasTableIndex ? this._getEnvelopeEffectTableValue(state) : effect.parameter;
-		const slideState = EffectAlgorithms.initSlide(direction * param, effect.delay);
+		const slideState = EffectAlgorithms.initSlide(
+			direction * param,
+			state.resolveSlideDelay(effect.delay)
+		);
 		state.envelopeSlideDelay = slideState.delay;
 		state.envelopeSlideDelayCounter = state.pt3Mode ? slideState.delay : slideState.counter;
 		state.envelopeSlideDelta = slideState.step;

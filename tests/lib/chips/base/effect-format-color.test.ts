@@ -39,17 +39,19 @@ describe('effect format colors', () => {
 	});
 
 	it('colors param placeholders from the format roles', () => {
-		expect(getEffectParamColorSegments('AXYZ', 'X: steps; Y: offset; Z: offset')).toEqual([
+		expect(getEffectParamColorSegments('AXYZ', 'X: step length; Y: offset; Z: offset')).toEqual(
+			[
+				{ text: 'X', color: EFFECT_FORMAT_COLORS.delay },
+				{ text: ': step length; ', color: EFFECT_FORMAT_COLORS.body },
+				{ text: 'Y', color: EFFECT_FORMAT_COLORS.parameter },
+				{ text: ': offset; ', color: EFFECT_FORMAT_COLORS.body },
+				{ text: 'Z', color: EFFECT_FORMAT_COLORS.parameter },
+				{ text: ': offset', color: EFFECT_FORMAT_COLORS.body }
+			]
+		);
+		expect(getEffectParamColorSegments('1XTY', 'X: step length; Y: table')).toEqual([
 			{ text: 'X', color: EFFECT_FORMAT_COLORS.delay },
-			{ text: ': steps; ', color: EFFECT_FORMAT_COLORS.body },
-			{ text: 'Y', color: EFFECT_FORMAT_COLORS.parameter },
-			{ text: ': offset; ', color: EFFECT_FORMAT_COLORS.body },
-			{ text: 'Z', color: EFFECT_FORMAT_COLORS.parameter },
-			{ text: ': offset', color: EFFECT_FORMAT_COLORS.body }
-		]);
-		expect(getEffectParamColorSegments('1XTY', 'X: delay; Y: table')).toEqual([
-			{ text: 'X', color: EFFECT_FORMAT_COLORS.delay },
-			{ text: ': delay; ', color: EFFECT_FORMAT_COLORS.body },
+			{ text: ': step length; ', color: EFFECT_FORMAT_COLORS.body },
 			{ text: 'Y', color: EFFECT_FORMAT_COLORS.table },
 			{ text: ': table', color: EFFECT_FORMAT_COLORS.body }
 		]);
@@ -59,12 +61,12 @@ describe('effect format colors', () => {
 		const hint = {
 			format: 'AXYZ',
 			name: 'Arpeggio',
-			params: 'X: steps; Y: offset; Z: offset'
+			params: 'X: step length; Y: offset; Z: offset'
 		};
 		expect(
 			getEffectStatusHintColorSegments(hint)
 				.map((segment) => segment.text)
 				.join('')
-		).toBe('AXYZ: Arpeggio (X: steps; Y: offset; Z: offset)');
+		).toBe('AXYZ: Arpeggio (X: step length; Y: offset; Z: offset)');
 	});
 });

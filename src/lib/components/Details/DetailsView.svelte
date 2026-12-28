@@ -14,13 +14,17 @@
 	import { getChipByType } from '../../chips/registry';
 	import Card from '../Card/Card.svelte';
 	import CardElement from '../Card/CardElement.svelte';
+	import AdvancedModuleSettingsModal from '../Modal/AdvancedModuleSettingsModal.svelte';
 	import ConfirmModal from '../Modal/ConfirmModal.svelte';
+	import NotesModal from '../Modal/NotesModal.svelte';
 	import Pt3ActivationModal from '../Modal/Pt3ActivationModal.svelte';
 	import Pt3ModeModal from '../Modal/Pt3ModeModal.svelte';
 	import { open } from '../../services/modal/modal-service';
 	import DynamicField from './DynamicField.svelte';
 	import IconCarbonChip from '~icons/carbon/chip';
 	import IconCarbonFolders from '~icons/carbon/folders';
+	import IconCarbonNotebook from '~icons/carbon/notebook';
+	import IconCarbonSettingsAdjust from '~icons/carbon/settings-adjust';
 	import { getContext } from 'svelte';
 	import type { AudioService } from '../../services/audio/audio-service';
 	import { projectStore } from '../../stores/project.svelte';
@@ -29,6 +33,7 @@
 		settingChangesChannels
 	} from '../../services/project/channel-layout';
 	import { ProjectService } from '../../services/project/project-service';
+	import { findZeroDelaySlides } from '../../services/pattern/zero-delay-slides';
 
 	let {
 		chipProcessors,
@@ -313,6 +318,20 @@
 		}
 	}
 
+	async function openAdvancedModuleSettings(): Promise<void> {
+		const style = await open(AdvancedModuleSettingsModal, {
+			commandDelayStyle: projectStore.commandDelayStyle,
+			pt3Mode: projectStore.pt3Mode,
+			affectedSlideCount: projectStore.patterns.flatMap(findZeroDelaySlides).length
+		}).catch(() => undefined);
+		if (style) projectStore.setCommandDelayStyle(style);
+	}
+
+	async function openNotes(): Promise<void> {
+		const notes = await open(NotesModal, { notes: projectStore.notes }).catch(() => undefined);
+		if (notes !== undefined) projectStore.setNotes(notes);
+	}
+
 	async function changePt3Mode(enabled: boolean): Promise<void> {
 		const issues = enabled ? projectStore.pt3ActivationIssues() : [];
 		if (issues.length > 0) {
@@ -470,7 +489,25 @@
 </script>
 
 <div class="flex h-full flex-col gap-3 overflow-auto p-4">
-	<Card title="Project Info" icon={IconCarbonFolders} class="flex w-full flex-col gap-2 p-3">
+	<Card
+		title="Project Info"
+		icon={IconCarbonFolders}
+		class="flex w-full flex-col gap-2 p-3"
+		actions={songs.length > 0
+			? [
+					{
+						label: 'Advanced module settings',
+						shortLabel: 'Advanced',
+						icon: IconCarbonSettingsAdjust,
+						onClick: () => void openAdvancedModuleSettings()
+					},
+					{
+						label: 'Notes',
+						icon: IconCarbonNotebook,
+						onClick: () => void openNotes()
+					}
+				]
+			: undefined}>
 		{#if projectStore.independentOrders}
 			<div
 				class="grid grid-cols-[auto_minmax(0,3fr)_minmax(0,2fr)_3rem] items-center gap-x-2 gap-y-1.5 text-[10px] text-[var(--color-app-text-tertiary)]">
@@ -506,7 +543,9 @@
 						? 'w-full basis-full'
 						: setting.type === 'toggle'
 							? ''
-							: 'min-w-0 flex-1 basis-0'}>
+							: setting.type === 'number'
+								? 'phone:min-w-fit min-w-0 flex-1 basis-0'
+								: 'min-w-0 flex-1 basis-0'}>
 					<CardElement label={setting.label}>
 						{#key getDependsOnKey(setting, projectContext)}
 							<DynamicField

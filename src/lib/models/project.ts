@@ -1,6 +1,7 @@
 import type { Song, Instrument } from './song';
 
 export const DEFAULT_INITIAL_SPEED = 3;
+export const MAX_NOTES_LENGTH = 512;
 
 export function normalizeInitialSpeed(value: unknown): number {
 	const speed = Number(value);
@@ -14,6 +15,10 @@ export function normalizeTempo(value: unknown): number {
 	return Math.floor(tempo);
 }
 
+export function normalizeNotes(value: unknown): string {
+	return typeof value === 'string' ? value.slice(0, MAX_NOTES_LENGTH) : '';
+}
+
 class Project {
 	constructor(
 		public name: string = '',
@@ -25,7 +30,8 @@ class Project {
 		public patternOrderColors: Record<number, string> = {},
 		public instruments: Instrument[] = [],
 		public initialSpeed: number = DEFAULT_INITIAL_SPEED,
-		public tempo: number = 0
+		public tempo: number = 0,
+		public notes: string = ''
 	) {}
 }
 

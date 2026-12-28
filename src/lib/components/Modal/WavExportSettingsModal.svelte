@@ -7,6 +7,7 @@
 	import RangeInput from '../RangeInput/RangeInput.svelte';
 	import Input from '../Input/Input.svelte';
 	import { ModalPanel } from '../ModalPanel';
+	import TextArea from '../TextArea/TextArea.svelte';
 	import {
 		defaultWavExportSettings,
 		sampleRateOptions,
@@ -117,13 +118,11 @@
 			</FormField>
 
 			<FormField id="comment" label="Comment">
-				<textarea
+				<TextArea
 					id="comment"
 					bind:value={settings.comment}
 					placeholder="Additional comments"
-					rows="3"
-					class="w-full resize-none rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-2 py-1 text-xs text-[var(--color-app-text-secondary)] placeholder-[var(--color-app-text-muted)] focus:border-[var(--color-app-primary)] focus:outline-none"
-				></textarea>
+					rows={3} />
 			</FormField>
 		</div>
 	{/snippet}

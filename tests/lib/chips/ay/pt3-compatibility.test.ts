@@ -211,7 +211,7 @@ it('describes columns and commands with their PT3 meaning', () => {
 	const speed = new Effect(EffectType.Speed, 0, 6);
 	const portamento = new Effect(EffectType.Portamento, 3, 15);
 	expect(hints.describeEffect?.(speed)).toBe('B.XY: Speed (XY: ticks)');
-	expect(hints.describeEffect?.(portamento)).toBe('3XYZ: Portamento (X: delay; YZ: speed)');
+	expect(hints.describeEffect?.(portamento)).toBe('3XYZ: Portamento (X: step length; YZ: speed)');
 });
 
 it('starts mid-song without an envelope slide that a later channel cancels', () => {

@@ -1,3 +1,5 @@
+import type { CommandDelayStyle } from '../../models/command-delay-style';
+
 export interface AyumiWasmExports {
 	memory: WebAssembly.Memory;
 	malloc(size: number): number;
@@ -81,6 +83,7 @@ export interface AyTrackerState {
 	setSpeed(speed: number): void;
 	setTempo(tempo: number): void;
 	setTuningTable(table: number[]): void;
+	setCommandDelayStyle(style: CommandDelayStyle): void;
 	setInstruments(instruments: readonly unknown[]): void;
 	setTables(tables: readonly unknown[]): void;
 	setAymFrequency(frequency: number): void;

@@ -12,56 +12,71 @@ Commands that can run together on the same row can each use their own table (`V1
 
 Effect parameters are hexadecimal (`0`-`9`, `A`-`F`). Table ids in `T` syntax use `0`-`9` and `A`-`Z` (for example `S.TZ`).
 
+## Step length
+
+In `A`, `V`, `1`, `2`, `P`, and `8`, the first digit (`X`) is the step length: how many ticks each step takes. With `1` the effect moves every tick, with `2` every second tick, and so on up to `F`.
+
+The **Commands delay style** setting decides what `0` (or `.`) means:
+
+| Style             | Step length `0`                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------- |
+| **Bitphase**      | Same as `1` in every command                                                                |
+| **VortexTracker** | `1` and `2` move one step and stop, as in Vortex Tracker. Same as `1` in the other commands |
+
+To change it, click **Advanced module settings** in **Details**. The setting applies to every chip in the project, and to slides in the AY envelope effect column.
+
+New songs use **Bitphase**. Imported modules, and projects saved before this setting existed, use **VortexTracker**, so they sound the same as before. [PT3 compatibility mode](/import-export#pt3) always uses **VortexTracker**.
+
 ## General
 
 ### A - Arpeggio
 
 Rapidly alternates between the current note and two additional notes.
 
-|                  |                                                                          |
-| ---------------- | ------------------------------------------------------------------------ |
-| **Format**       | `AXYZ`                                                                   |
-| **Steps length** | `X` - ticks between arpeggio steps (`0`-`F`)                             |
-| **Parameter**    | `Y` / `Z` - semitone offsets (`0`-`F`)                                   |
-| **With table**   | `AXTY` - `Y` is table id (`0`-`9`, `A`-`Z`); offsets come from the table |
-| **Stop**         | `A000` (or any `Ax00`) stops a running arpeggio                          |
-| **Example**      | `A137` - steps length 1, offsets +3 and +7 (minor chord)                 |
+|                 |                                                                          |
+| --------------- | ------------------------------------------------------------------------ |
+| **Format**      | `AXYZ`                                                                   |
+| **Step length** | `X` - ticks per arpeggio step (`0`-`F`)                                  |
+| **Parameter**   | `Y` / `Z` - semitone offsets (`0`-`F`)                                   |
+| **With table**  | `AXTY` - `Y` is table id (`0`-`9`, `A`-`Z`); offsets come from the table |
+| **Stop**        | `A000` (or any `Ax00`) stops a running arpeggio                          |
+| **Example**     | `A137` - step length 1, offsets +3 and +7 (minor chord)                  |
 
 ### V - Vibrato
 
 Modulates pitch up and down.
 
-|                |                                             |
-| -------------- | ------------------------------------------- |
-| **Format**     | `VXYZ`                                      |
-| **Delay**      | `X` - delay between vibrato steps (`0`-`F`) |
-| **Parameter**  | `Y` speed, `Z` depth (`0`-`F`)              |
-| **With table** | `VXTY` - speed/depth from table each tick   |
-| **Example**    | `V158` - delay 1, speed 5, depth 8          |
+|                 |                                           |
+| --------------- | ----------------------------------------- |
+| **Format**      | `VXYZ`                                    |
+| **Step length** | `X` - ticks per vibrato step (`0`-`F`)    |
+| **Parameter**   | `Y` speed, `Z` depth (`0`-`F`)            |
+| **With table**  | `VXTY` - speed/depth from table each tick |
+| **Example**     | `V158` - step length 1, speed 5, depth 8  |
 
 ### 1 - Slide down
 
 Gradually decreases pitch.
 
-|                |                                                                         |
-| -------------- | ----------------------------------------------------------------------- |
-| **Format**     | `1XYZ`                                                                  |
-| **Delay**      | `X` - delay between slide steps (`0`-`F`)                               |
-| **Parameter**  | `YZ` - step size (`00`-`FF`)                                            |
-| **With table** | `1XTY` - step size from table each tick                                 |
-| **Example**    | `1130` - delay 1, step `30`. Use `.` for delay `0` for a one-tick slide |
+|                 |                                         |
+| --------------- | --------------------------------------- |
+| **Format**      | `1XYZ`                                  |
+| **Step length** | `X` - ticks per slide step (`0`-`F`)    |
+| **Parameter**   | `YZ` - step size (`00`-`FF`)            |
+| **With table**  | `1XTY` - step size from table each tick |
+| **Example**     | `1130` - step length 1, step size `30`  |
 
 ### 2 - Slide up
 
 Gradually increases pitch. Same shape as slide down (`2XYZ` / `2XTY`).
 
-**Example:** `2150` - delay 1, step `50`.
+**Example:** `2150` - step length 1, step size `50`.
 
 ### P - Portamento
 
 Smoothly slides from the previous note to the current note (`PXYZ` / `PXTY`). After **OFF**, it slides from the last note that played. The first note of a channel has nothing to slide from, so it starts at its own pitch.
 
-**Example:** `P30F` - delay 3, speed `0F`.
+**Example:** `P30F` - step length 3, speed `0F`.
 
 ### 4 - Instrument position
 
@@ -101,9 +116,9 @@ Delays the note on this channel (`7.XY`).
 
 ### 8 - Volume slide
 
-Slides this channel's volume (`8XYZ` / `8XTY`). `X` is the delay between steps. `Y` raises the volume and `Z` lowers it. Delay `0` steps every tick. Both apply when they are set. `8000` stops the slide. It keeps going across new notes.
+Slides this channel's volume (`8XYZ` / `8XTY`). `X` is the step length. `Y` raises the volume and `Z` lowers it. Both apply when they are set. `8000` stops the slide. It keeps going across new notes.
 
-**Example:** `8203` - delay 2, down 3.
+**Example:** `8203` - step length 2, down 3.
 
 ### D - Detune
 

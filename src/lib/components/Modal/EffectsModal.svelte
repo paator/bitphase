@@ -27,11 +27,10 @@
 			description: 'Rapidly alternates between the current note and two additional notes.',
 			format: 'AXYZ',
 			formatWithTable: 'AXTY',
-			delayLabel: 'Steps length',
-			delay: 'X - ticks between arpeggio steps (0-F)',
+			stepLength: 'X - ticks per arpeggio step (0-F)',
 			parameter: 'Y / Z - semitone offsets (0-F). A000 (or Ax00) stops arpeggio',
 			tableDescription: 'Y is table id (0-9, A-Z); offsets come from the table',
-			example: 'A137 - steps length 1, offsets +3 and +7 (minor chord)'
+			example: 'A137 - step length 1, offsets +3 and +7 (minor chord)'
 		},
 		{
 			code: 'V',
@@ -39,10 +38,10 @@
 			description: 'Modulates pitch up and down.',
 			format: 'VXYZ',
 			formatWithTable: 'VXTY',
-			delay: 'X - delay between vibrato steps (0-F)',
+			stepLength: 'X - ticks per vibrato step (0-F)',
 			parameter: 'Y speed, Z depth (0-F)',
 			tableDescription: 'speed/depth from table each tick',
-			example: 'V158 - delay 1, speed 5, depth 8'
+			example: 'V158 - step length 1, speed 5, depth 8'
 		},
 		{
 			code: '1',
@@ -50,10 +49,10 @@
 			description: 'Gradually decreases pitch.',
 			format: '1XYZ',
 			formatWithTable: '1XTY',
-			delay: 'X - delay between slide steps (0-F)',
+			stepLength: 'X - ticks per slide step (0-F)',
 			parameter: 'YZ - step size (00-FF)',
 			tableDescription: 'step size from table each tick',
-			example: '1130 - delay 1, step 30. Use . for delay 0 for a one-tick slide'
+			example: '1130 - step length 1, step size 30'
 		},
 		{
 			code: '2',
@@ -61,10 +60,10 @@
 			description: 'Gradually increases pitch. Same shape as slide down (2XYZ / 2XTY).',
 			format: '2XYZ',
 			formatWithTable: '2XTY',
-			delay: 'X - delay between slide steps (0-F)',
+			stepLength: 'X - ticks per slide step (0-F)',
 			parameter: 'YZ - step size (00-FF)',
 			tableDescription: 'step size from table each tick',
-			example: '2150 - delay 1, step 50'
+			example: '2150 - step length 1, step size 50'
 		},
 		{
 			code: 'P',
@@ -73,10 +72,10 @@
 				'Smoothly slides from the previous note to the current note (PXYZ / PXTY).',
 			format: 'PXYZ',
 			formatWithTable: 'PXTY',
-			delay: 'X - delay between portamento steps (0-F)',
+			stepLength: 'X - ticks per portamento step (0-F)',
 			parameter: 'YZ - portamento speed (00-FF)',
 			tableDescription: 'speed from table each tick',
-			example: 'P30F - delay 3, speed 0F'
+			example: 'P30F - step length 3, speed 0F'
 		},
 		{
 			code: '4',
@@ -120,10 +119,10 @@
 				'Slides this channel volume (8XYZ / 8XTY). Y raises it, Z lowers it. 8000 stops. Continues across notes.',
 			format: '8XYZ',
 			formatWithTable: '8XTY',
-			delay: 'X - delay between volume steps (0-F). 0 steps every tick',
+			stepLength: 'X - ticks per volume step (0-F)',
 			parameter: 'Y up per step, Z down per step (0-F)',
-			tableDescription: 'slide value from table, using the same delay',
-			example: '8203 - delay 2, down 3'
+			tableDescription: 'slide value from table, using the same step length',
+			example: '8203 - step length 2, down 3'
 		},
 		{
 			code: 'D',
@@ -198,11 +197,12 @@
 						<span style="color: {seg.color}">{seg.char}</span>{/each}</code>
 			</div>
 
-			{#if effect.delay}
+			{#if effect.stepLength}
 				<div>
 					<span class="font-medium text-[var(--color-app-text-primary)]"
-						>{effect.delayLabel ?? 'Delay'}:</span>
-					<span class="ml-2 text-[var(--color-app-text-secondary)]">{effect.delay}</span>
+						>Step length:</span>
+					<span class="ml-2 text-[var(--color-app-text-secondary)]"
+						>{effect.stepLength}</span>
 				</div>
 			{/if}
 			<div>
@@ -265,13 +265,19 @@
 				can each use their own table (<code class="font-mono">V1T1</code> next to
 				<code class="font-mono">A0T2</code>).
 			</p>
-			<p>
+			<p class="mb-2">
 				Effect parameters are hexadecimal (0-9, A-F). Table ids in
 				<code class="font-mono">T</code> syntax use 0-9 and A-Z (for example
 				<code class="font-mono">S.TZ</code>). Use
 				<code class="rounded bg-[var(--color-app-surface-secondary)] px-1 py-0.5 font-mono"
 					>.</code>
 				for 0.
+			</p>
+			<p>
+				Step length is how many ticks each step takes. Its value 0 means the same as 1,
+				except in slides 1 and 2 with the VortexTracker commands delay style, where the
+				slide moves one step and stops. To change the style, open Advanced module settings
+				in Details.
 			</p>
 		</div>
 

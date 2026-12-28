@@ -40,7 +40,8 @@ export class HistoryClone {
 			{ ...project.patternOrderColors },
 			project.instruments.map((instrument) => this.instrument(instrument)),
 			project.initialSpeed,
-			project.tempo
+			project.tempo,
+			project.notes
 		);
 	}
 
@@ -56,6 +57,7 @@ export class HistoryClone {
 		cloned.chipVariant = song.chipVariant;
 		cloned.chipFrequency = song.chipFrequency;
 		cloned.interruptFrequency = song.interruptFrequency;
+		cloned.commandDelayStyle = song.commandDelayStyle;
 		cloned.tuningTableIndex = song.tuningTableIndex;
 		cloned.a4TuningHz = song.a4TuningHz;
 		cloned.virtualChannelMap = { ...song.virtualChannelMap };

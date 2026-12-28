@@ -5,6 +5,8 @@ import {
 	resizeChannelEffectTableSlots
 } from './tracker-effect-tables.js';
 
+const BITPHASE_DELAY_STYLE = 'bitphase';
+
 /** @type {Array<[string, number | boolean]>} */
 const CHANNEL_ARRAY_SPECS = [
 	['channelPatternVolumes', 15],
@@ -56,6 +58,7 @@ class TrackerState {
 		/** Octave of the first note in the tuning table */
 		this.lowestOctave = 1;
 		this.timeline = sharedTimeline ?? new SongTimeline();
+		this.repeatsZeroDelaySlides = false;
 
 		for (const [name, defaultVal] of CHANNEL_ARRAY_SPECS) {
 			/** @type {Record<string, any>} */ (this)[name] = Array(channelCount).fill(defaultVal);
@@ -97,6 +100,14 @@ class TrackerState {
 
 	setTuningTable(table) {
 		this.currentTuningTable = table;
+	}
+
+	setCommandDelayStyle(style) {
+		this.repeatsZeroDelaySlides = style === BITPHASE_DELAY_STYLE;
+	}
+
+	resolveSlideDelay(delay) {
+		return this.repeatsZeroDelaySlides ? delay || 1 : delay;
 	}
 
 	updateSamplesPerTick(sampleRate) {

@@ -1,5 +1,5 @@
 import { getChipByType } from '../../chips/registry';
-import { PROJECT_FIELDS } from '../../models/project-fields';
+import { COMMAND_DELAY_STYLE_FIELD, PROJECT_FIELDS } from '../../models/project-fields';
 import type { Song } from '../../models/song';
 import type { AudioService } from './audio-service';
 
@@ -26,7 +26,8 @@ export function syncProjectChipSettingsToAudio(
 			...(chip.schema.settings || []).filter(
 				(setting) => setting.group === 'chip' && setting.notifyAudioService
 			),
-			...PROJECT_FIELDS.filter((setting) => setting.notifyAudioService)
+			...PROJECT_FIELDS.filter((setting) => setting.notifyAudioService),
+			COMMAND_DELAY_STYLE_FIELD
 		];
 		for (const setting of settings) {
 			const value =

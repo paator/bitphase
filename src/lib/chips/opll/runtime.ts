@@ -1,3 +1,4 @@
+import type { CommandDelayStyle } from '../../models/command-delay-style';
 import type { Instrument, Pattern, Song } from '../../models/song';
 import type { Table } from '../../models/project';
 import { normalizeVirtualChannelMap } from '../../models/virtual-channels';
@@ -21,6 +22,7 @@ export type OpllState = {
 	timeline: OfflineSharedTimeline;
 	setClockRate(clockRate: number): void;
 	setTuningTable(table: number[]): void;
+	setCommandDelayStyle(style: CommandDelayStyle): void;
 	setInstruments(instruments: unknown[]): void;
 	setTables(tables: unknown[]): void;
 	setIntFrequency(frequency: number, sampleRate: number): void;
@@ -122,6 +124,7 @@ export function createOpllPlayer(
 	state.resizeChannels(channelCount);
 	state.setClockRate(opllClockRate(song));
 	state.setTuningTable(song.tuningTable?.length ? song.tuningTable : opllSongTuningTable(song));
+	state.setCommandDelayStyle(song.commandDelayStyle);
 	state.setInstruments(instruments);
 	state.setTables(tables);
 

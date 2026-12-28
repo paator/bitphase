@@ -1,4 +1,6 @@
+import { PT3_MODE_SETTING } from '../chips/ay/song-settings';
 import type { ChipSetting } from '../chips/base/schema';
+import { COMMAND_DELAY_STYLE_SETTING, CommandDelayStyle } from './command-delay-style';
 
 export const PROJECT_FIELDS: ChipSetting[] = [
 	{
@@ -46,3 +48,16 @@ export const PROJECT_FIELDS: ChipSetting[] = [
 		step: 1
 	}
 ];
+
+export const COMMAND_DELAY_STYLE_FIELD: ChipSetting = {
+	key: COMMAND_DELAY_STYLE_SETTING,
+	label: 'Commands delay style',
+	type: 'toggle',
+	options: [
+		{ label: 'Bitphase', value: CommandDelayStyle.Bitphase },
+		{ label: 'VortexTracker', value: CommandDelayStyle.VortexTracker }
+	],
+	group: 'advanced',
+	notifyAudioService: true,
+	disabledWhen: { key: PT3_MODE_SETTING, value: true }
+};

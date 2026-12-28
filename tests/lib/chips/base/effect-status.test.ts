@@ -16,10 +16,10 @@ describe('effect status descriptions', () => {
 	it('names general effect codes', () => {
 		expect(
 			describeGeneralEffect({ effect: 'A'.charCodeAt(0), delay: 1, parameter: 0x37 })
-		).toBe('AXYZ: Arpeggio (X: steps; Y: offset; Z: offset)');
+		).toBe('AXYZ: Arpeggio (X: step length; Y: offset; Z: offset)');
 		expect(
 			describeGeneralEffect({ effect: 'V'.charCodeAt(0), delay: 1, parameter: 0x44 })
-		).toBe('VXYZ: Vibrato (X: delay; Y: speed; Z: depth)');
+		).toBe('VXYZ: Vibrato (X: step length; Y: speed; Z: depth)');
 		expect(describeGeneralEffect({ effect: 7, delay: 0, parameter: 4 })).toBe(
 			'7.XY: Note Delay (XY: ticks)'
 		);
@@ -36,7 +36,7 @@ describe('effect status descriptions', () => {
 				parameter: 0,
 				tableIndex: 0
 			})
-		).toBe('VXTY: Vibrato (X: delay; Y: table)');
+		).toBe('VXTY: Vibrato (X: step length; Y: table)');
 		expect(describeGeneralEffect({ effect: 0, delay: 0, parameter: 0 })).toBeNull();
 	});
 
@@ -84,7 +84,7 @@ describe('effect status descriptions', () => {
 				{ effect: 'V'.charCodeAt(0), delay: 1, parameter: 0x44 },
 				{ describeEffect: describeAyEffect }
 			)
-		).toBe('VXYZ: Vibrato (X: delay; Y: speed; Z: depth)');
+		).toBe('VXYZ: Vibrato (X: step length; Y: speed; Z: depth)');
 	});
 
 	it('lists the same one-line status-bar descriptions', () => {
@@ -104,9 +104,9 @@ describe('effect status descriptions', () => {
 		expect(vibratoTable).toBeTruthy();
 		expect(lines).toContain(arpeggio);
 		expect(lines).toContain(vibratoTable);
-		expect(lines).toContain('1XYZ: Slide Down (X: delay; YZ: step)');
+		expect(lines).toContain('1XYZ: Slide Down (X: step length; YZ: step size)');
 		expect(lines).toContain('7.XY: Note Delay (XY: ticks)');
-		expect(lines).toContain('8XYZ: Volume Slide (X: delay; Y: up; Z: down)');
+		expect(lines).toContain('8XYZ: Volume Slide (X: step length; Y: up; Z: down)');
 		expect(lines).toContain('S.TY: Speed (Y: table)');
 		expect(lines).toContain('Q...: Song End (stops after this row)');
 		expect(lines).toContain('J.XY: Pattern Jump (XY: next pattern row)');

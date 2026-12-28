@@ -1,3 +1,4 @@
+import type { CommandDelayStyle } from '../../models/command-delay-style';
 import type { Project } from '../../models/project';
 import type { Pattern, Song } from '../../models/song';
 import {
@@ -35,6 +36,7 @@ export type SaaExportState = {
 	setWasmModule: (wasm: unknown, chipPtr: number, wasmBuffer: ArrayBuffer) => void;
 	setClockRate: (clockRate: number) => void;
 	setTuningTable: (table: number[]) => void;
+	setCommandDelayStyle: (style: CommandDelayStyle) => void;
 	setInstruments: (instruments: unknown[]) => void;
 	setTables: (tables: unknown[]) => void;
 	setIntFrequency: (frequency: number, sampleRate: number) => void;
@@ -189,6 +191,7 @@ export class SAAChipRenderer implements ChipRenderer {
 					Math.min(880, Math.max(220, Number(song.a4TuningHz ?? 440)))
 				);
 		state.setTuningTable(codes.map((code) => periodFromCode(code)));
+		state.setCommandDelayStyle(song.commandDelayStyle);
 		state.setInstruments(filterInstrumentsForChip(project.instruments, song.chipType ?? 'saa'));
 		state.setTables(project.tables);
 		if (ownsSharedPlaybackTimeline) {

@@ -56,12 +56,14 @@ describe('MixerWorkletChipProcessor', () => {
 		const { processor, sent } = processorFor(NES_CHIP);
 		const settings = new ChipSettings();
 		settings.set('tempo', 120);
+		settings.set('commandDelayStyle', 'bitphase');
 		processor.subscribeToSettings(settings);
 		settings.set('tuningTable', [1, 2, 3]);
 		processor.unsubscribeFromSettings();
 		settings.set('tempo', 90);
 		expect(sent()).toEqual([
 			{ type: 'update_tempo', tempo: 120 },
+			{ type: 'update_command_delay_style', commandDelayStyle: 'bitphase' },
 			{ type: 'init_tuning_table', tuningTable: [1, 2, 3] }
 		]);
 	});

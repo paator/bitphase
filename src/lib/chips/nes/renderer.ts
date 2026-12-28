@@ -1,3 +1,4 @@
+import type { CommandDelayStyle } from '../../models/command-delay-style';
 import type { Project } from '../../models/project';
 import type { Pattern, Song } from '../../models/song';
 import {
@@ -35,6 +36,7 @@ export type NesSlotLane = {
 		chipFrequency?: number;
 		interruptFrequency?: number;
 		tuningTable: number[];
+		commandDelayStyle: CommandDelayStyle;
 	};
 	state: {
 		currentPattern: Pattern | null;
@@ -176,6 +178,7 @@ export class NESChipRenderer implements ChipRenderer {
 			setCpuFrequency: (frequency: number) => void;
 			setChipVariant: (variant: string) => void;
 			setTuningTable: (table: number[]) => void;
+			setCommandDelayStyle: (style: CommandDelayStyle) => void;
 			setInstruments: (instruments: unknown[]) => void;
 			setTables: (tables: unknown[]) => void;
 			setIntFrequency: (frequency: number, sampleRate: number) => void;
@@ -188,6 +191,7 @@ export class NESChipRenderer implements ChipRenderer {
 		configured.setCpuFrequency(song.chipFrequency ?? NES_NTSC_CPU_FREQUENCY);
 		configured.setChipVariant(song.chipVariant ?? 'NTSC');
 		configured.setTuningTable(song.tuningTable);
+		configured.setCommandDelayStyle(song.commandDelayStyle);
 		configured.setInstruments(filterInstrumentsForChip(project.instruments, song.chipType ?? 'nes'));
 		configured.setTables(project.tables);
 		if (ownsSharedPlaybackTimeline) {

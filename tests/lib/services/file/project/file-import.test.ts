@@ -5,6 +5,7 @@ import { FileImportService } from '@/lib/services/file/project/file-import';
 import { FileExportService } from '@/lib/services/file/project/file-export';
 import { normalizeAyInstrumentFields, sampleTimerRowFromInstrument } from '@/lib/chips/ay/instrument';
 import { decodeTimerWaveform } from '@/lib/chips/ay/ay-timer-macros';
+import { CommandDelayStyle } from '@/lib/models/command-delay-style';
 import { Instrument, NoteName } from '@/lib/models/song';
 import { saaMigrateLegacyEnvelope } from '@/lib/chips/saa/levels';
 
@@ -29,6 +30,35 @@ describe('FileImportService', () => {
 		expect(row.env0).toBe(saaMigrateLegacyEnvelope(3));
 		expect(row.env0).not.toBe(3);
 		expect(row.env1).toBe(0x80);
+	});
+
+	it.each([
+		['a project saved without it', undefined, CommandDelayStyle.VortexTracker],
+		['a Bitphase project', CommandDelayStyle.Bitphase, CommandDelayStyle.Bitphase],
+		['a VortexTracker project', CommandDelayStyle.VortexTracker, CommandDelayStyle.VortexTracker]
+	])('reads the commands delay style of %s', async (_name, commandDelayStyle, expected) => {
+		const json = JSON.stringify({ songs: [{ chipType: 'nes', commandDelayStyle }] });
+
+		const project = await FileImportService.reconstructFromJsonAsync(json);
+		const saved = FileExportService.serializeProject(project);
+		const reopened = await FileImportService.reconstructFromJsonAsync(saved);
+
+		expect(project.songs[0].commandDelayStyle).toBe(expected);
+		expect(reopened.songs[0].commandDelayStyle).toBe(expected);
+	});
+
+	it.each([
+		['a project saved without them', undefined, ''],
+		['a project with notes', 'First line\nZażółć 🎵', 'First line\nZażółć 🎵']
+	])('reads the notes of %s', async (_name, notes, expected) => {
+		const json = JSON.stringify({ songs: [{ chipType: 'nes' }], notes });
+
+		const project = await FileImportService.reconstructFromJsonAsync(json);
+		const saved = FileExportService.serializeProject(project);
+		const reopened = await FileImportService.reconstructFromJsonAsync(saved);
+
+		expect(project.notes).toBe(expected);
+		expect(reopened.notes).toBe(expected);
 	});
 
 	it('reads tempo and initial speed from the project', async () => {

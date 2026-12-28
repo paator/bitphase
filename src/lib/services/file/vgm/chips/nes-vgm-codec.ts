@@ -108,6 +108,7 @@ export class NesVgmCodec extends PatternFollowingVgmCodec<NesExportModules, NesC
 			? new modules.NesState(sharedTimeline)
 			: new modules.NesState();
 		state.setTuningTable(song.tuningTable);
+		state.setCommandDelayStyle(song.commandDelayStyle);
 		state.setInstruments(lane.instruments);
 		state.setTables(project.tables);
 		if (

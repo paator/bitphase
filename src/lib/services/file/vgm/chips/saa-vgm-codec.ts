@@ -130,6 +130,7 @@ export class SaaVgmCodec extends PatternFollowingVgmCodec<SaaVgmModules, SaaCapt
 
 		state.setClockRate(chipFrequency);
 		state.setTuningTable(codes.map((code: number) => modules.saaPeriodFromCode(code)));
+		state.setCommandDelayStyle(song.commandDelayStyle);
 		state.setInstruments(lane.instruments);
 		state.setTables(project.tables);
 		if (layout.hasVirtual && typeof state.resizeChannels === 'function') {
