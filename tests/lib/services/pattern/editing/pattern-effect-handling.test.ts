@@ -184,6 +184,15 @@ describe('PatternEffectHandling', () => {
 			);
 		});
 
+		it('Pattern jump keeps a row and takes no table', () => {
+			const parsed = PatternEffectHandling.parseEffectFromString('j.1F');
+			expect(parsed).toEqual({ effect: 'J'.charCodeAt(0), delay: 0, parameter: 0x1f });
+			expect(PatternEffectHandling.formatEffectAsString(parsed)).toBe('J.1F');
+			expect(PatternEffectHandling.parseEffectFromString('J.T3')).not.toHaveProperty(
+				'tableIndex'
+			);
+		});
+
 		it('Speed formats unused delay as dot', () => {
 			expect(
 				PatternEffectHandling.formatEffectAsString({

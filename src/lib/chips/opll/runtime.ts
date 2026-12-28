@@ -17,6 +17,7 @@ export type OpllRegisterState = {
 
 export type OpllState = {
 	currentPattern: Pattern | null;
+	setPattern(pattern: Pattern): void;
 	timeline: OfflineSharedTimeline;
 	setClockRate(clockRate: number): void;
 	setTuningTable(table: number[]): void;

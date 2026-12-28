@@ -2,6 +2,7 @@ import type { ChipSchema } from '../../chips/base/schema';
 import type { Pattern } from '../../models/song';
 import type { Table } from '../../models/project';
 import { getHardwareChannelIndex } from '../../models/virtual-channels';
+import { PatternPass } from '../playback/pattern-pass';
 import type { PlayFromRowOptions } from './audio-service';
 import { collectPlaybackCarry, type PlaybackCarryState } from './play-from-position';
 import { findLastSpeedCommand } from './playback-speed';
@@ -211,7 +212,8 @@ function carryForChip(
 			schema,
 			tables,
 			(logicalIndex) =>
-				getHardwareChannelIndex(logicalIndex, schema.channelLabels, chip.virtualChannelMap)
+				getHardwareChannelIndex(logicalIndex, schema.channelLabels, chip.virtualChannelMap),
+			PatternPass.allBefore(orderIndex, patternOrder, patternsBySong)
 		),
 		patternsBySong,
 		patternOrder,

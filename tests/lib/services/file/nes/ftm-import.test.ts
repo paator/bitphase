@@ -202,11 +202,13 @@ function tinySong(
 	length = rows.length,
 	channel = 0,
 	extraBlocks: number[] = [],
-	fileHeader = 'FamiTracker Module'
+	fileHeader = 'FamiTracker Module',
+	frameCount = 1,
+	channelCount = 5
 ): Uint8Array {
 	const params = [
-		0,
-		...u32(5),
+		channelCount > 5 ? 1 : 0,
+		...u32(channelCount),
 		...u32(0),
 		...u32(0),
 		...u32(1),
@@ -216,8 +218,14 @@ function tinySong(
 	];
 	const info = [...padded('Carry', 32), ...padded('', 32), ...padded('', 32)];
 	const header = [0, ...ascii('Song'), 0];
-	for (let channel = 0; channel < 5; channel++) header.push(channel, 0);
-	const frames = [...u32(1), ...u32(6), ...u32(150), ...u32(length), 0, 0, 0, 0, 0];
+	for (let channel = 0; channel < channelCount; channel++) header.push(channel, 0);
+	const frames = [
+		...u32(frameCount),
+		...u32(6),
+		...u32(150),
+		...u32(length),
+		...Array(frameCount * channelCount).fill(0)
+	];
 	const patterns = [...u32(0), ...u32(channel), ...u32(0), ...u32(rows.length), ...rows.flat()];
 	return Uint8Array.from([
 		...ascii(fileHeader),
@@ -486,24 +494,62 @@ describe('ftm import', () => {
 		expect(rows[3]!.effects[0]).toMatchObject({ effect: EffectType.VolumeSlide });
 	});
 
-	it('ends a pattern on the first B or D row', () => {
+	it('ends a pattern on the first B row', () => {
 		const { project, warnings } = importFtmBuffer(
-			tinySong(
-				[
-					patternCell(0, 1, 3, 0, 0),
-					patternCell(1, 5, 3, 3, 0x10),
-					patternCell(3, 8, 3, 2, 0x02)
-				],
-				6
-			).buffer
+			tinySong([patternCell(1, 5, 3, 2, 0x02), patternCell(3, 8, 3, 2, 0)], 6).buffer
 		);
 		const pattern = project.songs[0]!.patterns[0]!;
 		expect(pattern.length).toBe(2);
-		expect(pattern.channels[0]!.rows).toHaveLength(2);
 		expect(pattern.channels[0]!.rows[1]!.note.name).toBe(NoteName.E);
-		expect(
-			warnings.some((warning) => warning.includes('Skipped') && /\b[BD]\b/.test(warning))
-		).toBe(false);
+		expect(warnings.some((warning) => /Skipped.*\bB\b/.test(warning))).toBe(false);
+	});
+
+	it('imports Dxx as a pattern jump and keeps the rows after it', () => {
+		const { project, warnings } = importFtmBuffer(
+			tinySong([patternCell(1, 5, 3, 3, 0x10), patternCell(3, 8, 3, 0, 0)], 32).buffer
+		);
+		const pattern = project.songs[0]!.patterns[0]!;
+		expect(pattern.length).toBe(32);
+		expect(pattern.channels[0]!.rows[1]!.effects[0]).toMatchObject({
+			effect: EffectType.PatternJump,
+			delay: 0,
+			parameter: 0x10
+		});
+		expect(pattern.channels[0]!.rows[3]!.note.name).toBe(NoteName.G);
+		expect(warnings.some((warning) => /Skipped.*\bD\b/.test(warning))).toBe(false);
+	});
+
+	it('does not carry effects from rows that Dxx skips', () => {
+		const { project } = importFtmBuffer(
+			tinySong(
+				[
+					patternCell(0, 1, 3, 0, 0),
+					patternCell(1, 1, 3, 3, 0x02),
+					patternCell(2, 1, 3, 0, 0),
+					patternCell(3, 1, 3, 11, 0x46)
+				],
+				4,
+				0,
+				[],
+				'FamiTracker Module',
+				2
+			).buffer
+		);
+		const [first, second] = project.songs[0]!.patterns;
+		const vibrato = expect.objectContaining({ effect: EffectType.Vibrato });
+		expect(first!.channels[0]!.rows[3]!.effects).toContainEqual(vibrato);
+		expect(second!.channels[0]!.rows[2]!.effects).not.toContainEqual(vibrato);
+	});
+
+	it('moves a Dxx from a channel that is not imported to one that is', () => {
+		const { project } = importFtmBuffer(
+			tinySong([patternCell(1, 0, 0, 3, 0x02)], 4, 5, [], 'FamiTracker Module', 1, 6).buffer
+		);
+		const { rows } = project.songs[0]!.patterns[0]!.channels[0]!;
+		expect(rows[1]!.effects[0]).toMatchObject({
+			effect: EffectType.PatternJump,
+			parameter: 2
+		});
 	});
 
 	it('warns when an expansion chip is present', () => {

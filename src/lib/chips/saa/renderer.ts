@@ -31,6 +31,7 @@ type SaaWasmExports = Record<string, WebAssembly.ExportValue>;
 
 export type SaaExportState = {
 	currentPattern: Pattern | null;
+	setPattern: (pattern: Pattern) => void;
 	setWasmModule: (wasm: unknown, chipPtr: number, wasmBuffer: ArrayBuffer) => void;
 	setClockRate: (clockRate: number) => void;
 	setTuningTable: (table: number[]) => void;

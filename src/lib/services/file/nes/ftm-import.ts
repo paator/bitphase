@@ -32,6 +32,7 @@ import {
 	Song
 } from '../../../models/song';
 import { numberToInstrumentId } from '../../../utils/instrument-id';
+import { FtmFrameFlow } from './ftm-frame-flow';
 
 const FILE_HEADER = 'FamiTracker Module';
 const DN_FILE_HEADER = 'Dn-FamiTracker Module';
@@ -143,6 +144,8 @@ type FtmCell = {
 	volume: number;
 	effects: { number: number; param: number }[];
 };
+
+type FtmCells = Map<number, Map<number, Map<number, FtmCell>>>;
 
 type FtmSample = {
 	name: string;
@@ -396,6 +399,7 @@ export function importFtmBuffer(buffer: ArrayBuffer, fallbackName = ''): FtmImpo
 			params,
 			skippedEffects,
 			arpTables.byInstrument,
+			NES_CHANNEL_COUNT + (s5bModule ? S5B_CHANNEL_COUNT : 0),
 			zeroCc
 		);
 		if (!s5bModule) return [nesSong];
@@ -787,8 +791,8 @@ function readPatterns(
 	block: FtmBlock | undefined,
 	effectColumns: number[][],
 	fileVersion: number
-): Map<number, Map<number, Map<number, Map<number, FtmCell>>>> {
-	const tracks = new Map<number, Map<number, Map<number, Map<number, FtmCell>>>>();
+): Map<number, FtmCells> {
+	const tracks = new Map<number, FtmCells>();
 	if (!block) return tracks;
 	const reader = new BlockReader(block.data);
 	if (block.version === 1) reader.i32();
@@ -1197,33 +1201,116 @@ function sustainImportedEffects(
 	carry.gate = true;
 }
 
-function patternLengthForFrame(
-	frame: number[],
-	cells: Map<number, Map<number, Map<number, FtmCell>>>,
-	fullLength: number
-): number {
-	let cut = fullLength;
-	for (let channel = 0; channel < frame.length; channel++) {
-		const rows = cells.get(channel)?.get(frame[channel] ?? 0);
-		if (!rows) continue;
-		for (const [rowIndex, cell] of rows) {
-			if (rowIndex < 0 || rowIndex >= cut) continue;
-			const endsFrame = cell.effects.some(
-				(effect) => effect.number === 2 || effect.number === 3
-			);
-			if (endsFrame) cut = rowIndex + 1;
+type FtmPart = {
+	schema: ChipSchema;
+	firstChannel: number;
+	channelCount: number;
+	ay: boolean;
+};
+
+const NES_PART: FtmPart = {
+	schema: NES_CHIP_SCHEMA,
+	firstChannel: 0,
+	channelCount: NES_CHANNEL_COUNT,
+	ay: false
+};
+
+const S5B_PART: FtmPart = {
+	schema: AY_CHIP_SCHEMA,
+	firstChannel: NES_CHANNEL_COUNT,
+	channelCount: S5B_CHANNEL_COUNT,
+	ay: true
+};
+
+function toPatterns(
+	{ schema, firstChannel, channelCount, ay }: FtmPart,
+	track: FtmTrack,
+	flows: readonly FtmFrameFlow[],
+	effectColumns: number[],
+	cells: FtmCells,
+	params: FtmParams,
+	skippedEffects: Set<string>,
+	arpByInstrument: Map<number, number>,
+	warn: (message: string) => void,
+	zeroCc: boolean
+): Pattern[] {
+	const latchedInstrument = Array.from({ length: channelCount }, () => -1);
+	const carriedEffects = Array.from({ length: channelCount }, () => freshEffectCarry());
+	return flows.map((flow, frameIndex) => {
+		const pattern = new Pattern(frameIndex, flow.length, schema);
+		for (const [channel, patternChannel] of pattern.channels.entries()) {
+			const sourceChannel = firstChannel + channel;
+			const columnCount = effectColumns[sourceChannel] ?? 1;
+			patternChannel.effectColumnCount = columnCount;
+			const patternIndex = track.frames[frameIndex]![sourceChannel] ?? 0;
+			const rows = cells.get(sourceChannel)?.get(patternIndex);
+			for (let rowIndex = 0; rowIndex < flow.length; rowIndex++) {
+				const isPlayed = flow.plays(rowIndex);
+				const cell = rows?.get(rowIndex);
+				const row = cell
+					? toRow(
+							cell,
+							columnCount,
+							params.speedSplit,
+							skippedEffects,
+							channel,
+							isPlayed ? latchedInstrument : [...latchedInstrument],
+							arpByInstrument,
+							ay,
+							warn,
+							params.vibratoNew,
+							zeroCc
+						)
+					: emptyRow(schema.fields, columnCount);
+				const carry = carriedEffects[channel]!;
+				sustainImportedEffects(
+					patternChannel,
+					row,
+					cell,
+					isPlayed ? carry : { ...carry },
+					params,
+					channel,
+					ay,
+					skippedEffects,
+					zeroCc
+				);
+				patternChannel.rows[rowIndex] = row;
+			}
 		}
+		return pattern;
+	});
+}
+
+function keepSkipsOfDroppedChannels(
+	patterns: Pattern[],
+	flows: readonly FtmFrameFlow[],
+	importedChannels: number
+): void {
+	for (const [index, { skip }] of flows.entries()) {
+		if (!skip || skip.channel < importedChannels) continue;
+		const { channels } = patterns[index]!;
+		const channel =
+			channels.find(({ rows }) => rows[skip.row]!.effects.some((effect) => !effect)) ??
+			channels.find(
+				({ rows }) => rows[skip.row]!.effects.length < MAX_CHANNEL_EFFECT_COLUMNS
+			);
+		if (!channel) continue;
+		placeImportedEffect(
+			channel,
+			channel.rows[skip.row]!,
+			new Effect(EffectType.PatternJump, 0, skip.targetRow)
+		);
 	}
-	return cut > 0 ? cut : 1;
 }
 
 function toSong(
 	track: FtmTrack,
 	effectColumns: number[],
-	cells: Map<number, Map<number, Map<number, FtmCell>>>,
+	cells: FtmCells,
 	params: FtmParams,
 	skippedEffects: Set<string>,
 	arpByInstrument: Map<number, number>,
+	importedChannels: number,
 	zeroCc = false
 ): Song {
 	const song = new Song(NES_CHIP_SCHEMA);
@@ -1237,50 +1324,20 @@ function toSong(
 	song.interruptFrequency = params.engineHz;
 	song.tuningTable = resolveNesTuningTable(song.chipFrequency, song.a4TuningHz);
 
-	const latchedInstrument = Array.from({ length: NES_CHANNEL_COUNT }, () => -1);
-	const carriedEffects = Array.from({ length: NES_CHANNEL_COUNT }, () => freshEffectCarry());
-	song.patterns = track.frames.map((frame, frameIndex) => {
-		const length = patternLengthForFrame(frame, cells, track.patternLength);
-		const pattern = new Pattern(frameIndex, length, NES_CHIP_SCHEMA);
-		for (let channel = 0; channel < NES_CHANNEL_COUNT; channel++) {
-			const columnCount = effectColumns[channel] ?? 1;
-			const patternChannel = pattern.channels[channel]!;
-			patternChannel.effectColumnCount = columnCount;
-			const patternIndex = frame[channel] ?? 0;
-			const rows = cells.get(channel)?.get(patternIndex);
-			for (let rowIndex = 0; rowIndex < length; rowIndex++) {
-				const cell = rows?.get(rowIndex);
-				const row = cell
-					? toRow(
-							cell,
-							columnCount,
-							params.speedSplit,
-							skippedEffects,
-							channel,
-							latchedInstrument,
-							arpByInstrument,
-							false,
-							() => {},
-							params.vibratoNew,
-							zeroCc
-						)
-					: emptyRow(NES_CHIP_SCHEMA.fields, columnCount);
-				sustainImportedEffects(
-					patternChannel,
-					row,
-					cell,
-					carriedEffects[channel]!,
-					params,
-					channel,
-					false,
-					skippedEffects,
-					zeroCc
-				);
-				patternChannel.rows[rowIndex] = row;
-			}
-		}
-		return pattern;
-	});
+	const flows = FtmFrameFlow.trace(track.frames, cells, track.patternLength);
+	song.patterns = toPatterns(
+		NES_PART,
+		track,
+		flows,
+		effectColumns,
+		cells,
+		params,
+		skippedEffects,
+		arpByInstrument,
+		() => {},
+		zeroCc
+	);
+	keepSkipsOfDroppedChannels(song.patterns, flows, importedChannels);
 	syncSharedEffectColumnLayout(song.patterns);
 	return song;
 }
@@ -1288,7 +1345,7 @@ function toSong(
 function toAySong(
 	track: FtmTrack,
 	effectColumns: number[],
-	cells: Map<number, Map<number, Map<number, FtmCell>>>,
+	cells: FtmCells,
 	params: FtmParams,
 	skippedEffects: Set<string>,
 	arpByInstrument: Map<number, number>,
@@ -1307,51 +1364,19 @@ function toAySong(
 	song.interruptFrequency = params.engineHz;
 	song.tuningTable = resolveAYTuningTable(5, SUNSOFT_5B_CHIP_FREQUENCY, 440);
 
-	const latchedInstrument = Array.from({ length: S5B_CHANNEL_COUNT }, () => -1);
-	const carriedEffects = Array.from({ length: S5B_CHANNEL_COUNT }, () => freshEffectCarry());
-	song.patterns = track.frames.map((frame, frameIndex) => {
-		const length = patternLengthForFrame(frame, cells, track.patternLength);
-		const pattern = new Pattern(frameIndex, length, AY_CHIP_SCHEMA);
-		for (let channel = 0; channel < S5B_CHANNEL_COUNT; channel++) {
-			const sourceChannel = NES_CHANNEL_COUNT + channel;
-			const columnCount = effectColumns[sourceChannel] ?? 1;
-			const patternChannel = pattern.channels[channel]!;
-			patternChannel.effectColumnCount = columnCount;
-			const patternIndex = frame[sourceChannel] ?? 0;
-			const rows = cells.get(sourceChannel)?.get(patternIndex);
-			for (let rowIndex = 0; rowIndex < length; rowIndex++) {
-				const cell = rows?.get(rowIndex);
-				const row = cell
-					? toRow(
-							cell,
-							columnCount,
-							params.speedSplit,
-							skippedEffects,
-							channel,
-							latchedInstrument,
-							arpByInstrument,
-							true,
-							warn,
-							params.vibratoNew,
-							zeroCc
-						)
-					: emptyRow(AY_CHIP_SCHEMA.fields, columnCount);
-				sustainImportedEffects(
-					patternChannel,
-					row,
-					cell,
-					carriedEffects[channel]!,
-					params,
-					channel,
-					true,
-					skippedEffects,
-					zeroCc
-				);
-				patternChannel.rows[rowIndex] = row;
-			}
-		}
-		return pattern;
-	});
+	const flows = FtmFrameFlow.trace(track.frames, cells, track.patternLength);
+	song.patterns = toPatterns(
+		S5B_PART,
+		track,
+		flows,
+		effectColumns,
+		cells,
+		params,
+		skippedEffects,
+		arpByInstrument,
+		warn,
+		zeroCc
+	);
 	syncSharedEffectColumnLayout(song.patterns);
 	return song;
 }
@@ -1501,8 +1526,9 @@ function mapEffect(
 			}
 			return new Effect(EffectType.Speed, 0, byte);
 		case 2:
-		case 3:
 			return null;
+		case 3:
+			return new Effect(EffectType.PatternJump, 0, byte);
 		case 5:
 			if (!ayChannel && zeroCc && byte <= 0x1f) {
 				return new Effect(EffectType.ChipSpecific, 5, byte);

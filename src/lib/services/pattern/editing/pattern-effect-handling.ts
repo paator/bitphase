@@ -12,6 +12,7 @@ export type EffectLikeObject = {
 };
 
 const PT3_EDITOR_SPEED = 0xb;
+const LETTER_EFFECTS = new Set([...'AVSQPEDJ'].map((letter) => letter.charCodeAt(0)));
 
 export class PatternEffectHandling {
 	static effectIgnoresDelay(effect: number): boolean {
@@ -20,11 +21,16 @@ export class PatternEffectHandling {
 			effect === 'S'.charCodeAt(0) ||
 			effect === PT3_EDITOR_SPEED ||
 			effect === 'Q'.charCodeAt(0) ||
+			effect === 'J'.charCodeAt(0) ||
 			effect === 4 ||
 			effect === 5 ||
 			effect === 6 ||
 			effect === 7
 		);
+	}
+
+	static effectIgnoresTable(effect: number): boolean {
+		return effect === 4 || effect === 5 || effect === 7 || effect === 'J'.charCodeAt(0);
 	}
 
 	static isEmptyEffect(effect: EffectLikeObject | null | undefined): boolean {
@@ -50,27 +56,14 @@ export class PatternEffectHandling {
 		let type: string;
 		if (effect.effect === 0) {
 			type = '.';
-		} else if (effect.effect === 'A'.charCodeAt(0)) {
-			type = 'A';
-		} else if (effect.effect === 'V'.charCodeAt(0)) {
-			type = 'V';
-		} else if (effect.effect === 'S'.charCodeAt(0)) {
-			type = 'S';
-		} else if (effect.effect === 'P'.charCodeAt(0)) {
-			type = 'P';
-		} else if (effect.effect === 'E'.charCodeAt(0)) {
-			type = 'E';
-		} else if (effect.effect === 'D'.charCodeAt(0)) {
-			type = 'D';
-		} else if (effect.effect >= 1 && effect.effect <= 15) {
-			type = effect.effect.toString(16).toUpperCase();
+		} else if (LETTER_EFFECTS.has(effect.effect)) {
+			type = String.fromCharCode(effect.effect);
 		} else {
 			type = effect.effect.toString(16).toUpperCase();
 		}
 		const delay = PatternEffectHandling.formatEffectDelay(effect.effect, effect.delay);
 
-		const noTableSyntax =
-			effect.effect === 4 || effect.effect === 5 || effect.effect === 7;
+		const noTableSyntax = PatternEffectHandling.effectIgnoresTable(effect.effect);
 		if (
 			!noTableSyntax &&
 			effect.tableIndex !== undefined &&
@@ -101,34 +94,18 @@ export class PatternEffectHandling {
 		parameter: number;
 		tableIndex?: number;
 	} | null {
-		let type: number;
-		const typeChar = value[0] || '.';
-		if (typeChar === '.') {
-			type = 0;
-		} else if (typeChar === 'A' || typeChar === 'a') {
-			type = 'A'.charCodeAt(0);
-		} else if (typeChar === 'V' || typeChar === 'v') {
-			type = 'V'.charCodeAt(0);
-		} else if (typeChar === 'S' || typeChar === 's') {
-			type = 'S'.charCodeAt(0);
-		} else if (typeChar === 'Q' || typeChar === 'q') {
-			type = 'Q'.charCodeAt(0);
-		} else if (typeChar === 'P' || typeChar === 'p') {
-			type = 'P'.charCodeAt(0);
-		} else if (typeChar === 'E' || typeChar === 'e') {
-			type = 'E'.charCodeAt(0);
-		} else if (typeChar === 'D' || typeChar === 'd') {
-			type = 'D'.charCodeAt(0);
-		} else {
-			type = parseInt(typeChar, 16) || 0;
-		}
+		const typeChar = (value[0] || '.').toUpperCase();
+		const letterEffect = typeChar.charCodeAt(0);
+		const type = LETTER_EFFECTS.has(letterEffect)
+			? letterEffect
+			: parseInt(typeChar, 16) || 0;
 		const delay = parseInt(value[1] || '0', 16) || 0;
 		if (type === 'Q'.charCodeAt(0)) {
 			return { effect: type, delay: 0, parameter: 0 };
 		}
 
 		const char2 = value[2] || '.';
-		const noTableSyntax = type === 4 || type === 5 || type === 7;
+		const noTableSyntax = PatternEffectHandling.effectIgnoresTable(type);
 		const noDelay = PatternEffectHandling.effectIgnoresDelay(type);
 		const effectiveDelay = noDelay ? 0 : delay;
 		if (!noTableSyntax && (char2 === 'T' || char2 === 't')) {

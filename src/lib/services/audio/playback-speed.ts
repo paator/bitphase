@@ -1,5 +1,6 @@
 import type { Pattern } from '../../models/song';
 import type { Table } from '../../models/project';
+import { PatternPass } from '../playback/pattern-pass';
 
 export const SPEED_EFFECT_TYPE = 'S'.charCodeAt(0);
 
@@ -102,6 +103,7 @@ export function findLastSpeedCommand(
 	}
 	if (orderIndex < 0) return null;
 	const maxOrder = Math.min(orderIndex, order.length - 1);
+	const passes = PatternPass.allBefore(orderIndex, order, patternLists);
 	for (let index = maxOrder; index >= 0; index--) {
 		const patternId = order[index];
 		const patternsAtOrder = patternLists.map((list) =>
@@ -109,9 +111,10 @@ export function findLastSpeedCommand(
 		);
 		const maxLength = Math.max(0, ...patternsAtOrder.map((pattern) => pattern?.length ?? 0));
 		if (maxLength <= 0) continue;
-		const rowStart = index === orderIndex ? row : maxLength - 1;
+		const pass = passes[index];
+		const rowStart = pass?.lastRow ?? row;
 		const rowEnd = Math.min(rowStart, maxLength - 1);
-		for (let rowIndex = rowEnd; rowIndex >= 0; rowIndex--) {
+		for (let rowIndex = rowEnd; rowIndex >= (pass?.firstRow ?? 0); rowIndex--) {
 			let command: SpeedCommand | null = null;
 			let ownerChipIndex = 0;
 			for (let chipIndex = 0; chipIndex < patternsAtOrder.length; chipIndex++) {

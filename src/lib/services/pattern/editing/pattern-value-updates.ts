@@ -227,8 +227,7 @@ export class PatternValueUpdates {
 		const hasTableParameter =
 			currentTableIndex !== undefined &&
 			currentTableIndex >= 0 &&
-			effect !== 4 &&
-			effect !== 5;
+			!PatternEffectHandling.effectIgnoresTable(effect);
 		if (hasTableParameter) {
 			const tableIndex = Math.max(
 				0,

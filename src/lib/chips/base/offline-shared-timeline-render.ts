@@ -16,8 +16,6 @@ export type OfflineSharedTimeline = {
 	currentPatternOrderIndex: number;
 	patternOrder: number[];
 	advancePosition: (leaderPatternLength: number) => boolean;
-	isLastFrameOfRow: () => boolean;
-	isSongEndFrame: () => boolean;
 	songEnded: boolean;
 };
 
@@ -105,16 +103,13 @@ export async function renderOfflineSharedTimeline({
 			timeline.tickAccumulator -= 1.0;
 		} else if (timeline.tickAccumulator >= 1.0) {
 			if (timeline.songEnded) break;
-			const finishingSong = timeline.isSongEndFrame();
 			const isLastPattern =
 				timeline.currentPatternOrderIndex >= timeline.patternOrder.length - 1;
 			const leaderLen = leaderPatternLengthFromSlots(lanes);
-			const isLastRow = timeline.currentRow >= leaderLen - 1;
-			const isLastTick = timeline.isLastFrameOfRow();
 			const playSlots = sortPlaySlotsForQuantum(lanes);
-			runSharedTimelineQuantum(playSlots, lanes, timeline, leaderLen);
+			const leftPattern = runSharedTimelineQuantum(playSlots, lanes, timeline, leaderLen);
 
-			if (!finishingSong && !timeline.songEnded && isLastPattern && isLastRow && isLastTick) {
+			if (leftPattern && isLastPattern) {
 				completedLoops++;
 				if (completedLoops >= loopCount) {
 					break;

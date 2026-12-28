@@ -5,6 +5,7 @@ import {
 	NOTE_RELEASE,
 	releaseChannelInstrument
 } from './tracker-instrument-channel.js';
+import { findPatternJumpRow } from './pattern-jump.js';
 import {
 	clearAllEffectTableSlots,
 	clearEffectTableSlot,
@@ -43,6 +44,7 @@ class TrackerPatternProcessor {
 		if (!patternRow) return;
 
 		this._noteSongEnd(pattern, rowIndex);
+		this._notePatternJump(pattern, rowIndex);
 		this._registerState = registerState;
 		if (this._patternRowDelayArmed && this._patternRowDelayCounter === 0) {
 			this._flushPatternRowDelay();
@@ -351,7 +353,11 @@ class TrackerPatternProcessor {
 	_resetChannelEffectsOnNewNote(channelIndex, effects) {
 		const hasEffectOfType = (type) => effects.some((e) => e && e.effect === type);
 		const rowHasExplicitEffect = effects.some(
-			(e) => e != null && e.effect !== 0 && e.effect !== EffectAlgorithms.NOTE_DELAY
+			(e) =>
+				e != null &&
+				e.effect !== 0 &&
+				e.effect !== EffectAlgorithms.NOTE_DELAY &&
+				e.effect !== EffectAlgorithms.PATTERN_JUMP
 		);
 
 		if (!hasEffectOfType(EffectAlgorithms.ARPEGGIO)) {
@@ -457,9 +463,15 @@ class TrackerPatternProcessor {
 		this.state.timeline.noteSongEnd(rowIndex, hasEnd);
 	}
 
+	_notePatternJump(pattern, rowIndex) {
+		const targetRow = findPatternJumpRow(pattern, rowIndex);
+		if (targetRow !== null) this.state.timeline.notePatternJump(rowIndex, targetRow);
+	}
+
 	_processOneEffect(channelIndex, row, effect, skipSpeed = false, column = 0) {
 		if (effect.effect === EffectAlgorithms.NOTE_DELAY) return;
 		if (effect.effect === EffectAlgorithms.SONG_END) return;
+		if (effect.effect === EffectAlgorithms.PATTERN_JUMP) return;
 		const hasTableIndex = effect.tableIndex !== undefined && effect.tableIndex >= 0;
 		const usesChannelEffectTable =
 			effect.effect !== EffectAlgorithms.SPEED &&

@@ -55,6 +55,7 @@ export async function exportToNSF(
 		let pal: boolean;
 		let orderIndices: number[];
 		let songEnded: boolean;
+		let loopFrame: number | undefined;
 
 		if (ayIndex == null && nesIndex != null) {
 			const song = project.songs[nesIndex];
@@ -72,6 +73,7 @@ export async function exportToNSF(
 			pal = song.chipVariant === 'PAL';
 			orderIndices = captured.orderIndices;
 			songEnded = captured.songEnded;
+			loopFrame = captured.loopFrame;
 		} else {
 			const captured = await captureVgmProject(
 				project,
@@ -108,6 +110,7 @@ export async function exportToNSF(
 			interruptFrequency = captured.interruptFrequency;
 			orderIndices = captured.orderIndices;
 			songEnded = captured.songEnded;
+			loopFrame = captured.loopFrame;
 		}
 
 		if (abortSignal?.aborted) {
@@ -120,12 +123,9 @@ export async function exportToNSF(
 			interruptFrequency: interruptFrequency > 0 ? interruptFrequency : 50,
 			pal,
 			frames,
-			loopFrame: resolveLoopFrame(
-				orderIndices,
-				project.loopPointId,
-				patternOrder.length,
-				songEnded
-			)
+			loopFrame:
+				loopFrame ??
+				resolveLoopFrame(orderIndices, project.loopPointId, patternOrder.length, songEnded)
 		});
 
 		if (abortSignal?.aborted) {

@@ -153,6 +153,14 @@
 			format: 'Q...',
 			parameter: 'ignored',
 			example: 'Q...'
+		},
+		{
+			code: 'J',
+			name: 'Pattern Jump',
+			description: 'Goes to the next pattern after this row (J.XY).',
+			format: 'J.XY',
+			parameter: 'XY - row to start the next pattern from (00-FF)',
+			example: 'J.10 - go to row 16 of the next pattern'
 		}
 	];
 </script>

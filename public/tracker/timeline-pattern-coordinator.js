@@ -1,3 +1,5 @@
+import { findPatternJumpRow } from './pattern-jump.js';
+
 export class TimelinePatternCoordinator {
 	constructor({ post, getState, resizeForPatternChannelCount }) {
 		this.post = post;
@@ -102,6 +104,7 @@ export class TimelinePatternCoordinator {
 			const needId = oi >= 0 && oi < order.length ? order[oi] : null;
 			const cur = state.currentPattern;
 			if (needId !== null && cur && cur.id === needId) {
+				state.setPattern(cur, oi);
 				this.post(this.buildPositionUpdate());
 				this.lastPositionUpdateTime = 0;
 				this.pendingPositionUpdate = null;
@@ -117,15 +120,16 @@ export class TimelinePatternCoordinator {
 
 	maybeRequestPrefetchForSharedTimeline(currentPattern, timeline) {
 		if (!currentPattern || currentPattern.length === 0) return;
-		if (timeline.currentTick !== 0) return;
+		if (this.nextPatternRequested || timeline.patternOrder.length === 0) return;
+		const jumpPending = timeline.pendingJumpRow() !== null;
+		if (timeline.currentTick !== 0 && !jumpPending) return;
 		const patternLength = currentPattern.length;
 		const rowsFromEnd = patternLength - 1 - timeline.currentRow;
 		const effectiveLead = Math.min(this.prefetchLeadRows, Math.max(0, patternLength - 1));
 		const shouldPrefetch =
-			rowsFromEnd >= 0 &&
-			rowsFromEnd <= effectiveLead &&
-			!this.nextPatternRequested &&
-			timeline.patternOrder.length > 0;
+			jumpPending ||
+			(rowsFromEnd >= 0 && rowsFromEnd <= effectiveLead) ||
+			this._hasJumpAhead(currentPattern, timeline.currentRow);
 		if (shouldPrefetch) {
 			this.nextPatternRequested = true;
 			const state = this.getState();
@@ -135,6 +139,14 @@ export class TimelinePatternCoordinator {
 				patternOrderIndex: nextIndex
 			});
 		}
+	}
+
+	_hasJumpAhead(pattern, fromRow) {
+		const lastRow = Math.min(fromRow + this.prefetchLeadRows, pattern.length - 1);
+		for (let row = fromRow; row <= lastRow; row++) {
+			if (findPatternJumpRow(pattern, row) !== null) return true;
+		}
+		return false;
 	}
 
 	queueOrSendPositionUpdate() {

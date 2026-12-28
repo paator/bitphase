@@ -489,6 +489,7 @@ export class TrackerWorkletSlot extends WorkletSlotBase {
 		this.state.reset({ resetTimeline: false });
 		const songEndPending = this.state.timeline.songEndPending;
 		const songEndRow = this.state.timeline._songEndRow;
+		const patternJump = this.state.timeline._patternJump;
 		this.registerState.reset();
 		this._resetEnginesForPreview();
 
@@ -519,6 +520,7 @@ export class TrackerWorkletSlot extends WorkletSlotBase {
 		this.previewIdentity = identity;
 		this.state.timeline.songEndPending = songEndPending;
 		this.state.timeline._songEndRow = songEndRow;
+		this.state.timeline._patternJump = patternJump;
 	}
 
 	handleStopPreview(channel) {
@@ -556,12 +558,11 @@ export class TrackerWorkletSlot extends WorkletSlotBase {
 
 	runSharedPlaybackQuantum() {
 		if (!this.state.currentPattern || this.state.currentPattern.length === 0) return;
+		this.timelinePattern.maybeRequestPrefetchForSharedTimeline(
+			this.state.currentPattern,
+			this.state.timeline
+		);
 		if (this.state.timeline.currentTick === 0) {
-			this.timelinePattern.maybeRequestPrefetchForSharedTimeline(
-				this.state.currentPattern,
-				this.state.timeline
-			);
-
 			if (this.state.currentPattern.channels) {
 				this._resizeForPatternChannels(this.state.currentPattern.channels.length);
 			}

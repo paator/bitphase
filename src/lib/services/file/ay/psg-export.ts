@@ -30,6 +30,7 @@ import { filterInstrumentsForChip } from '../../instrument/instrument-filter';
 import { itemsForSong } from '../../../utils/song-bank';
 import { DEFAULT_CHIP_TYPE } from '../../../chips/chip-registration';
 import { chipCount, type ChipConfiguration } from '../chip-configuration';
+import { LoopFrameFinder } from '../loop-frame';
 import { isPitchedNoteName } from '../../../utils/note-utils';
 import { PT3_MODE_SETTING, ayIsYmChip } from '../../../chips/ay/song-settings';
 import type {
@@ -313,9 +314,11 @@ class PsgExportService {
 		totalRows: number,
 		onProgress?: (progress: number, message: string) => void,
 		abortSignal?: AbortSignal
-	): Promise<boolean> {
+	): Promise<Pick<SongCaptureResult, 'songEnded' | 'loopFrame'>> {
 		const leader = ticks[0]!;
 		const timeline = leader.state.timeline;
+		const loopFrameFinder = new LoopFrameFinder();
+		let loopFrame: number | undefined;
 		let totalTicks = 0;
 		const maxTicks = 1000000;
 		let lastProgressUpdate = 0;
@@ -353,6 +356,11 @@ class PsgExportService {
 				await new Promise((resolve) => setTimeout(resolve, 0));
 			}
 
+			if (timeline.currentTick === 0) {
+				loopFrame = loopFrameFinder.findRepeat(timeline, leader.frames.length);
+				if (loopFrame !== undefined) break;
+			}
+
 			const playbackTicks =
 				ticks.length <= 1 ? ticks : [...ticks].sort((a, b) => b.songIndex - a.songIndex);
 			for (const tick of playbackTicks) {
@@ -363,14 +371,6 @@ class PsgExportService {
 			const leaderLen = singleChip
 				? (leader.state.currentPattern?.length ?? 0)
 				: this.leaderPatternRowCount(ticks);
-			const isLastPattern =
-				timeline.currentPatternOrderIndex >= timeline.patternOrder.length - 1;
-			const isLastRow = timeline.currentRow >= leaderLen - 1;
-			const isLastTick = timeline.isLastFrameOfRow();
-			if (!timeline.isSongEndFrame() && isLastPattern && isLastRow && isLastTick) {
-				break;
-			}
-
 			const needsPatternChange = singleChip
 				? leader.state.advancePosition()
 				: leader.state.advancePosition(leaderLen);
@@ -384,8 +384,7 @@ class PsgExportService {
 				let missingPattern = false;
 				for (const tick of ticks) {
 					if (timeline.currentPatternOrderIndex < tick.patterns.length) {
-						tick.state.currentPattern =
-							tick.patterns[timeline.currentPatternOrderIndex];
+						tick.state.setPattern(tick.patterns[timeline.currentPatternOrderIndex]!);
 					} else if (singleChip) {
 						missingPattern = true;
 					}
@@ -397,7 +396,7 @@ class PsgExportService {
 
 			totalTicks++;
 		}
-		return timeline.songEnded === true;
+		return { songEnded: timeline.songEnded === true, loopFrame };
 	}
 
 	async captureSongFrames(
@@ -419,14 +418,14 @@ class PsgExportService {
 		);
 		const song = project.songs[songIndex]!;
 		const totalRows = this.calculateTotalRows(song, songProject.patternOrder || [0]);
-		created.result.songEnded = await this.captureTicks(
+		const ending = await this.captureTicks(
 			[created.tick],
 			song,
 			totalRows,
 			onProgress,
 			abortSignal
 		);
-		return created.result;
+		return { ...created.result, ...ending };
 	}
 
 	private createSharedCaptureTick(
@@ -628,14 +627,14 @@ class PsgExportService {
 		const ticks = created.map((entry) => entry.tick);
 		const leaderSong = project.songs[songIndices[0]!]!;
 		const totalRows = Math.max(1, this.calculateTotalRows(leaderSong, patternOrder));
-		const songEnded = await this.captureTicks(
+		const ending = await this.captureTicks(
 			ticks,
 			leaderSong,
 			totalRows,
 			onProgress,
 			abortSignal
 		);
-		return created.map((entry) => ({ ...entry.result, songEnded }));
+		return created.map((entry) => ({ ...entry.result, ...ending }));
 	}
 
 	private async captureIndependentSongs(

@@ -113,7 +113,7 @@ function createSaaLaneHandle(context: SaaExportLaneContext): SharedTimelineExpor
 			if (!needsChange) return;
 			const index = state.timeline.currentPatternOrderIndex;
 			const pattern = patterns[index];
-			if (pattern) state.currentPattern = pattern;
+			if (pattern) state.setPattern(pattern);
 		},
 		createChannelBuffers() {
 			return Array.from(

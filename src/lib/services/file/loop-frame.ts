@@ -1,3 +1,22 @@
+export interface LoopFramePosition {
+	currentPatternOrderIndex: number;
+	currentRow: number;
+}
+
+export class LoopFrameFinder {
+	private readonly frameByPosition = new Map<string, number>();
+
+	findRepeat(
+		{ currentPatternOrderIndex, currentRow }: LoopFramePosition,
+		frame: number
+	): number | undefined {
+		const position = `${currentPatternOrderIndex}:${currentRow}`;
+		const firstFrame = this.frameByPosition.get(position);
+		if (firstFrame === undefined) this.frameByPosition.set(position, frame);
+		return firstFrame;
+	}
+}
+
 export function resolveLoopFrame(
 	orderIndices: readonly number[],
 	loopPointId: number,

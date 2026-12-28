@@ -24,6 +24,7 @@ class SongTimeline {
 		this.songEndPending = false;
 		this.songEnded = false;
 		this._songEndRow = -1;
+		this._patternJump = null;
 	}
 
 	reset() {
@@ -36,6 +37,7 @@ class SongTimeline {
 		this.songEndPending = false;
 		this.songEnded = false;
 		this._songEndRow = -1;
+		this._patternJump = null;
 		this.loopRegion = null;
 		this._setupTempo();
 	}
@@ -48,6 +50,7 @@ class SongTimeline {
 		const region = this.loopRegion;
 		if (!region || ++region.elapsed < region.ticks) return false;
 		region.elapsed = 0;
+		this._patternJump = null;
 		this.currentTick = 0;
 		this.currentRow = region.row;
 		this.currentPatternOrderIndex = region.orderIndex;
@@ -63,8 +66,30 @@ class SongTimeline {
 		if (hasEnd) this.songEndPending = true;
 	}
 
-	isSongEndFrame() {
-		return this.songEndPending && this.isLastFrameOfRow();
+	notePatternJump(rowIndex, targetRow) {
+		const isCatchUpRow = rowIndex !== this.currentRow;
+		if (isCatchUpRow) return;
+		this._patternJump = {
+			orderIndex: this.currentPatternOrderIndex,
+			row: rowIndex,
+			targetRow
+		};
+	}
+
+	pendingJumpRow() {
+		const jump = this._patternJump;
+		if (
+			!jump ||
+			jump.row !== this.currentRow ||
+			jump.orderIndex !== this.currentPatternOrderIndex
+		) {
+			return null;
+		}
+		return jump.targetRow;
+	}
+
+	isLastRowOfPattern(leaderPatternLength) {
+		return this.pendingJumpRow() !== null || this.currentRow >= leaderPatternLength - 1;
 	}
 
 	updateSamplesPerTick(sampleRate) {
@@ -171,15 +196,16 @@ class SongTimeline {
 			return false;
 		}
 		this.currentTick = 0;
-		this.currentRow++;
-		if (this.currentRow >= len) {
-			this.currentRow = 0;
+		if (this.isLastRowOfPattern(len)) {
+			this.currentRow = this.pendingJumpRow() ?? 0;
+			this._patternJump = null;
 			this.currentPatternOrderIndex++;
 			if (this.currentPatternOrderIndex >= this.patternOrder.length) {
 				this.currentPatternOrderIndex = this.getLoopPointIndex();
 			}
 			return true;
 		}
+		this.currentRow++;
 		return false;
 	}
 }

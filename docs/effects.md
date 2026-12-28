@@ -126,6 +126,12 @@ Stops the song after this row (`Q...`).
 
 **Example:** `Q...`
 
+### J - Pattern jump
+
+Goes to the next pattern after this row (`J.XY`). `XY` is the row it starts from. If that pattern is shorter, it starts from its last row. On the last position it goes to the loop point. With several chips, a jump on one moves all of them.
+
+**Example:** `J.10` - go to row 16 of the next pattern.
+
 ## AY-3-8910 / YM2149F
 
 Envelope effects use the same codes but are entered in the **envelope effect** column.

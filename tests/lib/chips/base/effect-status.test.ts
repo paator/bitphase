@@ -109,6 +109,7 @@ describe('effect status descriptions', () => {
 		expect(lines).toContain('8XYZ: Volume Slide (X: delay; Y: up; Z: down)');
 		expect(lines).toContain('S.TY: Speed (Y: table)');
 		expect(lines).toContain('Q...: Song End (stops after this row)');
+		expect(lines).toContain('J.XY: Pattern Jump (XY: next pattern row)');
 		expect(lines).not.toContain('E1XY: PWM Min (XY: duty)');
 
 		const ayLines = listPatternEffectStatusLines({

@@ -31,13 +31,12 @@ export interface VgmSongTimeline {
 	intFrequency: number;
 	songEnded: boolean;
 	advancePosition(leaderPatternLength: number): boolean;
-	isLastFrameOfRow(): boolean;
-	isSongEndFrame(): boolean;
 }
 
 export interface VgmTrackerState {
 	readonly timeline: VgmSongTimeline;
 	currentPattern: CapturePattern | undefined;
+	setPattern(pattern: CapturePattern): void;
 	setPatternOrder(order: number[], loopPointId?: number): void;
 	setSpeed(speed: number): void;
 	setTempo(tempo: number): void;
@@ -149,7 +148,7 @@ export function createPatternFollowingSlot<TRegisterState>(
 			if (!needsChange) return;
 			const index = state.timeline.currentPatternOrderIndex;
 			if (index < patterns.length) {
-				state.currentPattern = patterns[index];
+				state.setPattern(patterns[index]);
 			}
 		}
 	};

@@ -1,9 +1,9 @@
 import type { Table } from '../../models/project';
 import type { Pattern } from '../../models/song';
+import { PatternPass } from './pattern-pass';
 import { createTempoRowClock } from './tempo-row-frames';
 
 const SPEED_EFFECT_TYPE = 'S'.charCodeAt(0);
-const TIMELINE_SONG_INDEX = 0;
 
 export interface SongTimelineInput {
 	/** Patterns of the songs that share the order. The first one sets the row count. */
@@ -83,6 +83,7 @@ function advanceSpeed(
 export class SongTimeline {
 	private readonly rows: TimelineMoment[] = [];
 	private readonly firstRowOfOrder: number[] = [];
+	private readonly entryRowOfOrder: number[] = [];
 
 	constructor(input: SongTimelineInput) {
 		const clock = createTempoRowClock(input.tempo, input.interruptFrequency);
@@ -91,12 +92,15 @@ export class SongTimeline {
 		);
 		let state: SpeedState = { speed: input.initialSpeed, tableId: -1, tablePosition: 0 };
 		let { ticks, seconds } = START;
+		let entryRow = 0;
 
 		input.patternOrder.forEach((patternId) => {
 			this.firstRowOfOrder.push(this.rows.length);
 			const patterns = byId.flatMap((songPatterns) => songPatterns.get(patternId) ?? []);
-			const length = patterns[TIMELINE_SONG_INDEX]?.length ?? 0;
-			for (let row = 0; row < length; row++) {
+			const pass = PatternPass.enter(patterns, entryRow);
+			this.entryRowOfOrder.push(pass.firstRow);
+			entryRow = pass.nextEntryRow;
+			for (let row = pass.firstRow; row <= pass.lastRow; row++) {
 				state = advanceSpeed(state, patterns, row, input.tables);
 				ticks += state.speed;
 				seconds += clock.secondsForSpeed(state.speed);
@@ -114,6 +118,7 @@ export class SongTimeline {
 		const first = this.firstRowOfOrder[orderIndex];
 		if (first === undefined) return START;
 		const end = this.firstRowOfOrder[orderIndex + 1] ?? this.rows.length;
-		return this.rows[Math.min(first + Math.max(0, row), end - 1)] ?? START;
+		const played = Math.max(0, row - this.entryRowOfOrder[orderIndex]);
+		return this.rows[Math.min(first + played, end - 1)] ?? START;
 	}
 }

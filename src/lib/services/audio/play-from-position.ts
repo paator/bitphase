@@ -1,6 +1,7 @@
 import type { Pattern } from '../../models/song';
 import type { Table } from '../../models/project';
 import type { ChipSchema, ChipField, StickyEffectCommand } from '../../chips/base/schema';
+import type { PatternPass } from '../playback/pattern-pass';
 import { readLastSpeedCommandOnRow, resolveSpeedCommand } from './playback-speed';
 
 const DETUNE_EFFECT_TYPE = 'D'.charCodeAt(0);
@@ -125,7 +126,8 @@ export function collectPlaybackCarry(
 	targetRow: number,
 	schema: ChipSchema,
 	tables?: Table[],
-	hardwareChannelIndex?: (channelIndex: number) => number
+	hardwareChannelIndex?: (channelIndex: number) => number,
+	earlierPasses?: readonly PatternPass[]
 ): PlaybackCarryState | null {
 	if (targetOrderIndex < 0) return null;
 	const targetPatternId = patternOrder[targetOrderIndex];
@@ -169,8 +171,10 @@ export function collectPlaybackCarry(
 		const patternId = patternOrder[orderIndex];
 		const pattern = patternId === undefined ? undefined : getPattern(patternId);
 		if (!pattern?.channels?.length) continue;
-		const rowStart = orderIndex === targetOrderIndex ? targetRow - 1 : pattern.length - 1;
-		for (let rowIndex = rowStart; rowIndex >= 0; rowIndex--) {
+		const isTarget = orderIndex === targetOrderIndex;
+		const pass = isTarget ? undefined : earlierPasses?.[orderIndex];
+		const rowStart = isTarget ? targetRow - 1 : (pass?.lastRow ?? pattern.length - 1);
+		for (let rowIndex = rowStart; rowIndex >= (pass?.firstRow ?? 0); rowIndex--) {
 			const patternRow = pattern.patternRows?.[rowIndex] as
 				| Record<string, unknown>
 				| undefined;

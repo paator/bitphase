@@ -134,7 +134,7 @@ function createAyLaneHandle(
 			if (!needsChange) return;
 			const index = state.timeline.currentPatternOrderIndex;
 			if (index < patterns.length) {
-				state.currentPattern = patterns[index]!;
+				state.setPattern(patterns[index]!);
 			}
 		},
 		createChannelBuffers() {

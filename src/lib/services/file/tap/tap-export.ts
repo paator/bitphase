@@ -98,12 +98,14 @@ function tapForSong(
 ): Uint8Array {
 	const project = projectForSong(sourceProject, songIndex);
 	const song = project.songs[songIndex];
-	const loopFrame = resolveLoopFrame(
-		capture.orderIndices,
-		project.loopPointId,
-		(project.patternOrder || [0]).length,
-		capture.songEnded
-	);
+	const loopFrame =
+		capture.loopFrame ??
+		resolveLoopFrame(
+			capture.orderIndices,
+			project.loopPointId,
+			(project.patternOrder || [0]).length,
+			capture.songEnded
+		);
 	const taym = buildTaymFromCapture(capture, {
 		metadata: song ? buildTaymMetadata(project, song) : undefined,
 		loopFrame: loopFrame ?? undefined

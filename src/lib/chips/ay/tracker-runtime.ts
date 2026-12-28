@@ -48,8 +48,6 @@ export interface AyPlaybackTimeline {
 	tickAccumulator: number;
 	tickStep: number;
 	advancePosition(leaderPatternLength: number): boolean;
-	isLastFrameOfRow(): boolean;
-	isSongEndFrame(): boolean;
 }
 
 export interface AyTrackerState {
@@ -78,6 +76,7 @@ export interface AyTrackerState {
 	aymFrequency: number;
 	pt3Mode: boolean;
 	advancePosition(leaderPatternLength?: number): boolean;
+	setPattern(pattern: NonNullable<AyTrackerState['currentPattern']>): void;
 	setPatternOrder(order: number[], loopPointId?: number): void;
 	setSpeed(speed: number): void;
 	setTempo(tempo: number): void;

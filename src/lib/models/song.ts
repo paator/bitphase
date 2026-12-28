@@ -40,6 +40,7 @@ enum EffectType {
 	EnvelopeSlideDown = 10,
 	Speed = 'S'.charCodeAt(0),
 	SongEnd = 'Q'.charCodeAt(0),
+	PatternJump = 'J'.charCodeAt(0),
 	Vibrato = 'V'.charCodeAt(0),
 	ChipSpecific = 'E'.charCodeAt(0),
 	Detune = 'D'.charCodeAt(0)

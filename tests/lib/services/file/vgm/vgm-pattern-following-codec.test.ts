@@ -21,9 +21,7 @@ function fakeTimeline(): VgmSongTimeline {
 		patternOrder: [],
 		intFrequency: 0,
 		songEnded: false,
-		advancePosition: () => false,
-		isLastFrameOfRow: () => true,
-		isSongEndFrame: () => false
+		advancePosition: () => false
 	};
 }
 

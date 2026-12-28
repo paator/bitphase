@@ -41,7 +41,8 @@ const GENERAL_EFFECT_HINTS: Record<number, EffectStatusHint> = {
 	8: { format: '8XYZ', name: 'Volume Slide', params: 'X: delay; Y: up; Z: down' },
 	['D'.charCodeAt(0)]: { format: 'D.XY', name: 'Detune', params: 'XY: signed, 80=0' },
 	['S'.charCodeAt(0)]: { format: 'S.XY', name: 'Speed', params: 'XY: ticks' },
-	['Q'.charCodeAt(0)]: { format: 'Q...', name: 'Song End', params: 'stops after this row' }
+	['Q'.charCodeAt(0)]: { format: 'Q...', name: 'Song End', params: 'stops after this row' },
+	['J'.charCodeAt(0)]: { format: 'J.XY', name: 'Pattern Jump', params: 'XY: next pattern row' }
 };
 
 const GENERAL_TABLE_HINTS: Record<number, EffectStatusHint> = {
@@ -81,7 +82,8 @@ const GENERAL_EFFECT_CODE_ORDER = [
 	8,
 	'D'.charCodeAt(0),
 	'S'.charCodeAt(0),
-	'Q'.charCodeAt(0)
+	'Q'.charCodeAt(0),
+	'J'.charCodeAt(0)
 ];
 
 export function formatEffectStatusHint(hint: EffectStatusHint): string {

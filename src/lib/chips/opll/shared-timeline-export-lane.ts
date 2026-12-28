@@ -142,7 +142,7 @@ export async function createOpllSharedTimelineExportLane(
 		},
 		onPatternOrderAdvanced(needsChange) {
 			const pattern = patterns[state.timeline.currentPatternOrderIndex];
-			if (needsChange && pattern) state.currentPattern = pattern;
+			if (needsChange && pattern) state.setPattern(pattern);
 		},
 		createChannelBuffers: () =>
 			Array.from({ length: stemBufferCount(channelCount, stereo) }, (): number[] => []),

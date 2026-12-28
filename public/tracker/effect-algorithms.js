@@ -13,6 +13,7 @@ class EffectAlgorithms {
 	static ENVELOPE_SLIDE_DOWN = 10;
 	static SPEED = 'S'.charCodeAt(0);
 	static SONG_END = 'Q'.charCodeAt(0);
+	static PATTERN_JUMP = 'J'.charCodeAt(0);
 	static AUTO_ENVELOPE = 'E'.charCodeAt(0);
 	static DETUNE = 'D'.charCodeAt(0);
 

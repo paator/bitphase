@@ -1,6 +1,7 @@
 import type { Project } from '../../../models/project';
 import { getTotalVirtualChannelCount } from '../../../models/virtual-channels';
 import { filterInstrumentsForChip } from '../../instrument/instrument-filter';
+import { LoopFrameFinder } from '../loop-frame';
 import { NES_DPCM_MAX_BYTES } from '../../../chips/nes/dpcm';
 import { NES_NTSC_CPU_FREQUENCY } from '../../../chips/nes/schema';
 import { channelKeyOn } from '../../../../../public/nes/nes-channel-trigger.js';
@@ -29,6 +30,7 @@ export type NesCaptureResult = {
 	chipFrequency: number;
 	interruptFrequency: number;
 	songEnded: boolean;
+	loopFrame?: number;
 };
 
 export type NesExportModules = {
@@ -282,12 +284,15 @@ async function captureRegisterFrames(
 	lengthReloads: number[][];
 	orderIndices: number[];
 	songEnded: boolean;
+	loopFrame?: number;
 }> {
 	const frames: number[][] = [];
 	const dpcmFrames: Array<NesDpcmCapture | null> = [];
 	const lengthReloads: number[][] = [];
 	const lengthReloadTracker = createNesLengthReloadTracker();
 	const orderIndices: number[] = [];
+	const loopFrameFinder = new LoopFrameFinder();
+	let loopFrame: number | undefined;
 	let totalTicks = 0;
 	const maxTicks = 1000000;
 	let lastProgressUpdate = 0;
@@ -318,6 +323,10 @@ async function captureRegisterFrames(
 			await new Promise((resolve) => setTimeout(resolve, 0));
 		}
 
+		if (state.timeline.currentTick === 0) {
+			loopFrame = loopFrameFinder.findRepeat(state.timeline, frames.length);
+			if (loopFrame !== undefined) break;
+		}
 		if (state.timeline.currentTick === 0 && state.currentPattern) {
 			patternProcessor.parsePatternRow(
 				state.currentPattern,
@@ -346,14 +355,6 @@ async function captureRegisterFrames(
 		}
 		orderIndices.push(state.timeline.currentPatternOrderIndex);
 
-		const isLastPattern =
-			state.timeline.currentPatternOrderIndex >= state.timeline.patternOrder.length - 1;
-		const isLastRow = state.timeline.currentRow >= state.currentPattern.length - 1;
-		const isLastTick = state.timeline.isLastFrameOfRow();
-		if (!state.timeline.isSongEndFrame() && isLastPattern && isLastRow && isLastTick) {
-			break;
-		}
-
 		const needsPatternChange = state.advancePosition();
 		if (state.timeline.songEnded) {
 			break;
@@ -363,7 +364,7 @@ async function captureRegisterFrames(
 				break;
 			}
 			if (state.timeline.currentPatternOrderIndex < patterns.length) {
-				state.currentPattern = patterns[state.timeline.currentPatternOrderIndex];
+				state.setPattern(patterns[state.timeline.currentPatternOrderIndex]);
 			} else {
 				break;
 			}
@@ -377,7 +378,8 @@ async function captureRegisterFrames(
 		dpcmFrames,
 		lengthReloads,
 		orderIndices,
-		songEnded: Boolean(state.timeline.songEnded)
+		songEnded: Boolean(state.timeline.songEnded),
+		loopFrame
 	};
 }
 
@@ -472,6 +474,7 @@ export async function captureNesRegisterFrames(
 		orderIndices: framesResult.orderIndices,
 		chipFrequency,
 		interruptFrequency,
-		songEnded: framesResult.songEnded
+		songEnded: framesResult.songEnded,
+		loopFrame: framesResult.loopFrame
 	};
 }

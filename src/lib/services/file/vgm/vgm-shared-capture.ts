@@ -4,6 +4,7 @@ import {
 	projectForSong,
 	type IndependentPlaybackPlan
 } from '../../playback/project-sequences';
+import { LoopFrameFinder } from '../loop-frame';
 import {
 	CAPTURE_OUTPUT_SAMPLE_RATE,
 	resolveInterruptFrequency,
@@ -242,6 +243,8 @@ export async function captureVgmProject(
 	const totalRows = Math.max(1, calculateTotalRows(leaderSong, patternOrder));
 	const orderIndices: number[] = [];
 	const rowStarts: number[] = [];
+	const loopFrameFinder = new LoopFrameFinder();
+	let loopFrame: number | undefined;
 
 	options?.onProgress?.(50, 'Capturing shared timeline...');
 	let totalTicks = 0;
@@ -285,6 +288,8 @@ export async function captureVgmProject(
 		})();
 
 		if (timeline.currentTick === 0) {
+			loopFrame = loopFrameFinder.findRepeat(timeline, orderIndices.length);
+			if (loopFrame !== undefined) break;
 			rowStarts.push(orderIndices.length);
 		}
 		const playbackSlots = sortPlaySlotsForQuantum(
@@ -297,13 +302,6 @@ export async function captureVgmProject(
 			slot.runSharedPlaybackQuantum();
 		}
 		orderIndices.push(timeline.currentPatternOrderIndex);
-
-		const isLastPattern = timeline.currentPatternOrderIndex >= timeline.patternOrder.length - 1;
-		const isLastRow = timeline.currentRow >= leaderLen - 1;
-		const isLastTick = timeline.isLastFrameOfRow();
-		if (!timeline.isSongEndFrame() && isLastPattern && isLastRow && isLastTick) {
-			break;
-		}
 
 		const needsOrderWrap = timeline.advancePosition(leaderLen);
 		if (timeline.songEnded) {
@@ -327,6 +325,7 @@ export async function captureVgmProject(
 		chips,
 		interruptFrequency,
 		orderIndices,
-		songEnded: timeline.songEnded
+		songEnded: timeline.songEnded,
+		loopFrame
 	};
 }

@@ -48,11 +48,10 @@ export type NesSlotLane = {
 			currentPatternOrderIndex: number;
 			patternOrder: number[];
 			loopPointId: number;
-			isLastFrameOfRow: () => boolean;
-			isSongEndFrame: () => boolean;
 			songEnded: boolean;
 		};
 		advancePosition: (leaderPatternLength?: number) => boolean;
+		setPattern: (pattern: Pattern) => void;
 	};
 	patternProcessor: {
 		parsePatternRow: (pattern: Pattern, rowIndex: number, registerState: unknown) => void;
