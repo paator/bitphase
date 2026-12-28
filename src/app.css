@@ -122,6 +122,12 @@
 	}
 }
 
+/* A swipe down must not reload the page, because the pattern scrolls that way on touch screens. */
+html,
+body {
+	overscroll-behavior-y: none;
+}
+
 /* Hide number input spinners/steppers */
 input[type='number']::-webkit-outer-spin-button,
 input[type='number']::-webkit-inner-spin-button {

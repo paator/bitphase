@@ -262,7 +262,7 @@
 					</p>
 				{/if}
 				<div
-					class="h-full min-w-0 overflow-x-auto overflow-y-hidden overscroll-x-none"
+					class="h-full min-w-0 overflow-x-auto overflow-y-hidden overscroll-none"
 					{@attach rememberScroll}
 					data-song-pattern-scroll>
 					<div class="mx-auto h-full w-max">
