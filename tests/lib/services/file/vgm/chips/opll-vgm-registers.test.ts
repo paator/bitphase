@@ -42,8 +42,10 @@ function firstFrameRegisters(view: DataView, command: number): Map<number, numbe
 }
 
 describe('opll vgm export', () => {
-	it('writes an A4 on the first channel', async () => {
-		const view = await exportVgm([makeOpllSong(false, [0])]);
+	it.each([4, 0, -3])('writes an A of octave %i on the first channel', async (octave) => {
+		const song = makeOpllSong(false, [0]);
+		song.patterns[0]!.channels[0]!.rows[0]!.note.octave = octave;
+		const view = await exportVgm([song]);
 		expect(view.getUint32(0x10, true)).toBe(OPLL_NTSC_CLOCK);
 
 		const registers = firstFrameRegisters(view, YM2413_WRITE);
@@ -51,7 +53,9 @@ describe('opll vgm export', () => {
 		const fnum = registers.get(0x10)! | ((high & 1) << 8);
 		const block = (high >> 1) & 7;
 		const frequency = (fnum * OPLL_NTSC_CLOCK) / 72 / 2 ** (19 - block);
-		expect(Math.abs(1200 * Math.log2(frequency / 440))).toBeLessThan(5);
+		expect(Math.abs(1200 * Math.log2(frequency / (440 * 2 ** (octave - 4))))).toBeLessThan(
+			octave < 0 ? 25 : 5
+		);
 		expect(high & 0x10).toBe(0x10);
 		expect(registers.get(0x30)).toBe(0x80);
 		expect(registers.get(0x21)! & 0x10).toBe(0);

@@ -3053,7 +3053,8 @@
 			}
 			const newValue = PatternValueUpdates.incrementNoteValue(
 				currentValue as string,
-				adjustedDelta
+				adjustedDelta,
+				schema.octaveRange
 			);
 			return PatternValueUpdates.updateFieldValue(
 				{

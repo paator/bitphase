@@ -24,9 +24,10 @@ export function pianoKeys(firstOctave: number, octaveCount: number): PianoKey[] 
 		const isBlack = BLACK_SEMITONES.has(semitone);
 		const left = whiteCount * whiteWidth - (isBlack ? blackWidth / 2 : 0);
 		if (!isBlack) whiteCount++;
+		const note = formatNoteFromEnum((NoteName.C + semitone) as NoteName, octave);
 		return {
-			note: formatNoteFromEnum((NoteName.C + semitone) as NoteName, octave),
-			label: semitone === 0 ? `C${octave}` : '',
+			note,
+			label: semitone === 0 ? note.replace('-', '') : '',
 			isBlack,
 			left,
 			width: isBlack ? blackWidth : whiteWidth

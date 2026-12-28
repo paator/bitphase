@@ -1,3 +1,4 @@
+import { fitNoteString } from '../../utils/note-utils';
 import type { Pattern } from '../../models/song';
 import { PatternValueUpdates, type GenericFieldUpdate } from './editing/pattern-value-updates';
 import { PatternDeleteHandler } from './editing/pattern-delete-handler';
@@ -389,6 +390,12 @@ export class ClipboardService {
 		allowNoteEnvelopeConversion: boolean
 	): string | number | null | Record<string, unknown> {
 		if (clipboardFieldsAreCompatible(clipCell.fieldKey, targetFieldKey, schema)) {
+			if (
+				schema.fields[targetFieldKey]?.type === 'note' &&
+				typeof clipCell.value === 'string'
+			) {
+				return fitNoteString(clipCell.value, schema.octaveRange);
+			}
 			return clipCell.value as string | number | null | Record<string, unknown>;
 		}
 		if (!allowNoteEnvelopeConversion) return null;

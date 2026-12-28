@@ -2,7 +2,7 @@ import { getContext } from 'svelte';
 import type { Chip } from '../types';
 import type { Instrument, Pattern } from '../../models/song';
 import type { AudioService } from '../../services/audio/audio-service';
-import { formatNoteFromEnum, midiNoteToNoteString } from '../../utils/note-utils';
+import { fitNoteString, formatNoteFromEnum, midiNoteToNoteString } from '../../utils/note-utils';
 import { PatternNoteInput } from '../../services/pattern/editing/pattern-note-input';
 import { editorStateStore } from '../../stores/editor-state.svelte';
 import { settingsStore } from '../../stores/settings.svelte';
@@ -185,7 +185,8 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 	function pressNote(key: string, note: string): void {
 		if (isDisabled || activeNotes.length >= maxPoly()) return;
 		if (activeNotes.some((active) => active.key === key)) return;
-		activeNotes = [...activeNotes, { key, note, slot: 0 }];
+		const fitted = fitNoteString(note, options.getChip().schema.octaveRange);
+		activeNotes = [...activeNotes, { key, note: fitted, slot: 0 }];
 		attackPreview();
 	}
 
@@ -327,7 +328,10 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 			const noteFocused = noteInputEl && document.activeElement === noteInputEl;
 			if (!noteFocused) return;
 			if (velocity > 0) {
-				const noteStr = midiNoteToNoteString(midiNote);
+				const noteStr = midiNoteToNoteString(
+					midiNote,
+					options.getChip().schema.octaveRange
+				);
 				if (noteStr) pressNote(`midi-${midiNote}`, noteStr);
 			} else {
 				dropActiveKey(`midi-${midiNote}`);
@@ -364,7 +368,10 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 		if (activeNotes.length >= maxPoly()) return;
 		const keyLower = key.toLowerCase();
 		let noteStr: string;
-		const pianoNote = PatternNoteInput.mapKeyboardCodeToNote(event.code);
+		const pianoNote = PatternNoteInput.mapKeyboardCodeToNote(
+			event.code,
+			options.getChip().schema.octaveRange
+		);
 		if (pianoNote) {
 			event.preventDefault();
 			noteStr = formatNoteFromEnum(pianoNote.noteName, pianoNote.octave);

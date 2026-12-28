@@ -374,15 +374,11 @@
 		if (action !== null && GLOBAL_ACTION_IDS.has(action)) {
 			event.preventDefault();
 			if (action === ACTION_OCTAVE_UP) {
-				if (editorStateStore.octave < 8) {
-					editorStateStore.setOctave(editorStateStore.octave + 1);
-				}
+				editorStateStore.setOctave(editorStateStore.octave + 1);
 				return;
 			}
 			if (action === ACTION_OCTAVE_DOWN) {
-				if (editorStateStore.octave > 1) {
-					editorStateStore.setOctave(editorStateStore.octave - 1);
-				}
+				editorStateStore.setOctave(editorStateStore.octave - 1);
 				return;
 			}
 			if (action === ACTION_PLAY_FROM_ROW && !event.repeat) {

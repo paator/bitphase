@@ -8,7 +8,11 @@
 	import { instrumentIdLabel } from '../../utils/instrument-id';
 	import { editorStateStore } from '../../stores/editor-state.svelte';
 	import { playbackStore } from '../../stores/playback.svelte';
-	import { formatNoteFromEnum, midiNoteToNoteString } from '../../utils/note-utils';
+	import {
+		formatNoteFromEnum,
+		midiNoteToNoteString,
+		nearestOctave
+	} from '../../utils/note-utils';
 	import { PatternNoteInput } from '../../services/pattern/editing/pattern-note-input';
 	import {
 		envelopePeriodToNoteString,
@@ -110,7 +114,7 @@
 		} else {
 			const letterNote = PatternNoteInput.getLetterNote(key);
 			if (!letterNote) return;
-			const octave = editorStateStore.octave;
+			const octave = nearestOctave(editorStateStore.octave);
 			noteStr = formatNoteFromEnum(letterNote, octave);
 		}
 		const period = noteStringToEnvelopePeriod(noteStr, tuningTable, editorStateStore.octave);

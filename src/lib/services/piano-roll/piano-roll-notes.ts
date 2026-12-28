@@ -7,13 +7,11 @@ import {
 	type PianoEffectGesture
 } from '../../chips/base/piano-effect-gesture';
 import type { GenericRow } from '../../models/song/generic';
-import { TUNING_TABLE_NOTE_COUNT } from '../../utils/note-utils';
+import type { OctaveRange } from '../../utils/note-utils';
 import { MAX_TABLE_ID } from '../../utils/table-id';
 import type { EffectLike } from '../../utils/type-guards';
 import { isGateKind, nextNoteEvent, noteEventKind, notePitchIndex } from './piano-note-events';
 import { INSTRUMENT_FIELD_KEY, TABLE_FIELD_KEY, type AmplitudeField } from './piano-roll-schema';
-
-export const PIANO_ROLL_PITCH_COUNT = TUNING_TABLE_NOTE_COUNT;
 
 export interface PianoNoteSpot {
 	startRow: number;
@@ -51,6 +49,7 @@ export interface CollectPianoNotesOptions {
 	amplitude?: readonly AmplitudeField[];
 	amplitudeCarry?: Map<string, number>;
 	ornament?: { lookup: OrnamentLookup; carry: OrnamentCarry };
+	octaveRange?: OctaveRange;
 }
 
 const NOTE_FILL_ALPHA = 0.92;
@@ -133,7 +132,8 @@ export function collectPianoNotes(
 		gestureFor = generalPianoEffectGesture,
 		amplitude = [],
 		amplitudeCarry = new Map<string, number>(),
-		ornament
+		ornament,
+		octaveRange
 	} = options;
 	const blocks: PianoNoteBlock[] = [];
 	const gates: PianoGateMarker[] = [];
@@ -151,7 +151,7 @@ export function collectPianoNotes(
 			gates.push({ row, kind });
 			continue;
 		}
-		const pitchIndex = notePitchIndex(value);
+		const pitchIndex = notePitchIndex(value, octaveRange);
 		if (pitchIndex === null || typeof value !== 'string') continue;
 		const endRow = nextNoteEvent(rows, noteKey, row + 1)?.row ?? rows.length;
 		const gestures = gesturesForSpan(

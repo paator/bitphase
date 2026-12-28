@@ -103,6 +103,8 @@ Each channel is:
 
 A drum plays when its channel has a note. The sound of each drum is built into the chip. By default the note does not change its pitch, and **Drums follow the note** in the instrument turns that on. The snare and the hi-hat share one pitch, and so do the tom and the cymbal.
 
+Notes go from octave -5 to 8. Negative octaves are written in lowercase with `_` or `+`: `c_1` is C and `c+1` is C# of octave -1. The lowest notes are meant for patches with a high **Multi**. The deeper they go, the coarser the chip's own pitch steps get, and from octave -4 down some neighbouring notes sound the same.
+
 Song fields for a YM2413 song are the channel layout, the chip clock, the interrupt rate, and A4 tuning.
 
 ## Entering data
@@ -110,7 +112,7 @@ Song fields for a YM2413 song are the channel layout, the chip clock, the interr
 Put the cursor on a field, then type. The status bar at the bottom often hints what the current field expects.
 
 - **Notes** - on a note field, play the computer keyboard like a piano (layout in [Keyboard](/keyboard)). Press `A` for **OFF** (note cut). Delete or Backspace clears back to `---`.
-- **Octave** - use the toolbar octave (1-8), or `*` / `/` while you work, so you are not stuck in one range.
+- **Octave** - use the toolbar octave (1-8, or -5 to 8 when the project has a YM2413 song), or `*` / `/` while you work, so you are not stuck in one range. A note outside the octaves of a chip goes to the nearest octave it has: `c_5` becomes `C-1` on an AY.
 - **Hex and symbols** - type `0`-`9` and `A`-`F` for hex fields, or `A`-`Z` for instrument and table ids. Empty digits show as `.`.
 - **Effects** - Four characters. See [Effects](/effects).
 - **Edit step** - toolbar **Step** (`0`-`255`). After you enter something, if step is greater than `0`, the cursor jumps down that many rows - handy for sparse rhythms. Set it to `0` to stay on the same row.

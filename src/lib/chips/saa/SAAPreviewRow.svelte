@@ -4,7 +4,7 @@
 	import { createChipPreviewPlayground } from '../base/preview-playground.svelte';
 	import { editorStateStore } from '../../stores/editor-state.svelte';
 	import { PatternNoteInput } from '../../services/pattern/editing/pattern-note-input';
-	import { formatNoteFromEnum, isTrackerNoteStringInTuningTable } from '../../utils/note-utils';
+	import { formatNoteFromEnum, nearestOctave } from '../../utils/note-utils';
 	import {
 		applySaaPreviewColumns,
 		filterSaaEnvelopeInput,
@@ -62,15 +62,13 @@
 		const piano = PatternNoteInput.mapKeyboardCodeToNote(event.code);
 		if (piano) {
 			const noteStr = formatNoteFromEnum(piano.noteName, piano.octave);
-			if (!isTrackerNoteStringInTuningTable(noteStr)) return;
 			event.preventDefault();
 			clockNote = noteStr;
 			return;
 		}
 		const letter = PatternNoteInput.getLetterNote(key);
 		if (!letter) return;
-		const noteStr = formatNoteFromEnum(letter, editorStateStore.octave);
-		if (!isTrackerNoteStringInTuningTable(noteStr)) return;
+		const noteStr = formatNoteFromEnum(letter, nearestOctave(editorStateStore.octave));
 		event.preventDefault();
 		clockNote = noteStr;
 	}

@@ -1,5 +1,7 @@
 import type { ChipSchema } from '../base/schema';
+import type { OctaveRange } from '../../utils/note-utils';
 import {
+	OPLL_LOWEST_OCTAVE,
 	OPLL_NTSC_CLOCK,
 	OPLL_STEPS_PER_SEMITONE,
 	OPLL_TUNING_A440
@@ -10,8 +12,9 @@ export { OPLL_NTSC_CLOCK };
 export const OPLL_PAL_CLOCK = 3_546_893;
 export const OPLL_DRUM_MODE_SETTING = 'drumMode';
 
-const TUNING_TABLE_LENGTH = 96;
-const A4_NOTE_INDEX = 45;
+const OCTAVE_RANGE: OctaveRange = { min: OPLL_LOWEST_OCTAVE, max: 8 };
+const TUNING_TABLE_LENGTH = (OCTAVE_RANGE.max - OCTAVE_RANGE.min + 1) * 12;
+const A4_NOTE_INDEX = (4 - OPLL_LOWEST_OCTAVE) * 12 + 9;
 const FM_LABELS = ['FM 1', 'FM 2', 'FM 3', 'FM 4', 'FM 5', 'FM 6', 'FM 7', 'FM 8', 'FM 9'];
 const DRUM_LABELS = ['Bass drum', 'Snare', 'Tom', 'Cymbal', 'Hi-hat'];
 
@@ -149,7 +152,8 @@ export const OPLL_CHIP_SCHEMA: ChipSchema = {
 		}
 	],
 	resolveTuningTable: opllSongTuningTable,
-	tuningTableSettingKeys: ['a4TuningHz']
+	tuningTableSettingKeys: ['a4TuningHz'],
+	octaveRange: OCTAVE_RANGE
 };
 
 const OPLL_DRUM_MODE_SCHEMA: ChipSchema = {

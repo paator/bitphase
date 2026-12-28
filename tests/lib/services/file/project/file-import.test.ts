@@ -632,6 +632,29 @@ describe('FileImportService', () => {
 		expect(project.instruments[0]?.macros?.envelopeShape?.values).toEqual([0x30, 0, 0x32, 0]);
 	});
 
+	it('gives an older OPLL song the table of all its octaves', async () => {
+		const json = JSON.stringify({
+			name: 'opll',
+			songs: [
+				{
+					chipType: 'opll',
+					a4TuningHz: 880,
+					tuningTable: Array.from({ length: 96 }, (_, note) => 1584 - 16 * note),
+					patterns: []
+				}
+			],
+			patternOrder: [0],
+			tables: [],
+			instruments: []
+		});
+
+		const { songs } = await FileImportService.reconstructFromJsonAsync(json);
+
+		expect(songs[0]!.tuningTable).toHaveLength(14 * 12);
+		const c1 = 6 * 12;
+		expect(songs[0]!.tuningTable[c1]).toBe(1584);
+	});
+
 	it('opens a project or a module by its content', async () => {
 		const project = new Blob([gzipSync(JSON.stringify({ name: 'Mine', songs: [{}] }))]);
 		const opened = await FileImportService.loadAnyFile(project as unknown as File);

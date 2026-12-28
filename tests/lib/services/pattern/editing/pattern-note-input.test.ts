@@ -546,7 +546,6 @@ describe('PatternNoteInput', () => {
 			const context = createMockContext(pattern);
 			const fieldInfo = createFieldInfo(DEFAULT_CHANNEL_INDEX);
 
-			expect(PatternNoteInput.handleMidiNoteInput(context, fieldInfo, -1)).toBeNull();
 			expect(PatternNoteInput.handleMidiNoteInput(context, fieldInfo, 128)).toBeNull();
 		});
 

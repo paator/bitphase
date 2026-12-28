@@ -53,6 +53,8 @@ class TrackerState {
 	constructor(channelCount = 3, sharedTimeline = null) {
 		this.currentPattern = null;
 		this.currentTuningTable = [];
+		/** Octave of the first note in the tuning table */
+		this.lowestOctave = 1;
 		this.timeline = sharedTimeline ?? new SongTimeline();
 
 		for (const [name, defaultVal] of CHANNEL_ARRAY_SPECS) {

@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
-	isNoteInTuningTable,
-	isTrackerNoteStringInTuningTable,
+	combinedOctaveRange,
+	fitNoteString,
+	octaveRangeNoteCount,
 	midiNoteToNoteNameAndOctave,
 	midiNoteToNoteString,
 	noteStringToMidiNote,
@@ -28,10 +29,6 @@ describe('note-utils MIDI', () => {
 	});
 
 	describe('midiNoteToNoteNameAndOctave', () => {
-		it('returns null for midiNote less than 0', () => {
-			expect(midiNoteToNoteNameAndOctave(-1)).toBeNull();
-		});
-
 		it('returns null for midiNote greater than 127', () => {
 			expect(midiNoteToNoteNameAndOctave(128)).toBeNull();
 		});
@@ -43,10 +40,10 @@ describe('note-utils MIDI', () => {
 			expect(result!.octave).toBe(4);
 		});
 
-		it('rejects MIDI notes below the tuning table range', () => {
-			expect(midiNoteToNoteNameAndOctave(0)).toBeNull();
-			expect(midiNoteToNoteNameAndOctave(12)).toBeNull();
-			expect(midiNoteToNoteString(12)).toBeNull();
+		it('moves MIDI notes below the range to the lowest octave', () => {
+			expect(midiNoteToNoteString(0)).toBe('C-1');
+			expect(midiNoteToNoteString(14)).toBe('D-1');
+			expect(midiNoteToNoteString(14, { min: -5, max: 8 })).toBe('D-0');
 		});
 
 		it('maps MIDI 69 (A4) to A and octave 4', () => {
@@ -63,8 +60,8 @@ describe('note-utils MIDI', () => {
 			expect(result!.octave).toBe(4);
 		});
 
-		it('rejects MIDI notes above the tuning table range', () => {
-			expect(midiNoteToNoteNameAndOctave(120)).toBeNull();
+		it('moves MIDI notes above the range to the highest octave', () => {
+			expect(midiNoteToNoteString(121)).toBe('C#8');
 		});
 
 		it('maps all 12 pitch classes correctly', () => {
@@ -116,20 +113,41 @@ describe('note-utils MIDI', () => {
 			expect(parsed.octave).toBe(8);
 			expect(noteToTuningTableIndex(parsed.noteName, parsed.octave)).toBe(94);
 		});
+	});
 
-		it('validates tracker note strings against the tuning table', () => {
-			expect(isTrackerNoteStringInTuningTable('C-1')).toBe(true);
-			expect(isTrackerNoteStringInTuningTable('C-0')).toBe(false);
-			expect(isTrackerNoteStringInTuningTable('A-0')).toBe(false);
-			expect(isTrackerNoteStringInTuningTable('---')).toBe(true);
-			expect(isTrackerNoteStringInTuningTable('OFF')).toBe(true);
-			expect(isNoteInTuningTable(NoteName.A, 0)).toBe(false);
+	describe('negative octaves', () => {
+		const range = { min: -5, max: 8 };
+
+		it('writes them in three characters and reads them back', () => {
+			expect(tuningTableIndexToNote(0, range)).toEqual({ noteName: NoteName.C, octave: -5 });
+			expect(formatNoteFromEnum(NoteName.C, -5)).toBe('c_5');
+			expect(formatNoteFromEnum(NoteName.CSharp, -1)).toBe('c+1');
+			for (let index = 0; index < octaveRangeNoteCount(range); index++) {
+				const { noteName, octave } = tuningTableIndexToNote(index, range)!;
+				const text = formatNoteFromEnum(noteName, octave);
+				expect(text).toHaveLength(3);
+				expect(parseNoteFromString(text)).toEqual({ noteName, octave });
+				expect(midiNoteToNoteString(noteStringToMidiNote(text)!, range)).toBe(text);
+			}
+		});
+
+		it('moves notes to the nearest octave of a chip', () => {
+			expect(fitNoteString('c_5')).toBe('C-1');
+			expect(fitNoteString('d+1')).toBe('D#1');
+			expect(fitNoteString('E-9')).toBe('E-8');
+			expect(fitNoteString('c_5', range)).toBe('c_5');
+			expect(fitNoteString('OFF')).toBe('OFF');
+			expect(fitNoteString('---')).toBe('---');
+		});
+
+		it('combines the octaves of the chips in a project', () => {
+			expect(combinedOctaveRange([undefined, range])).toEqual(range);
+			expect(combinedOctaveRange([undefined])).toEqual({ min: 1, max: 8 });
 		});
 	});
 
 	describe('midiNoteToNoteString', () => {
 		it('returns null for invalid midiNote', () => {
-			expect(midiNoteToNoteString(-1)).toBeNull();
 			expect(midiNoteToNoteString(128)).toBeNull();
 		});
 

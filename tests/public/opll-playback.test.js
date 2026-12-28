@@ -48,7 +48,7 @@ function createPlayer(instruments, drumMode = false) {
 	const processor = new TrackerPatternProcessor(state, driver, { postMessage() {} });
 	driver.setDrumMode(drumMode);
 	engine.setDrumMode(drumMode);
-	state.setTuningTable(Array.from({ length: 96 }, (_, note) => 1776 - 16 * note));
+	state.setTuningTable(Array.from({ length: 168 }, (_, note) => 1056 + 16 * (117 - note)));
 	state.setInstruments(
 		instruments.map(({ macros, ...opll }, index) => ({ id: index + 1, opll, macros }))
 	);
@@ -148,6 +148,22 @@ describe('OPLL playback', () => {
 		expect(sustain()).toBe(true);
 		player.play([note(1, { effects: [{ effect: CHIP_EFFECT, delay: 2, parameter: 0 }] })], 3);
 		expect(sustain()).toBe(false);
+	});
+
+	it('halves the pitch for every octave down to -5', () => {
+		const player = createPlayer([SINE]);
+		const pitch = (octave) => {
+			player.play([note(1, { note: { name: 11, octave } })], 1);
+			const registers = player.engine.getRegisters();
+			return (
+				(registers[0x10] | ((registers[0x20] & 1) << 8)) * 2 ** ((registers[0x20] >> 1) & 7)
+			);
+		};
+		const a0 = pitch(0);
+		expect(a0).toBe(290);
+		for (const octave of [-1, -2, -3, -4, -5]) {
+			expect(Math.abs(pitch(octave) - a0 * 2 ** octave)).toBeLessThanOrEqual(0.5);
+		}
 	});
 
 	it('plays every drum on its own channel', () => {

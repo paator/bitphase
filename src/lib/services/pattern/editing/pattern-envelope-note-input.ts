@@ -1,7 +1,7 @@
 import type { EditingContext, FieldInfo, PatternEditingResult } from './editing-context';
 import { PatternValueUpdates } from './pattern-value-updates';
 import { editorStateStore } from '../../../stores/editor-state.svelte';
-import { formatNoteFromEnum, midiNoteToNoteString } from '../../../utils/note-utils';
+import { formatNoteFromEnum, midiNoteToNoteString, nearestOctave } from '../../../utils/note-utils';
 import { noteStringToEnvelopePeriod } from '../../../utils/envelope-note-conversion';
 import { PatternNoteInput } from './pattern-note-input';
 
@@ -34,7 +34,7 @@ export class PatternEnvelopeNoteInput {
 
 		const letterNote = PatternNoteInput.getLetterNote(key);
 		if (letterNote) {
-			const currentOctave = editorStateStore.octave;
+			const currentOctave = nearestOctave(editorStateStore.octave);
 			const noteStr = formatNoteFromEnum(letterNote, currentOctave);
 			const envelopePeriod = noteStringToEnvelopePeriod(
 				noteStr,

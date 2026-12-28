@@ -1,5 +1,6 @@
 import type { Chip } from '../../../chips/types';
 import { findModuleImporter, moduleImportAccept, unknownModuleMessage } from '../module-importers';
+import { octaveRangeNoteCount } from '../../../utils/note-utils';
 import { filePickerAccept } from '../../../utils/file-picker-accept';
 import { Project, Table, normalizeInitialSpeed, normalizeTempo } from '../../../models/project';
 import {
@@ -231,6 +232,13 @@ function reconstructSong(data: FileRecord, getChip: (chipType: string) => Chip |
 	}
 	if (schema?.defaultTuningTable && !Array.isArray(data.tuningTable)) {
 		song.tuningTable = schema.defaultTuningTable;
+	} else if (
+		schema?.octaveRange &&
+		schema.resolveTuningTable &&
+		song.tuningTable.length !== octaveRangeNoteCount(schema.octaveRange)
+	) {
+		// Saved before the chip got more octaves, so the table starts at another note
+		song.tuningTable = schema.resolveTuningTable(song.settingValues());
 	}
 	if (schema?.defaultChipVariant !== undefined && song.chipVariant === undefined) {
 		song.chipVariant = schema.defaultChipVariant;

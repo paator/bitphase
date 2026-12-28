@@ -12,6 +12,8 @@ export const OPLL_MODULATOR_LEVEL_MAX = 63;
 
 /** Tuning values work like periods: this many steps to a semitone, larger is lower */
 export const OPLL_STEPS_PER_SEMITONE = 16;
+/** The tuning table starts at C of this octave, which is 0.5 Hz */
+export const OPLL_LOWEST_OCTAVE = -5;
 /** Tuning value of 440 Hz */
 export const OPLL_TUNING_A440 = 1056;
 

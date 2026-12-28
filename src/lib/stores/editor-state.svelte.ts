@@ -1,4 +1,5 @@
 import { settingsStore } from './settings.svelte';
+import { DEFAULT_OCTAVE_RANGE, nearestOctave, type OctaveRange } from '../utils/note-utils';
 import { DEFAULT_CHIP_TYPE } from '../chips/chip-registration';
 
 const EDITOR_STATE_STORAGE_KEY = 'editorState';
@@ -21,6 +22,7 @@ interface SelectInstrumentRequest {
 
 class EditorStateStore {
 	octave = $state(4);
+	octaveRange = $state.raw<OctaveRange>(DEFAULT_OCTAVE_RANGE);
 	step = $state(0);
 	editView = $state<PatternEditView>('tracker');
 	pianoRollSongIndex = $state(0);
@@ -34,11 +36,7 @@ class EditorStateStore {
 		const stored = localStorage.getItem(EDITOR_STATE_STORAGE_KEY);
 		if (stored) {
 			const parsed = JSON.parse(stored) as StoredEditorState;
-			if (typeof parsed.octave === 'number' && parsed.octave >= 1 && parsed.octave <= 8) {
-				this.octave = parsed.octave;
-			} else if (typeof parsed.octave === 'number' && parsed.octave === 0) {
-				this.octave = 1;
-			}
+			if (Number.isInteger(parsed.octave)) this.octave = parsed.octave!;
 			if (typeof parsed.step === 'number' && parsed.step >= 0 && parsed.step <= 255) {
 				this.step = parsed.step;
 			}
@@ -85,10 +83,14 @@ class EditorStateStore {
 	}
 
 	setOctave(octave: number): void {
-		if (octave >= 1 && octave <= 8) {
-			this.octave = octave;
-			this.saveEditorState();
-		}
+		this.octave = nearestOctave(octave, this.octaveRange);
+		this.saveEditorState();
+	}
+
+	/** Covers every chip of the project, so that the octave stays when moving between them */
+	setOctaveRange(range: OctaveRange): void {
+		this.octaveRange = range;
+		if (nearestOctave(this.octave, range) !== this.octave) this.setOctave(this.octave);
 	}
 
 	setStep(step: number): void {

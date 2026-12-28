@@ -299,7 +299,7 @@ class TrackerPatternProcessor {
 			if (this.state.channelKeyOn) {
 				this.state.channelKeyOn[channelIndex] = true;
 			}
-			const noteValue = row.note.name - 2 + (row.note.octave - 1) * 12;
+			const noteValue = row.note.name - 2 + (row.note.octave - this.state.lowestOctave) * 12;
 
 			this.state.channelPreviousNotes[channelIndex] = this.state.channelHasPlayedNote[
 				channelIndex

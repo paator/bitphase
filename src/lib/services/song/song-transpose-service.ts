@@ -7,6 +7,7 @@ import { PatternValueUpdates } from '../pattern/editing/pattern-value-updates';
 import { getChipByType } from '../../chips/registry';
 import { DEFAULT_CHIP_TYPE } from '../../chips/chip-registration';
 import { projectStore } from '../../stores/project.svelte';
+import type { OctaveRange } from '../../utils/note-utils';
 import { isString } from '../../utils/type-guards';
 
 function fieldKeysOfType(
@@ -27,13 +28,14 @@ function noteFieldKeys(schema: ChipSchema): { channel: string[]; global: string[
 function transposeNoteFields(
 	generic: GenericPattern,
 	semitones: number,
-	keys: { channel: string[]; global: string[] }
+	keys: { channel: string[]; global: string[] },
+	range?: OctaveRange
 ): void {
 	for (const patternRow of generic.patternRows) {
 		for (const key of keys.global) {
 			const current = patternRow[key];
 			if (!isString(current)) continue;
-			patternRow[key] = PatternValueUpdates.incrementNoteValue(current, semitones);
+			patternRow[key] = PatternValueUpdates.incrementNoteValue(current, semitones, range);
 		}
 	}
 
@@ -42,7 +44,7 @@ function transposeNoteFields(
 			for (const key of keys.channel) {
 				const current = row[key];
 				if (!isString(current)) continue;
-				row[key] = PatternValueUpdates.incrementNoteValue(current, semitones);
+				row[key] = PatternValueUpdates.incrementNoteValue(current, semitones, range);
 			}
 		}
 	}
@@ -62,7 +64,7 @@ export class SongTransposeService {
 		const patternConverter = converter ?? chip.createConverter();
 		const noteKeys = keys ?? noteFieldKeys(chip.schema);
 		const generic = patternConverter.toGeneric(pattern);
-		transposeNoteFields(generic, semitones, noteKeys);
+		transposeNoteFields(generic, semitones, noteKeys, chip.schema.octaveRange);
 		chip.transposeAdditionalPitch?.(generic, semitones, tuningTable);
 		return patternConverter.fromGeneric(generic);
 	}

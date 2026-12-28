@@ -3,8 +3,10 @@ import { undoRedoStore } from '../../stores/undo-redo.svelte';
 import { patternEditingChip } from '../../chips/ay/pt3-pattern-editing';
 import type { ChipProcessor } from '../../chips/base/processor';
 import type { Pattern } from '../../models/song';
+import { editorStateStore } from '../../stores/editor-state.svelte';
 import { playbackStore } from '../../stores/playback.svelte';
 import { projectStore } from '../../stores/project.svelte';
+import { combinedOctaveRange } from '../../utils/note-utils';
 import { itemsForSong } from '../../utils/song-bank';
 import type { AudioService } from '../audio/audio-service';
 import { findLastSpeedCommand } from '../audio/playback-speed';
@@ -59,6 +61,14 @@ export class SongSession {
 	attach(): void {
 		$effect.pre(() => {
 			projectStore.activeSongIndex = this.activeSongIndex;
+		});
+
+		$effect(() => {
+			if (this.chipProcessors.length === 0) return;
+			const range = combinedOctaveRange(
+				this.chipProcessors.map((processor) => processor.chip.schema.octaveRange)
+			);
+			untrack(() => editorStateStore.setOctaveRange(range));
 		});
 
 		$effect(() =>

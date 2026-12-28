@@ -3,7 +3,9 @@ import {
 	formatNoteFromEnum,
 	noteToTuningTableIndex,
 	parseNoteFromString,
-	tuningTableIndexToNote
+	tuningTableIndexToNote,
+	isPitchedNoteName,
+	type OctaveRange
 } from '../../utils/note-utils';
 
 export type NoteEventKind = 'empty' | 'pitched' | 'off' | 'release';
@@ -19,21 +21,22 @@ export const RELEASE_NOTE = '===';
 
 const LEGACY_OFF_NOTE = 'R--';
 
-export function notePitchIndex(value: unknown): number | null {
+export function notePitchIndex(value: unknown, range?: OctaveRange): number | null {
 	if (typeof value !== 'string' || value === '' || value === EMPTY_NOTE) return null;
 	const parsed = parseNoteFromString(value);
-	return noteToTuningTableIndex(parsed.noteName, parsed.octave);
+	return noteToTuningTableIndex(parsed.noteName, parsed.octave, range);
 }
 
-export function pitchNoteText(pitchIndex: number): string | null {
-	const parsed = tuningTableIndexToNote(pitchIndex);
+export function pitchNoteText(pitchIndex: number, range?: OctaveRange): string | null {
+	const parsed = tuningTableIndexToNote(pitchIndex, range);
 	return parsed ? formatNoteFromEnum(parsed.noteName, parsed.octave) : null;
 }
 
 export function noteEventKind(value: unknown): NoteEventKind {
 	if (value === OFF_NOTE || value === LEGACY_OFF_NOTE) return 'off';
 	if (value === RELEASE_NOTE) return 'release';
-	return notePitchIndex(value) === null ? 'empty' : 'pitched';
+	if (typeof value !== 'string') return 'empty';
+	return isPitchedNoteName(parseNoteFromString(value).noteName) ? 'pitched' : 'empty';
 }
 
 export function isGateKind(kind: NoteEventKind): kind is 'off' | 'release' {

@@ -66,11 +66,7 @@
 	function commitOctave() {
 		const raw = editorStateStore.octave;
 		const parsed = typeof raw === 'number' ? raw : parseInt(String(raw ?? ''), 10);
-		if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 8) {
-			editorStateStore.setOctave(parsed);
-		} else {
-			editorStateStore.setOctave(4);
-		}
+		editorStateStore.setOctave(Number.isNaN(parsed) ? 4 : parsed);
 	}
 
 	function commitStep() {
@@ -84,15 +80,11 @@
 	}
 
 	function incrementOctave() {
-		if (editorStateStore.octave < 8) {
-			editorStateStore.setOctave(editorStateStore.octave + 1);
-		}
+		editorStateStore.setOctave(editorStateStore.octave + 1);
 	}
 
 	function decrementOctave() {
-		if (editorStateStore.octave > 1) {
-			editorStateStore.setOctave(editorStateStore.octave - 1);
-		}
+		editorStateStore.setOctave(editorStateStore.octave - 1);
 	}
 
 	function incrementStep() {
@@ -170,8 +162,8 @@
 			icon={IconCarbonLayers}
 			title="Octave"
 			bind:value={editorStateStore.octave}
-			min={1}
-			max={8}
+			min={editorStateStore.octaveRange.min}
+			max={editorStateStore.octaveRange.max}
 			onCommit={commitOctave}
 			onIncrement={incrementOctave}
 			onDecrement={decrementOctave} />

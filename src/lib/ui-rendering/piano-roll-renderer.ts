@@ -1,6 +1,6 @@
 import { getColors } from '../utils/colors';
 import { numberToInstrumentId } from '../utils/instrument-id';
-import { formatNoteFromEnum, tuningTableIndexToNote } from '../utils/note-utils';
+import { formatNoteFromEnum, tuningTableIndexToNote, type OctaveRange } from '../utils/note-utils';
 import { NoteName } from '../models/song';
 import { EFFECT_FORMAT_COLORS, getEffectFormatCharColors } from '../chips/base/effect-format-color';
 import {
@@ -236,9 +236,10 @@ function pianoKeyLabel(noteName: NoteName, octave: number): string {
 function blockCaption(
 	ctx: CanvasRenderingContext2D,
 	block: PianoNoteBlock,
-	maxWidth: number
+	maxWidth: number,
+	octaveRange?: OctaveRange
 ): string {
-	const parsed = tuningTableIndexToNote(block.pitchIndex);
+	const parsed = tuningTableIndexToNote(block.pitchIndex, octaveRange);
 	const pitch = parsed ? pianoKeyLabel(parsed.noteName, parsed.octave) : '';
 	const instrumentId =
 		block.instrument != null && block.instrument > 0
@@ -271,7 +272,7 @@ export function drawPianoKeyboard(
 	for (let fromTop = first; fromTop < last; fromTop++) {
 		const pitch = metrics.pitchCount - 1 - fromTop;
 		const y = fromTop * keyHeight - scrollY;
-		const note = tuningTableIndexToNote(pitch);
+		const note = tuningTableIndexToNote(pitch, metrics.octaveRange);
 		const label = note ? pianoKeyLabel(note.noteName, note.octave) : '';
 		const black = isBlackPitch(pitch);
 		const isC = note?.noteName === NoteName.C;
@@ -790,7 +791,7 @@ function paintBlock(
 	drawPitchGestures(ctx, block, metrics, x, drawY, drawWidth, drawHeight, fill, ink, opacity);
 	if (drawHeight >= 8 && drawWidth >= 12 && presence > 0.45) {
 		ctx.font = '9px ui-monospace, monospace';
-		const label = blockCaption(ctx, block, Math.max(0, drawWidth - 6));
+		const label = blockCaption(ctx, block, Math.max(0, drawWidth - 6), metrics.octaveRange);
 		if (label) {
 			ctx.beginPath();
 			ctx.rect(x + 1, drawY + 1, Math.max(0, drawWidth - 2), Math.max(0, drawHeight - 2));

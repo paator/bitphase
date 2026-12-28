@@ -45,7 +45,6 @@
 		collectPianoNotes,
 		indexBySpot,
 		noteSpotKey,
-		PIANO_ROLL_PITCH_COUNT,
 		sameNoteSpot,
 		type PianoNoteBlock,
 		type PianoNoteSpot
@@ -151,7 +150,13 @@
 	import { groupBy } from '../../utils/group-by';
 	import { onPointerDownOutside } from '../../utils/outside-pointer';
 	import { noteToEnvelopePeriod } from '../../utils/envelope-note-conversion';
-	import { midiNoteToNoteNameAndOctave, noteToTuningTableIndex } from '../../utils/note-utils';
+	import {
+		DEFAULT_OCTAVE_RANGE,
+		midiNoteToNoteNameAndOctave,
+		noteToTuningTableIndex,
+		octaveRangeNoteCount
+	} from '../../utils/note-utils';
+	import { NoteName } from '../../models/song';
 	import { ShortcutString } from '../../utils/shortcut-string';
 	import {
 		ACTION_COPY,
@@ -397,6 +402,7 @@
 			lanes[0] ??
 			null
 	);
+	const octaveRange = $derived(chip?.schema.octaveRange ?? DEFAULT_OCTAVE_RANGE);
 	const laneCodec = $derived(
 		pianoLaneCodec(activeLane, {
 			excludedEffectCommands: chip?.schema.excludedEffectCommands,
@@ -424,7 +430,8 @@
 		rowWidth,
 		keyHeight,
 		columns: Math.max(1, timelineColumnCount(timeline)),
-		pitchCount: noteKey ? PIANO_ROLL_PITCH_COUNT : 1
+		pitchCount: noteKey ? octaveRangeNoteCount(octaveRange) : 1,
+		octaveRange
 	});
 	const content = $derived(noteContentSize(metrics));
 	const cursorRow = $derived.by(() => {
@@ -556,7 +563,8 @@
 	$effect(() => {
 		if (centered || !gridScroller || gridHeight <= RULER_HEIGHT || !noteKey) return;
 		centered = true;
-		const y = pitchToY(36, metrics);
+		const middleC = noteToTuningTableIndex(NoteName.C, 4, octaveRange) ?? 0;
+		const y = pitchToY(middleC, metrics);
 		gridScroller.scrollTop = Math.max(0, y - (gridHeight - RULER_HEIGHT) / 2);
 	});
 
@@ -593,9 +601,9 @@
 				notePreview.stop();
 				return;
 			}
-			const parsed = midiNoteToNoteNameAndOctave(midiNote);
+			const parsed = midiNoteToNoteNameAndOctave(midiNote, octaveRange);
 			if (!parsed) return;
-			const pitch = noteToTuningTableIndex(parsed.noteName, parsed.octave);
+			const pitch = noteToTuningTableIndex(parsed.noteName, parsed.octave, octaveRange);
 			if (pitch === null) return;
 			const span = timelineSpanForOrder(timeline, currentPatternOrderIndex);
 			if (span) placePitched(span, selectedRow, pitch, true, false);
@@ -838,6 +846,7 @@
 			collect: (rows) =>
 				collectPianoNotes(rows, noteKey, {
 					gestureFor,
+					octaveRange,
 					amplitude,
 					amplitudeCarry,
 					ornament
@@ -875,7 +884,8 @@
 				spans: windowSpans,
 				noteKey,
 				rowsForSpan: (span) => channelRows(span.patternId, channelIndex),
-				collect: (rows) => collectPianoNotes(rows, noteKey, { gestureFor: () => null })
+				collect: (rows) =>
+					collectPianoNotes(rows, noteKey, { gestureFor: () => null, octaveRange })
 			});
 			const label = ghostChannelLabel(channelIndex);
 			for (const block of blocks) {
@@ -1312,7 +1322,7 @@
 			timeline,
 			noteKey: key,
 			rowsForSpan,
-			collect: (rows) => collectPianoNotes(rows, key),
+			collect: (rows) => collectPianoNotes(rows, key, { octaveRange }),
 			continueOpen: false
 		});
 		return blocks.map((block) => {
@@ -1339,7 +1349,7 @@
 		if (note.fields || !noteKey) return note;
 		const located = timelineSpanAt(timeline, note.startRow);
 		const row = located ? rowsForSpan(located.span)?.[located.localRow] : undefined;
-		if (!row || notePitchIndex(row[noteKey]) !== note.pitchIndex) return note;
+		if (!row || notePitchIndex(row[noteKey], octaveRange) !== note.pitchIndex) return note;
 		return { ...note, fields: captureNoteFields(row, noteKey) };
 	}
 
@@ -1568,7 +1578,7 @@
 		timedPreview: boolean
 	): boolean {
 		const source = patternById.get(span.patternId);
-		const text = pitchNoteText(pitchIndex);
+		const text = pitchNoteText(pitchIndex, octaveRange);
 		if (playbackStore.isPlaying || !source || !selected || !noteKey || !text) return false;
 		const length = placementLength(span, localRow);
 		const start = span.startRow + localRow;
@@ -1655,7 +1665,7 @@
 		const kind = noteEventKind(value);
 		const cursor = { orderIndex: span.orderIndex, row: localRow };
 		if (kind === 'pitched' && heldIntents().length > 0) {
-			const pitchIndex = notePitchIndex(value);
+			const pitchIndex = notePitchIndex(value, octaveRange);
 			if (pitchIndex !== null) {
 				const spot = { startRow: span.startRow + localRow, pitchIndex };
 				eraseIntents([spot], cursor);
@@ -1691,7 +1701,7 @@
 		const moved: PianoIntentNote[] = [];
 		for (const item of group) {
 			const pitchIndex = item.pitchIndex + deltaPitch;
-			const text = pitchNoteText(pitchIndex);
+			const text = pitchNoteText(pitchIndex, octaveRange);
 			const source = sources.get(noteSpotKey(item));
 			if (!text || !source) return false;
 			moved.push({
@@ -1750,7 +1760,7 @@
 				? capturePianoNote(rows, key, item.localStartRow, item.startRow)
 				: null;
 			const pitchIndex = item.pitchIndex + deltaPitch;
-			const text = pitchNoteText(pitchIndex);
+			const text = pitchNoteText(pitchIndex, octaveRange);
 			const target = timelineSpanAt(timeline, item.startRow + deltaRow);
 			if (!captured || !text || !target) continue;
 			session.generic(target.span.patternId);
@@ -1830,7 +1840,7 @@
 	): void {
 		const fromSpan = timelineSpanForOrder(timeline, from.orderIndex);
 		const dest = timelineSpanAt(timeline, toAbsolute);
-		const note = pitchNoteText(pitchIndex);
+		const note = pitchNoteText(pitchIndex, octaveRange);
 		if (playbackStore.isPlaying || !fromSpan || !dest || !selected || !noteKey || !note) return;
 		const length = draggedBlockLength(from);
 		const landing = selectionFor(dest.span, dest.localRow, pitchIndex);
@@ -2455,7 +2465,7 @@
 		const pastes: Array<{ patternId: number; note: PianoPasteNote }> = [];
 		for (const clip of clips) {
 			const located = timelineSpanAt(timeline, cursorRow + clip.rowOffset);
-			const pitchIndex = notePitchIndex(clip.note);
+			const pitchIndex = notePitchIndex(clip.note, octaveRange);
 			if (!located || pitchIndex === null || !patternById.has(located.span.patternId))
 				continue;
 			pastes.push({
@@ -2548,9 +2558,9 @@
 		}
 		if (event.repeat || !noteKey) return;
 		const cursor = timelineSpanForOrder(timeline, currentPatternOrderIndex);
-		const mapped = PatternNoteInput.mapKeyboardCodeToNote(event.code);
+		const mapped = PatternNoteInput.mapKeyboardCodeToNote(event.code, octaveRange);
 		if (!mapped || !cursor) return;
-		const pitch = noteToTuningTableIndex(mapped.noteName, mapped.octave);
+		const pitch = noteToTuningTableIndex(mapped.noteName, mapped.octave, octaveRange);
 		if (pitch === null) return;
 		event.preventDefault();
 		placePitched(cursor, selectedRow, pitch, true, false);
@@ -2573,7 +2583,7 @@
 		commitMove(
 			selection,
 			clamp(selection.startRow + deltaRow, 0, metrics.columns - 1),
-			clamp(selection.pitchIndex + deltaPitch, 0, PIANO_ROLL_PITCH_COUNT - 1)
+			clamp(selection.pitchIndex + deltaPitch, 0, metrics.pitchCount - 1)
 		);
 	}
 
@@ -2737,9 +2747,9 @@
 		) {
 			return;
 		}
-		const mapped = PatternNoteInput.mapKeyboardCodeToNote(event.code);
+		const mapped = PatternNoteInput.mapKeyboardCodeToNote(event.code, octaveRange);
 		if (!mapped || tuningTable.length === 0) return;
-		const pitch = noteToTuningTableIndex(mapped.noteName, mapped.octave);
+		const pitch = noteToTuningTableIndex(mapped.noteName, mapped.octave, octaveRange);
 		const located = timelineSpanAt(timeline, cursorRow);
 		if (pitch === null || !located) return;
 		event.preventDefault();

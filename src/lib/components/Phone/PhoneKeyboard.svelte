@@ -19,15 +19,15 @@
 	} = $props();
 
 	const TWO_OCTAVE_WIDTH = 560;
-	const LAST_OCTAVE = 8;
 
 	let width = $state(0);
 	/** The note under each finger. */
 	let held = $state<Record<number, string>>({});
 
 	const octave = $derived(editorStateStore.octave);
+	const range = $derived(editorStateStore.octaveRange);
 	const octaveCount = $derived(width >= TWO_OCTAVE_WIDTH ? 2 : 1);
-	const keys = $derived(pianoKeys(octave, Math.min(octaveCount, LAST_OCTAVE - octave + 1)));
+	const keys = $derived(pianoKeys(octave, Math.min(octaveCount, range.max - octave + 1)));
 	const heldNotes = $derived(new Set(Object.values(held)));
 
 	function noteAt(event: PointerEvent): string | undefined {
@@ -79,7 +79,7 @@
 		type="button"
 		aria-label={label}
 		class="flex w-9 shrink-0 items-center justify-center bg-[var(--color-app-surface)] disabled:opacity-40"
-		disabled={target < 1 || target > LAST_OCTAVE}
+		disabled={target < range.min || target > range.max}
 		onclick={() => editorStateStore.setOctave(target)}>
 		<Icon class="h-4 w-4" />
 	</button>

@@ -2,9 +2,10 @@ import { NoteName } from '../../../models/song';
 import type { Pattern } from '../../../models/song';
 import {
 	formatNoteFromEnum,
-	isNoteInTuningTable,
-	isTrackerNoteStringInTuningTable,
-	midiNoteToNoteString
+	fitNoteString,
+	midiNoteToNoteString,
+	nearestOctave,
+	type OctaveRange
 } from '../../../utils/note-utils';
 import type { EditingContext, FieldInfo, PatternEditingResult } from './editing-context';
 import { PatternValueUpdates } from './pattern-value-updates';
@@ -74,7 +75,7 @@ export class PatternNoteInput {
 			return null;
 		}
 
-		const keyboardNote = this.mapKeyboardCodeToNote(code);
+		const keyboardNote = this.mapKeyboardCodeToNote(code, context.schema.octaveRange);
 		if (keyboardNote) {
 			const noteStr = formatNoteFromEnum(keyboardNote.noteName, keyboardNote.octave);
 			return this.applyNoteToField(context, fieldInfo, noteStr);
@@ -112,7 +113,7 @@ export class PatternNoteInput {
 		if (fieldInfo.isGlobal || fieldInfo.channelIndex < 0) {
 			return null;
 		}
-		const noteStr = midiNoteToNoteString(midiNote);
+		const noteStr = midiNoteToNoteString(midiNote, context.schema.octaveRange);
 		if (!noteStr) return null;
 		return this.applyNoteToField(context, fieldInfo, noteStr);
 	}
@@ -128,11 +129,9 @@ export class PatternNoteInput {
 	private static applyNoteToField(
 		context: EditingContext,
 		fieldInfo: FieldInfo,
-		noteStr: string
+		enteredNote: string
 	): PatternEditingResult | null {
-		if (!isTrackerNoteStringInTuningTable(noteStr)) {
-			return null;
-		}
+		const noteStr = fitNoteString(enteredNote, context.schema.octaveRange);
 		const noteUnchanged = PatternValueUpdates.getFieldValue(context, fieldInfo) === noteStr;
 		let updatedPattern = noteUnchanged
 			? context.pattern
@@ -204,22 +203,18 @@ export class PatternNoteInput {
 		return code in this.PIANO_KEYBOARD_MAP;
 	}
 
-	static mapKeyboardCodeToNote(code: string): { noteName: NoteName; octave: number } | null {
+	static mapKeyboardCodeToNote(
+		code: string,
+		range?: OctaveRange
+	): { noteName: NoteName; octave: number } | null {
 		const keyMapping = this.PIANO_KEYBOARD_MAP[code];
 		if (!keyMapping) {
 			return null;
 		}
 
-		const currentOctave = editorStateStore.octave;
-		const calculatedOctave = currentOctave + keyMapping.octaveOffset;
-
-		if (!isNoteInTuningTable(keyMapping.noteName, calculatedOctave)) {
-			return null;
-		}
-
 		return {
 			noteName: keyMapping.noteName,
-			octave: calculatedOctave
+			octave: nearestOctave(editorStateStore.octave + keyMapping.octaveOffset, range)
 		};
 	}
 

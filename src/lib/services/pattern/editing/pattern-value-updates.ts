@@ -4,7 +4,8 @@ import {
 	formatNoteFromEnum,
 	noteToTuningTableIndex,
 	parseNoteFromString,
-	TUNING_TABLE_NOTE_COUNT,
+	DEFAULT_OCTAVE_RANGE,
+	octaveRangeNoteCount,
 	tuningTableIndexToNote
 } from '../../../utils/note-utils';
 import { formatHex, formatSymbol } from '../../../chips/base/field-formatters';
@@ -132,7 +133,11 @@ export class PatternValueUpdates {
 		return value === null || value === undefined || value === '';
 	}
 
-	static incrementNoteValue(currentValue: string, delta: number): string {
+	static incrementNoteValue(
+		currentValue: string,
+		delta: number,
+		range = DEFAULT_OCTAVE_RANGE
+	): string {
 		if (currentValue === '---' || currentValue === 'OFF' || currentValue === '===') {
 			return currentValue;
 		}
@@ -142,16 +147,16 @@ export class PatternValueUpdates {
 			return currentValue;
 		}
 
-		const currentIndex = noteToTuningTableIndex(noteName, octave);
+		const currentIndex = noteToTuningTableIndex(noteName, octave, range);
 		if (currentIndex === null) {
 			return currentValue;
 		}
 
 		const newIndex = Math.max(
 			0,
-			Math.min(TUNING_TABLE_NOTE_COUNT - 1, currentIndex + delta)
+			Math.min(octaveRangeNoteCount(range) - 1, currentIndex + delta)
 		);
-		const nextNote = tuningTableIndexToNote(newIndex);
+		const nextNote = tuningTableIndexToNote(newIndex, range);
 		if (!nextNote) {
 			return currentValue;
 		}
@@ -271,7 +276,8 @@ export class PatternValueUpdates {
 			}
 			return PatternValueUpdates.incrementNoteValue(
 				currentValue as string,
-				adjustedDelta
+				adjustedDelta,
+				schema?.octaveRange
 			);
 		}
 
