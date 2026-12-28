@@ -332,6 +332,21 @@
 		if (notes !== undefined) projectStore.setNotes(notes);
 	}
 
+	const advancedSettingsAction = {
+		label: 'Advanced module settings',
+		shortLabel: 'Advanced',
+		icon: IconCarbonSettingsAdjust,
+		onClick: () => void openAdvancedModuleSettings()
+	};
+	const notesAction = {
+		label: 'Notes',
+		icon: IconCarbonNotebook,
+		onClick: () => void openNotes()
+	};
+	const projectActions = $derived(
+		songs.length > 0 ? [advancedSettingsAction, notesAction] : [notesAction]
+	);
+
 	async function changePt3Mode(enabled: boolean): Promise<void> {
 		const issues = enabled ? projectStore.pt3ActivationIssues() : [];
 		if (issues.length > 0) {
@@ -493,21 +508,7 @@
 		title="Project Info"
 		icon={IconCarbonFolders}
 		class="flex w-full flex-col gap-2 p-3"
-		actions={songs.length > 0
-			? [
-					{
-						label: 'Advanced module settings',
-						shortLabel: 'Advanced',
-						icon: IconCarbonSettingsAdjust,
-						onClick: () => void openAdvancedModuleSettings()
-					},
-					{
-						label: 'Notes',
-						icon: IconCarbonNotebook,
-						onClick: () => void openNotes()
-					}
-				]
-			: undefined}>
+		actions={projectActions}>
 		{#if projectStore.independentOrders}
 			<div
 				class="grid grid-cols-[auto_minmax(0,3fr)_minmax(0,2fr)_3rem] items-center gap-x-2 gap-y-1.5 text-[10px] text-[var(--color-app-text-tertiary)]">
