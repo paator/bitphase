@@ -31,7 +31,7 @@ import { itemsForSong } from '../../../utils/song-bank';
 import { DEFAULT_CHIP_TYPE } from '../../../chips/chip-registration';
 import { chipCount, type ChipConfiguration } from '../chip-configuration';
 import { LoopFrameFinder } from '../loop-frame';
-import { isPitchedNoteName } from '../../../utils/note-utils';
+import { isSoundingNoteName } from '../../../utils/note-utils';
 import { PT3_MODE_SETTING, ayIsYmChip } from '../../../chips/ay/song-settings';
 import type {
 	AyAudioDriver,
@@ -186,7 +186,7 @@ class PsgExportService {
 			if (
 				row &&
 				row.note &&
-				isPitchedNoteName(row.note.name as NoteName) &&
+				isSoundingNoteName(row.note.name as NoteName) &&
 				!this.rowHasPortamentoCommand(row) &&
 				!state.channelPortamentoActive?.[channelIndex]
 			) {

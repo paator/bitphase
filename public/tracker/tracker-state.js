@@ -55,6 +55,7 @@ class TrackerState {
 	constructor(channelCount = 3, sharedTimeline = null) {
 		this.currentPattern = null;
 		this.currentTuningTable = [];
+		this.tuningLimits = { lowest: 0, highest: 0 };
 		/** Octave of the first note in the tuning table */
 		this.lowestOctave = 1;
 		this.timeline = sharedTimeline ?? new SongTimeline();
@@ -96,6 +97,10 @@ class TrackerState {
 
 		this.speedTable = -1;
 		this.speedTablePosition = 0;
+	}
+
+	tuningLimitsOf(_channelIndex) {
+		return this.tuningLimits;
 	}
 
 	setTuningTable(table) {

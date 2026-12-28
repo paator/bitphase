@@ -15,6 +15,25 @@ const MIDI_PITCH_TO_NOTE_NAME: NoteName[] = [
 	NoteName.B
 ];
 
+export const LOWEST_NOTE = '0-0';
+export const HIGHEST_NOTE = 'H-H';
+
+const UNPITCHED_NOTE_TEXTS: Partial<Record<NoteName, string>> = {
+	[NoteName.None]: '---',
+	[NoteName.Off]: 'OFF',
+	[NoteName.Release]: '===',
+	[NoteName.Lowest]: LOWEST_NOTE,
+	[NoteName.Highest]: HIGHEST_NOTE
+};
+
+const UNPITCHED_NOTE_NAMES = new Map<string, NoteName>([
+	['R--', NoteName.Off],
+	...Object.entries(UNPITCHED_NOTE_TEXTS).map(([name, text]): [string, NoteName] => [
+		text,
+		Number(name)
+	])
+]);
+
 export const TUNING_TABLE_NOTE_COUNT = 96;
 
 /** The octaves that a chip can play. Its tuning table starts at C of the lowest one. */
@@ -34,7 +53,7 @@ export function noteToTuningTableIndex(
 	octave: number,
 	range = DEFAULT_OCTAVE_RANGE
 ): number | null {
-	if (noteName <= NoteName.Off) {
+	if (!isPitchedNoteName(noteName)) {
 		return null;
 	}
 	const noteIndex = (octave - range.min) * 12 + (noteName - NoteName.C);
@@ -74,7 +93,7 @@ export function nearestOctave(octave: number, range = DEFAULT_OCTAVE_RANGE): num
 	return Math.min(range.max, Math.max(range.min, octave));
 }
 
-/** The same note in the nearest octave that the chip has. Leaves OFF and empty notes alone. */
+/** The same note in the nearest octave that the chip has. Leaves notes without an octave alone. */
 export function fitNoteString(noteStr: string, range?: OctaveRange): string {
 	const { noteName, octave } = parseNoteFromString(noteStr);
 	if (!isPitchedNoteName(noteName)) return noteStr;
@@ -128,9 +147,8 @@ export function formatNoteFromEnum(noteName: NoteName, octave: number): string {
 		'A#',
 		'B-'
 	];
-	if (noteName === NoteName.None) return '---';
-	if (noteName === NoteName.Off) return 'OFF';
-	if (noteName === NoteName.Release) return '===';
+	const unpitched = UNPITCHED_NOTE_TEXTS[noteName];
+	if (unpitched) return unpitched;
 	if (octave >= 0) return notes[noteName] + octave;
 	const natural = notes[noteName].toLowerCase().replace('-', '_').replace('#', '+');
 	return natural + -octave;
@@ -140,15 +158,16 @@ export function isPitchedNoteName(noteName: NoteName): boolean {
 	return noteName >= NoteName.C && noteName <= NoteName.B;
 }
 
+export function isSoundingNoteName(noteName: NoteName): boolean {
+	return (
+		isPitchedNoteName(noteName) || noteName === NoteName.Lowest || noteName === NoteName.Highest
+	);
+}
+
 export function parseNoteFromString(noteStr: string): { noteName: NoteName; octave: number } {
-	if (noteStr === '---') {
-		return { noteName: NoteName.None, octave: 0 };
-	}
-	if (noteStr === 'OFF' || noteStr === 'R--') {
-		return { noteName: NoteName.Off, octave: 0 };
-	}
-	if (noteStr === '===') {
-		return { noteName: NoteName.Release, octave: 0 };
+	const unpitched = UNPITCHED_NOTE_NAMES.get(noteStr);
+	if (unpitched !== undefined) {
+		return { noteName: unpitched, octave: 0 };
 	}
 
 	const negativeMatch = noteStr.match(/^([a-g])([_+])([1-9])$/);

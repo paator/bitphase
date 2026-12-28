@@ -33,6 +33,7 @@ const NES_EXPORT_CHANNEL_COUNT = 5;
 const NES_OUTPUT_CHANNEL_COUNT = 2 + NES_EXPORT_CHANNEL_COUNT;
 const NES_OUTPUT_DC_POLE = 0.995;
 const NES_DMC_OPT_DPCM_ANTI_CLICK = 3;
+const NES_DMC_OPT_TRI_MUTE = 6;
 
 function emptyExportChannels() {
 	return [0, 0, 0, 0, 0];
@@ -180,6 +181,7 @@ class NesApuEngine {
 		this.wasmModule.nes_dmc_Tick(this.dmcPtr, 32);
 		this._writeDmc(TRIANGLE_BASE, 0);
 		this._writeDmc(TRIANGLE_BASE + 2, 0);
+		this._writeDmc(0x4017, 0x80);
 		this._writeDmc(0x4017, 0x40);
 	}
 
@@ -677,6 +679,7 @@ export function createNesApuEngine(wasmModule) {
 	wasmModule.nes_dmc_Init(dmcPtr);
 	wasmModule.nes_dmc_SetAPU(dmcPtr, apuPtr);
 	wasmModule.nes_dmc_SetOption(dmcPtr, NES_DMC_OPT_DPCM_ANTI_CLICK, 1);
+	wasmModule.nes_dmc_SetOption(dmcPtr, NES_DMC_OPT_TRI_MUTE, 0);
 	wasmModule.nes_apu_SetMask(apuPtr, 3);
 	wasmModule.nes_dmc_SetMask(dmcPtr, 0);
 	wasmModule.nes_apu_SetStereoMix(apuPtr, 0, 128, 128);

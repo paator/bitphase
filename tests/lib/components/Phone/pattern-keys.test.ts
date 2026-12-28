@@ -3,8 +3,8 @@ import { AY_CHIP } from '@/lib/chips/ay';
 import { patternEffectSections } from '@/lib/chips/ay/pt3-effect-sections';
 import { AY_PT3_PATTERN_SCHEMA } from '@/lib/chips/ay/schema';
 import {
-	noteCutKeys,
 	patternKeys,
+	specialNoteKeys,
 	type PatternKeyField
 } from '@/lib/components/Phone/pattern-keys';
 
@@ -58,8 +58,13 @@ describe('patternKeys', () => {
 		expect(keysFor({ type: 'symbol', slots: 31 }).at(-1)).toBe('V');
 		expect(keysFor({ type: 'symbol', slots: 15 }).at(-1)).toBe('F');
 		expect(keysFor({ isEffect: true, charOffset: 2, allowsTables: false })).toHaveLength(16);
-		expect(noteCutKeys(true).map(({ label }) => label)).toEqual(['OFF']);
-		expect(noteCutKeys(false).map(({ label }) => label)).toEqual(['OFF', '===']);
+		expect(specialNoteKeys(true).map(({ label }) => label)).toEqual(['OFF']);
+		expect(specialNoteKeys(false).map(({ label }) => label)).toEqual([
+			'OFF',
+			'===',
+			'0-0',
+			'H-H'
+		]);
 	});
 
 	it('offers a table only where an effect takes one', () => {

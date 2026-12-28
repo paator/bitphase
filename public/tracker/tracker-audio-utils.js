@@ -1,4 +1,5 @@
 import { PT3VolumeTable } from './pt3-volume-table.js';
+import { tuningValueAt } from './tracker-notes.js';
 
 export function advanceInstrumentRowPosition(position, rowsLength, loop) {
 	const length = rowsLength > 0 ? rowsLength : 1;
@@ -16,9 +17,7 @@ export function calculatePt3Volume(patternVolume, instrumentVolume) {
 }
 
 export function getEffectiveTuningPeriod(state, channelIndex, maxPeriod = 2047) {
-	const noteIndex = state.channelCurrentNotes[channelIndex];
-	if (noteIndex < 0 || noteIndex >= state.currentTuningTable.length) return 0;
-	let period = state.currentTuningTable[noteIndex];
+	let period = tuningValueAt(state, channelIndex, state.channelCurrentNotes[channelIndex]) ?? 0;
 	if (period <= 0) return 0;
 	const toneSliding = state.channelToneSliding?.[channelIndex] || 0;
 	const vibratoSliding = state.channelVibratoSliding?.[channelIndex] || 0;

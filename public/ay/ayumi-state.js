@@ -1,4 +1,5 @@
 import { DEFAULT_AYM_FREQUENCY } from './ayumi-constants.js';
+import { AY_TUNING_LIMITS } from './ay-tone.js';
 import TrackerState from '../tracker/tracker-state.js';
 import {
 	buildInstrumentIdToIndex,
@@ -56,6 +57,7 @@ class AyumiState extends TrackerState {
 
 	constructor(channelCount = 3, sharedTimeline = null) {
 		super(channelCount, sharedTimeline);
+		this.tuningLimits = AY_TUNING_LIMITS;
 		this.wasmModule = null;
 		this.ayumiPtr = null;
 		this.aymFrequency = DEFAULT_AYM_FREQUENCY;

@@ -276,6 +276,24 @@ describe('PatternNoteInput', () => {
 			});
 		});
 
+		describe('lowest and highest note input', () => {
+			it.each([
+				[']', 'BracketRight', '0-0'],
+				["'", 'Quote', 'H-H'],
+				[']', '', '0-0'],
+				["'", '', 'H-H']
+			])('should map key %s with code "%s" to %s', (key, code, note) => {
+				const pattern = new Pattern(DEFAULT_PATTERN_ID, DEFAULT_PATTERN_LENGTH);
+				const context = createMockContext(pattern);
+				const fieldInfo = createFieldInfo(DEFAULT_CHANNEL_INDEX);
+
+				const result = PatternNoteInput.handleNoteInput(context, fieldInfo, key, code);
+
+				expect(result).not.toBeNull();
+				expect(mockUpdateFieldValue).toHaveBeenCalledWith(context, fieldInfo, note);
+			});
+		});
+
 		describe('piano keyboard input', () => {
 			it('should map KeyQ to C-4', () => {
 				const pattern = new Pattern(DEFAULT_PATTERN_ID, DEFAULT_PATTERN_LENGTH);

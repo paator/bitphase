@@ -14,6 +14,24 @@ import {
 } from '@/lib/utils/note-utils';
 import { NoteName } from '@/lib/models/song';
 
+describe('lowest and highest notes', () => {
+	it('are written as 0-0 and H-H', () => {
+		expect(formatNoteFromEnum(NoteName.Lowest, 0)).toBe('0-0');
+		expect(formatNoteFromEnum(NoteName.Highest, 0)).toBe('H-H');
+		expect(parseNoteFromString('0-0')).toEqual({ noteName: NoteName.Lowest, octave: 0 });
+		expect(parseNoteFromString('H-H')).toEqual({ noteName: NoteName.Highest, octave: 0 });
+	});
+
+	it('have no place in the tuning table and stay the same on every chip', () => {
+		for (const note of ['0-0', 'H-H']) {
+			const { noteName, octave } = parseNoteFromString(note);
+			expect(noteToTuningTableIndex(noteName, octave)).toBeNull();
+			expect(noteStringToMidiNote(note)).toBeNull();
+			expect(fitNoteString(note, { min: -5, max: 8 })).toBe(note);
+		}
+	});
+});
+
 describe('note-utils MIDI', () => {
 	describe('noteStringToMidiNote', () => {
 		it('reverses midiNoteToNoteString for every tracker note', () => {

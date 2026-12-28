@@ -25,6 +25,8 @@ describe('piano note events', () => {
 		expect(noteEventKind('R--')).toBe('off');
 		expect(noteEventKind('===')).toBe('release');
 		expect(noteEventKind('C-4')).toBe('pitched');
+		expect(noteEventKind('0-0')).toBe('pitched');
+		expect(noteEventKind('H-H')).toBe('pitched');
 		expect(gateNote(true)).toBe('===');
 		expect(gateNote(false)).toBe('OFF');
 	});
@@ -32,6 +34,7 @@ describe('piano note events', () => {
 	it('converts between note text and pitch index', () => {
 		expect(notePitchIndex('C-4')).toBe(36);
 		expect(notePitchIndex('OFF')).toBeNull();
+		expect(notePitchIndex('0-0')).toBeNull();
 		expect(pitchNoteText(36)).toBe('C-4');
 		expect(notePitchIndex(pitchNoteText(41))).toBe(41);
 	});

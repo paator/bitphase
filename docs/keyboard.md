@@ -94,6 +94,10 @@ With the default shortcuts, `/` is **octave down**, so it does not enter the pia
 
 Press `A` for **OFF** (note cut / note off).
 
+### Lowest and highest note
+
+Press `]` for `0-0`, the [lowest pitch the chip can play](/pattern-editor#lowest-and-highest-notes), or `'` for `H-H`, the highest.
+
 ### MIDI
 
 MIDI keyboards can also enter notes when MIDI input is enabled in settings.

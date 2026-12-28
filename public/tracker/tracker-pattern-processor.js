@@ -6,6 +6,7 @@ import {
 	releaseChannelInstrument
 } from './tracker-instrument-channel.js';
 import { findPatternJumpRow } from './pattern-jump.js';
+import { noteIndexOf, offsetNoteIndex, tuningValueAt } from './tracker-notes.js';
 import {
 	clearAllEffectTableSlots,
 	clearEffectTableSlot,
@@ -146,19 +147,17 @@ class TrackerPatternProcessor {
 				continue;
 			}
 
-			if (baseNote < 0 || baseNote >= this.state.currentTuningTable.length) {
+			if (tuningValueAt(this.state, channelIndex, baseNote) === null) {
 				this.state.channelCurrentNotes[channelIndex] = baseNote;
 				continue;
 			}
 
 			const tableOffset = this._getTableOffset(channelIndex, table);
-			let finalNote = baseNote + tableOffset;
-
-			const maxNote = this.state.currentTuningTable.length - 1;
-			if (finalNote < 0) finalNote = 0;
-			if (finalNote > maxNote) finalNote = maxNote;
-
-			this.state.channelCurrentNotes[channelIndex] = finalNote;
+			this.state.channelCurrentNotes[channelIndex] = offsetNoteIndex(
+				this.state,
+				baseNote,
+				tableOffset
+			);
 
 			this.state.tableCounters[channelIndex]++;
 			if (this.state.tableCounters[channelIndex] >= 1) {
@@ -301,7 +300,7 @@ class TrackerPatternProcessor {
 			if (this.state.channelKeyOn) {
 				this.state.channelKeyOn[channelIndex] = true;
 			}
-			const noteValue = row.note.name - 2 + (row.note.octave - this.state.lowestOctave) * 12;
+			const noteValue = noteIndexOf(row.note, this.state.lowestOctave);
 
 			this.state.channelPreviousNotes[channelIndex] = this.state.channelHasPlayedNote[
 				channelIndex
@@ -625,16 +624,11 @@ class TrackerPatternProcessor {
 		const currentNote = this.state.channelBaseNotes[channelIndex];
 		const previousNote = this.state.channelPreviousNotes[channelIndex];
 
-		const hasValidPrevious =
-			previousNote >= 0 &&
-			previousNote < this.state.currentTuningTable.length &&
-			currentNote >= 0 &&
-			currentNote < this.state.currentTuningTable.length;
+		const previousTone = tuningValueAt(this.state, channelIndex, previousNote);
+		const currentTone = tuningValueAt(this.state, channelIndex, currentNote);
 
-		if (!hasValidPrevious) return;
+		if (previousTone === null || currentTone === null) return;
 
-		const previousTone = this.state.currentTuningTable[previousNote];
-		const currentTone = this.state.currentTuningTable[currentNote];
 		const delta = currentTone - previousTone;
 
 		const currentSliding = this.state.channelToneSliding
@@ -1044,15 +1038,11 @@ class TrackerPatternProcessor {
 				this.state.channelArpeggioCounter[channelIndex] = result.counter;
 				this.state.channelArpeggioPosition[channelIndex] = result.position;
 
-				const baseNote = this.state.channelBaseNotes[channelIndex];
-				const arpeggioNote = baseNote + semitoneOffset;
-
-				const maxNote = this.state.currentTuningTable.length - 1;
-				let finalNote = arpeggioNote;
-				if (finalNote < 0) finalNote = 0;
-				if (finalNote > maxNote) finalNote = maxNote;
-
-				this.state.channelCurrentNotes[channelIndex] = finalNote;
+				this.state.channelCurrentNotes[channelIndex] = offsetNoteIndex(
+					this.state,
+					this.state.channelBaseNotes[channelIndex],
+					semitoneOffset
+				);
 			}
 		}
 	}

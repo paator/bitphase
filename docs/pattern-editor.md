@@ -107,11 +107,32 @@ Notes go from octave -5 to 8. Negative octaves are written in lowercase with `_`
 
 Song fields for a YM2413 song are the channel layout, the chip clock, the interrupt rate, and A4 tuning.
 
+### Lowest and highest notes
+
+`0-0` plays the lowest pitch the chip can make, and `H-H` the highest. These are the real limits of the chip, even where you can no longer hear the note:
+
+| Chip         | `0-0`                             | `H-H`                                   |
+| ------------ | --------------------------------- | --------------------------------------- |
+| AY           | Tone period `FFF`                 | Tone period `1`, about 111 kHz          |
+| NES pulse    | Timer `7FF`, about 55 Hz on NTSC  | Timer `8`, 12 kHz. Below it is silent   |
+| NES triangle | Timer `7FF`, about 27 Hz on NTSC  | Timer `0`, 56 kHz                       |
+| NES noise    | Slowest noise                     | Fastest noise                           |
+| SAA1099      | 31 Hz at 8 MHz                    | 7.8 kHz at 8 MHz                        |
+| YM2413       | 0 Hz, the wave stands still       | About 6.2 kHz                           |
+
+A note above hearing is still useful. On an AY, `H-H` on a channel that plays the envelope makes the envelope half as loud.
+
+Slides, portamento, vibrato, detune, and the instrument's own pitch changes start from that pitch. Transpose leaves these notes alone.
+
+For tables and arpeggio, `0-0` is one semitone below the chip's lowest note, and `H-H` is one semitone above its highest. On an AY, `0-0` with a table offset of `1` plays `C-1`, and with `13` it plays `C-2`. An offset that goes past `0-0` or `H-H` stays on it. Normal notes still stop at the chip's lowest and highest note.
+
+On **DPCM** `0-0` and `H-H` themselves are silent, because each sample belongs to a normal note. YM2413 drums play them only with **Drums follow the note** on.
+
 ## Entering data
 
 Put the cursor on a field, then type. The status bar at the bottom often hints what the current field expects.
 
-- **Notes** - on a note field, play the computer keyboard like a piano (layout in [Keyboard](/keyboard)). Press `A` for **OFF** (note cut). Delete or Backspace clears back to `---`.
+- **Notes** - on a note field, play the computer keyboard like a piano (layout in [Keyboard](/keyboard)). Press `A` for **OFF** (note cut), `]` for `0-0`, or `'` for `H-H`. Delete or Backspace clears back to `---`.
 - **Octave** - use the toolbar octave (1-8, or -5 to 8 when the project has a YM2413 song), or `*` / `/` while you work, so you are not stuck in one range. A note outside the octaves of a chip goes to the nearest octave it has: `c_5` becomes `C-1` on an AY.
 - **Hex and symbols** - type `0`-`9` and `A`-`F` for hex fields, or `A`-`Z` for instrument and table ids. Empty digits show as `.`.
 - **Effects** - Four characters. See [Effects](/effects).

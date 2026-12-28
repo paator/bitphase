@@ -50,6 +50,23 @@ it('blocks unsupported content even in patterns outside the order', () => {
 	]);
 });
 
+it.each([NoteName.Lowest, NoteName.Highest])('blocks note %i, which PT3 cannot hold', (name) => {
+	const song = new Song(AY_CHIP_SCHEMA);
+	song.chipType = 'ay';
+	song.patterns[0].channels[0].rows[0].note = new Note(name, 0);
+
+	expect(
+		getPt3CompatibilityIssues({
+			songs: [song],
+			patterns: [song.patterns],
+			patternOrder: [0],
+			instruments: [],
+			tables: [],
+			settings: {}
+		})
+	).toEqual(['Replace 0-0 and H-H notes with PT3-compatible notes.']);
+});
+
 it('hides the global effect column and reads channel slides as shared envelope effects', () => {
 	expect(AY_PT3_PATTERN_SCHEMA.globalTemplate).toBe('{envelopeValue} {noiseValue}');
 	expect(AY_PT3_PATTERN_SCHEMA.globalFields?.envelopeEffect).toBeUndefined();

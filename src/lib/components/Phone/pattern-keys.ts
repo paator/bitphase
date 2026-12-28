@@ -1,4 +1,5 @@
 import type { EffectStatusHint } from '../../chips/base/effect-status';
+import { HIGHEST_NOTE, LOWEST_NOTE } from '../../utils/note-utils';
 
 export interface PatternKey {
 	/** The character that the desktop keyboard would type. */
@@ -26,10 +27,13 @@ const EFFECT_TABLE_MARK = 'T';
 
 const NOTE_OFF_KEY: PatternKey = { key: 'A', label: 'OFF', name: 'Stop' };
 const NOTE_RELEASE_KEY: PatternKey = { key: '\\', label: '===', name: 'Release' };
+const LOWEST_NOTE_KEY: PatternKey = { key: ']', label: LOWEST_NOTE, name: 'Lowest' };
+const HIGHEST_NOTE_KEY: PatternKey = { key: "'", label: HIGHEST_NOTE, name: 'Highest' };
 
-/** The keys beside the piano. PT3 songs have no release notes. */
-export function noteCutKeys(pt3Mode: boolean): PatternKey[] {
-	return pt3Mode ? [NOTE_OFF_KEY] : [NOTE_OFF_KEY, NOTE_RELEASE_KEY];
+/** The keys beside the piano. PT3 songs only have OFF. */
+export function specialNoteKeys(pt3Mode: boolean): PatternKey[] {
+	if (pt3Mode) return [NOTE_OFF_KEY];
+	return [NOTE_OFF_KEY, NOTE_RELEASE_KEY, LOWEST_NOTE_KEY, HIGHEST_NOTE_KEY];
 }
 
 function characters(text: string): PatternKey[] {

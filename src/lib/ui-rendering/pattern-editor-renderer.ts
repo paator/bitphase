@@ -13,6 +13,7 @@ import {
 	allowsEffectColumnChanges
 } from '../chips/base/channel-effect-columns';
 import { emptyNoteBaselineYOffset, type EmptyNoteAlignment } from './empty-note-alignment';
+import { isSoundingNoteName, parseNoteFromString } from '../utils/note-utils';
 import type { ChannelHeaderRoute } from '../chips/base/header-route';
 import { RowBitmapCache } from './row-bitmap-cache';
 import { MonospaceTextRun } from './monospace-text-run';
@@ -1325,10 +1326,10 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 					return this.patternColors.patternNoteOff;
 				}
 
-				const validNotePattern = /^[A-G][#-]\d$/;
-				const isPartOfValidNote = validNotePattern.test(fieldText);
-
-				if ((char === '.' || char === '-') && !isPartOfValidNote) {
+				if (
+					(char === '.' || char === '-') &&
+					!isSoundingNoteName(parseNoteFromString(fieldText).noteName)
+				) {
 					return this.getEmptyFieldColor(data);
 				}
 			}

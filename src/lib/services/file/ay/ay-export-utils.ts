@@ -1,3 +1,4 @@
+import { effectiveAyTone } from '../../../../../public/ay/ay-tone.js';
 import {
 	clampSamplePlaybackPosition,
 	computeSamplePitchScale,
@@ -344,6 +345,7 @@ type SampleCaptureEngineState = {
 	channelMuted: boolean[];
 	channelCurrentNotes: number[];
 	currentTuningTable: number[];
+	tuningLimitsOf: (channelIndex: number) => { lowest: number; highest: number };
 	channelToneSliding?: number[];
 	channelVibratoSliding?: number[];
 	channelDetune?: number[];
@@ -367,21 +369,6 @@ type SampleCaptureRegisterState = {
 		timerEffects?: { sid?: { enabled?: boolean; kind?: number; baseVolume?: number } };
 	}>;
 };
-
-function captureEffectiveTone(state: SampleCaptureEngineState, channelIndex: number): number {
-	const noteIndex = state.channelCurrentNotes[channelIndex] ?? -1;
-	if (noteIndex < 0 || noteIndex >= state.currentTuningTable.length) {
-		return 0;
-	}
-	const baseTone = state.currentTuningTable[noteIndex] ?? 0;
-	if (baseTone <= 0) {
-		return 0;
-	}
-	const toneSliding = state.channelToneSliding?.[channelIndex] ?? 0;
-	const vibratoSliding = state.channelVibratoSliding?.[channelIndex] ?? 0;
-	const detune = state.channelDetune?.[channelIndex] ?? 0;
-	return (baseTone + toneSliding + vibratoSliding + detune) & 0xfff;
-}
 
 function samplePositionForCapture(
 	state: SampleCaptureEngineState,
@@ -441,7 +428,11 @@ export function extractHardwareTaymSampleStates(
 		const instrument = instrumentIndex >= 0 ? state.instruments[instrumentIndex] : undefined;
 		const bounds = instrument ? normalizeSamplePlaybackBounds(instrument) : null;
 		const sidEffect = registerState.channels[channelIndex]?.timerEffects?.sid;
-		const effectiveTone = captureEffectiveTone(state, channelIndex);
+		const effectiveTone = effectiveAyTone(
+			state,
+			channelIndex,
+			state.channelCurrentNotes[channelIndex]
+		);
 
 		const playing =
 			!!bounds &&

@@ -121,6 +121,8 @@ export function getPt3CompatibilityIssues({
 					}
 					if (name === NoteName.Release)
 						issues.add('Replace release notes with PT3-compatible notes.');
+					if (name === NoteName.Lowest || name === NoteName.Highest)
+						issues.add('Replace 0-0 and H-H notes with PT3-compatible notes.');
 					if (row.volume === -1) issues.add('Replace explicit zero channel volumes.');
 					if (
 						row.effects.some((slot) => {

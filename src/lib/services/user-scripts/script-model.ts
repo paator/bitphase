@@ -165,7 +165,7 @@ function normalizeEffectList(value: unknown): (ScriptEffect | null)[] | null {
 }
 
 function describeField(key: string, field: ChipField, schema: ChipSchema): string {
-	if (key === 'note') return '"C-4", "---", "OFF", "==="';
+	if (key === 'note') return '"C-4", "---", "OFF", "===", "0-0", "H-H"';
 	if (key === 'volume') return describeVolume(field, volumeMaxForSchema(schema));
 	if (key === 'instrument' || key === 'table') return 'number';
 	if (field.storesEffect || isEffectFieldKey(key, schema)) return 'nil or effect table';

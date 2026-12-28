@@ -5,7 +5,14 @@ import {
 	resetChipChannelArrays,
 	resizeChipChannelArrays
 } from '../tracker/tracker-chip-state.js';
-import { NES_CHANNEL_COUNT, NES_NTSC_CPU_FREQUENCY } from './nes-constants.js';
+import {
+	NES_CHANNEL_COUNT,
+	NES_NTSC_CPU_FREQUENCY,
+	NES_PULSE_TUNING_LIMITS,
+	NES_TRIANGLE_TUNING_LIMITS
+} from './nes-constants.js';
+
+const NES_TRIANGLE_HARDWARE_CHANNEL = 2;
 
 const NES_CHANNEL_ARRAY_SPECS = [
 	['channelInstruments', -1],
@@ -58,6 +65,8 @@ class NesState extends TrackerState {
 
 	constructor(sharedTimeline) {
 		super(NES_CHANNEL_COUNT, sharedTimeline);
+		this.tuningLimits = NES_PULSE_TUNING_LIMITS;
+		this.resolveHardwareChannel = null;
 		this.wasmModule = null;
 		this.wasmBuffer = null;
 		this.apuPtr = 0;
@@ -76,6 +85,17 @@ class NesState extends TrackerState {
 		this.apuPtr = apuPtr;
 		this.dmcPtr = dmcPtr;
 		this.wasmBuffer = wasmBuffer;
+	}
+
+	setHardwareChannelResolver(resolver) {
+		this.resolveHardwareChannel = resolver;
+	}
+
+	tuningLimitsOf(channelIndex) {
+		const hardwareChannel = this.resolveHardwareChannel?.(channelIndex) ?? channelIndex;
+		return hardwareChannel === NES_TRIANGLE_HARDWARE_CHANNEL
+			? NES_TRIANGLE_TUNING_LIMITS
+			: this.tuningLimits;
 	}
 
 	setCpuFrequency(frequency) {

@@ -126,11 +126,12 @@ export class NesWorkletSlot extends TrackerWorkletSlot {
 	}
 
 	_bindAudioDriverHardwareResolver() {
-		this.audioDriver?.setHardwareChannelResolver?.((logicalIndex) =>
+		const resolver = (logicalIndex) =>
 			this.virtualChannelMixer.hasVirtualChannels()
 				? this.virtualChannelMixer.getHardwareChannelIndex(logicalIndex)
-				: logicalIndex
-		);
+				: logicalIndex;
+		this.state.setHardwareChannelResolver(resolver);
+		this.audioDriver?.setHardwareChannelResolver?.(resolver);
 	}
 
 	_applyVirtualChannelResize() {

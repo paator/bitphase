@@ -1,5 +1,5 @@
 import { Note, NoteName, type Pattern, type Row } from '../../models/song';
-import { isPitchedNoteName } from '../../utils/note-utils';
+import { isSoundingNoteName } from '../../utils/note-utils';
 
 const NO_INSTRUMENT = 0;
 
@@ -22,7 +22,7 @@ export function writeNotesForPt3Instruments(patterns: readonly Pattern[]): void 
 				continue;
 			}
 			if (row.note.name === NoteName.None) continue;
-			playing = isPitchedNoteName(row.note.name) ? row.note : null;
+			playing = isSoundingNoteName(row.note.name) ? row.note : null;
 			if (!playing) continue;
 			if (pending > 0 && !(Number(row.instrument) > 0)) row.instrument = pending;
 			pending = NO_INSTRUMENT;

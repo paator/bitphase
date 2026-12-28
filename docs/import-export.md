@@ -110,6 +110,8 @@ PT3 instruments have at most 64 steps, so PT3 compatibility mode allows `4XY` po
 
 In PT3 compatibility mode, as in Vortex Tracker II, an instrument number works only on a row that also has a note or OFF. On a row without a note it does nothing, and export leaves it out.
 
+PT3 has no `0-0` and `H-H` notes. Replace them before you turn on PT3 compatibility mode or export.
+
 PT3 stores tracker speed, the tuning table index, and the song data. Vortex Tracker II opens the **Natural** tuning table, but ZX Spectrum players only have the first four tables and play such a file with **ProTracker 3.3** tuning. Set the AY clock, interrupt rate, and stereo layout in the player for your target machine.
 
 ### PSG

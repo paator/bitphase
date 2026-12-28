@@ -29,7 +29,7 @@
 	import PatternEditor from '../Song/PatternEditor.svelte';
 	import PatternOrder from '../Song/PatternOrder.svelte';
 	import type { PatternEditorCursor } from '../Song/types';
-	import { noteCutKeys, patternKeys } from './pattern-keys';
+	import { specialNoteKeys, patternKeys } from './pattern-keys';
 	import PhoneIconButton from './PhoneIconButton.svelte';
 	import PhoneKeyboard from './PhoneKeyboard.svelte';
 	import PhoneKeyGrid from './PhoneKeyGrid.svelte';
@@ -360,7 +360,7 @@
 						{:else if takesNotes}
 							<div class="flex h-full flex-col">
 								<div class="min-h-0 flex-1">
-									{@render keyGrid(noteCutKeys(pt3Mode))}
+									{@render keyGrid(specialNoteKeys(pt3Mode))}
 								</div>
 								<PhoneKeyboard controls={noteControls} slides={false} />
 							</div>

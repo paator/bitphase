@@ -1,4 +1,6 @@
 export const NES_CHANNEL_COUNT = 5;
+export const NES_PULSE_TUNING_LIMITS = { lowest: 2048, highest: 9 };
+export const NES_TRIANGLE_TUNING_LIMITS = { lowest: 2048, highest: 1 };
 
 export const NES_APU_STRUCT_SIZE = 512;
 export const NES_DMC_STRUCT_SIZE = 512;

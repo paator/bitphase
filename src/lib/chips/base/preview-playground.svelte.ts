@@ -372,9 +372,13 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 			event.code,
 			options.getChip().schema.octaveRange
 		);
+		const extremeNote = PatternNoteInput.mapKeyToExtremeNote(event.key, event.code);
 		if (pianoNote) {
 			event.preventDefault();
 			noteStr = formatNoteFromEnum(pianoNote.noteName, pianoNote.octave);
+		} else if (extremeNote) {
+			event.preventDefault();
+			noteStr = extremeNote;
 		} else if (keyLower === 'a') {
 			event.preventDefault();
 			noteStr = 'OFF';

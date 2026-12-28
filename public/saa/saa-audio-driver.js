@@ -6,6 +6,7 @@ import {
 	releaseChannelInstrument
 } from '../tracker/tracker-instrument-channel.js';
 import EffectAlgorithms from '../tracker/effect-algorithms.js';
+import { tuningValueAt } from '../tracker/tracker-notes.js';
 import { sampleSaaMixerRow } from './saa-worklet-macros.js';
 import { SAA_LEVEL_MAX } from './saa-constants.js';
 import {
@@ -169,11 +170,11 @@ function envelopeClockSteps(byte) {
 
 function sourceTonePeriod(state, channelIndex) {
 	if (!state.channelSoundEnabled?.[channelIndex]) return 0;
-	const table = state.currentTuningTable;
 	const note = state.channelBaseNotes?.[channelIndex];
 	const index = typeof note === 'number' ? note : state.channelCurrentNotes?.[channelIndex];
-	if (!table || typeof index !== 'number' || index < 0 || index >= table.length) return 0;
-	let period = (table[index] | 0) + pitchOffset(state, channelIndex);
+	const tuning = tuningValueAt(state, channelIndex, index);
+	if (tuning === null) return 0;
+	let period = (tuning | 0) + pitchOffset(state, channelIndex);
 	if (period < 0) period = 0;
 	if (period > SAA_TONE_CODE_MAX) period = SAA_TONE_CODE_MAX;
 	return period;
@@ -236,10 +237,13 @@ function sampleToneOffset(state, channelIndex, row) {
 }
 
 function packedTone(state, channelIndex, toneOffset) {
-	const note = state.channelCurrentNotes?.[channelIndex] ?? 0;
-	const table = state.currentTuningTable;
-	if (!table || note < 0 || note >= table.length) return null;
-	const code = saaPitchCode(table[note], pitchOffset(state, channelIndex) + toneOffset);
+	const tuning = tuningValueAt(
+		state,
+		channelIndex,
+		state.channelCurrentNotes?.[channelIndex] ?? 0
+	);
+	if (tuning === null) return null;
+	const code = saaPitchCode(tuning, pitchOffset(state, channelIndex) + toneOffset);
 	return {
 		octave: (code >> 8) & 7,
 		freq: code & 0xff

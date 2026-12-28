@@ -8,6 +8,7 @@ import {
 	releaseChannelInstrument
 } from '../tracker/tracker-instrument-channel.js';
 import EffectAlgorithms from '../tracker/effect-algorithms.js';
+import { tuningValueAt } from '../tracker/tracker-notes.js';
 import {
 	OPLL_DRUM_MODE_FM_CHANNEL_COUNT,
 	OPLL_LEVEL_MAX,
@@ -168,8 +169,8 @@ class OpllAudioDriver {
 			channel.block = pitch.block;
 			return;
 		}
-		const tuning = state.currentTuningTable[state.channelCurrentNotes[channelIndex]];
-		if (typeof tuning !== 'number') return;
+		const tuning = tuningValueAt(state, channelIndex, state.channelCurrentNotes[channelIndex]);
+		if (tuning === null) return;
 		writeOpllPitch(opllTuningFrequency(tuning + offset), state.clockRate, channel);
 	}
 

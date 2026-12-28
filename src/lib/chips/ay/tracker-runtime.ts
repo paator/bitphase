@@ -71,6 +71,7 @@ export interface AyTrackerState {
 	channelMuted: boolean[];
 	channelCurrentNotes: number[];
 	currentTuningTable: number[];
+	tuningLimitsOf: (channelIndex: number) => { lowest: number; highest: number };
 	instruments: Array<{ sampleData?: number[] }>;
 	channelPortamentoActive?: boolean[];
 	channelSamplePositions?: number[];

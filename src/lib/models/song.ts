@@ -24,7 +24,9 @@ enum NoteName {
 	A,
 	ASharp,
 	B,
-	Release
+	Release,
+	Lowest,
+	Highest
 }
 
 enum EffectType {

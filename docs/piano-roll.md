@@ -28,6 +28,8 @@ The bottom **lane** is one pattern field at a time: instrument, table, volume (o
 
 ## Notes
 
+The grid does not show `0-0` and `H-H` notes, but a note before one still ends there. Edit them in the pattern editor.
+
 Click an empty cell to place a note at that pitch and row, then drag to set how many rows it lasts. Drag the body of a note to move it in time or pitch. Drag the right edge to change its length.
 
 | Gesture | Result |

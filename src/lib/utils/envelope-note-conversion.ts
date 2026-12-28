@@ -1,5 +1,5 @@
-import { NoteName, type Note } from '../models/song';
-import { parseNoteFromString, formatNoteFromEnum } from './note-utils';
+import type { NoteName } from '../models/song';
+import { parseNoteFromString, formatNoteFromEnum, isPitchedNoteName } from './note-utils';
 
 export function noteToEnvelopePeriod(noteIndex: number, tuningTable: number[]): number {
 	if (noteIndex < 0 || noteIndex >= tuningTable.length) {
@@ -37,16 +37,8 @@ export function noteStringToEnvelopePeriod(
 	tuningTable: number[],
 	currentOctave: number
 ): number {
-	if (noteStr === '---' || noteStr === 'OFF' || noteStr === '===') {
-		return 0;
-	}
-
 	const parsed = parseNoteFromString(noteStr);
-	if (
-		parsed.noteName === NoteName.None ||
-		parsed.noteName === NoteName.Off ||
-		parsed.noteName === NoteName.Release
-	) {
+	if (!isPitchedNoteName(parsed.noteName)) {
 		return 0;
 	}
 

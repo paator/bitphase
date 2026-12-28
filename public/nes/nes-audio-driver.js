@@ -1,4 +1,5 @@
 import { calculatePt3Volume, getEffectiveTuningPeriod } from '../tracker/tracker-audio-utils.js';
+import { HIGHEST_NOTE_INDEX, LOWEST_NOTE_INDEX } from '../tracker/tracker-notes.js';
 import { sampleNesApuRow } from './nes-worklet-macros.js';
 import {
 	assignPatternRowInstrument,
@@ -48,6 +49,10 @@ import { processNesDpcmPitchEffect } from './nes-dpcm-pitch.js';
 import { applyNesLinearCounter, processNesLinearCounterEffect } from './nes-linear-counter.js';
 
 const NES_NOISE_PERIOD_COUNT = 16;
+const NES_EXTREME_NOISE_NOTES = {
+	[LOWEST_NOTE_INDEX]: 0,
+	[HIGHEST_NOTE_INDEX]: NES_NOISE_PERIOD_COUNT - 1
+};
 
 function resolveNesNoisePeriodFromSemitoneOffset(semitoneOffset) {
 	const wrapped =
@@ -264,7 +269,8 @@ class NesAudioDriver {
 	}
 
 	resolveNoisePeriod(state, channelIndex, toneOffset = 0) {
-		const noteIndex = state.channelCurrentNotes[channelIndex];
+		const currentNote = state.channelCurrentNotes[channelIndex];
+		const noteIndex = NES_EXTREME_NOISE_NOTES[currentNote] ?? currentNote;
 		const toneSliding = state.channelToneSliding?.[channelIndex] || 0;
 		const vibratoSliding = state.channelVibratoSliding?.[channelIndex] || 0;
 		const detune = state.channelDetune?.[channelIndex] || 0;

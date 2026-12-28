@@ -7,6 +7,7 @@ import {
 } from '../tracker/tracker-chip-state.js';
 import { SAA_CHANNEL_COUNT, SAA_LEVEL_MAX, SAA_SAM_CLOCK } from './saa-constants.js';
 import { clearSaaEffectTables } from './saa-effect-tables.js';
+import { SAA_TUNING_LIMITS } from './saa-levels.js';
 
 const SAA_CHANNEL_ARRAY_SPECS = [
 	['channelInstruments', -1],
@@ -35,6 +36,7 @@ class SaaState extends TrackerState {
 
 	constructor(sharedTimeline) {
 		super(SAA_CHANNEL_COUNT, sharedTimeline);
+		this.tuningLimits = SAA_TUNING_LIMITS;
 		this.wasmModule = null;
 		this.wasmBuffer = null;
 		this.chipPtr = 0;

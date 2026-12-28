@@ -23,6 +23,11 @@ describe('PatternValueUpdates note range', () => {
 		expect(PatternValueUpdates.incrementNoteValue('B-3', 1)).toBe('C-4');
 	});
 
+	it('leaves the lowest and highest notes alone', () => {
+		expect(PatternValueUpdates.incrementNoteValue('0-0', 12)).toBe('0-0');
+		expect(PatternValueUpdates.incrementNoteValue('H-H', -1)).toBe('H-H');
+	});
+
 	it('goes into negative octaves when the chip has them', () => {
 		const range = { min: -5, max: 8 };
 		expect(PatternValueUpdates.incrementNoteValue('C-0', -1, range)).toBe('b_1');

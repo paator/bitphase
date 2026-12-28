@@ -4,7 +4,7 @@ import {
 	noteToTuningTableIndex,
 	parseNoteFromString,
 	tuningTableIndexToNote,
-	isPitchedNoteName,
+	isSoundingNoteName,
 	type OctaveRange
 } from '../../utils/note-utils';
 
@@ -36,7 +36,7 @@ export function noteEventKind(value: unknown): NoteEventKind {
 	if (value === OFF_NOTE || value === LEGACY_OFF_NOTE) return 'off';
 	if (value === RELEASE_NOTE) return 'release';
 	if (typeof value !== 'string') return 'empty';
-	return isPitchedNoteName(parseNoteFromString(value).noteName) ? 'pitched' : 'empty';
+	return isSoundingNoteName(parseNoteFromString(value).noteName) ? 'pitched' : 'empty';
 }
 
 export function isGateKind(kind: NoteEventKind): kind is 'off' | 'release' {

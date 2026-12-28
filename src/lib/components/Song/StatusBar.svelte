@@ -74,7 +74,7 @@
 		const fieldType = field.type;
 
 		if (fieldType === 'note') {
-			return 'Note: Enter a note. You can enter OFF to stop playback, or RELEASE to jump to the instrument release.';
+			return 'Note: OFF stops the note, RELEASE jumps to the instrument release, 0-0 is the lowest pitch, H-H the highest.';
 		}
 
 		if (selectedFieldKey === 'instrument') {
