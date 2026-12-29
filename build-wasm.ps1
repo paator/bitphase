@@ -21,6 +21,9 @@ $nesApuArgs = "external/nsfplug/nes_apu.c", "external/nsfplug/nes_dmc.c", $resam
 $nesMmc5Args = "external/nsfplug/nes_mmc5.c", "-o", "public/nes/nes_mmc5.wasm",
     "-s", "EXPORTED_FUNCTIONS=`"[\`"_nes_mmc5_Init\`", \`"_nes_mmc5_Reset\`", \`"_nes_mmc5_Tick\`", \`"_nes_mmc5_Render\`", \`"_nes_mmc5_Write\`", \`"_nes_mmc5_SetMask\`", \`"_nes_mmc5_SetStereoMix\`", \`"_nes_mmc5_TickFrameSequence\`"]`""
 
+$emu2413Args = "external/emu2413/emu2413.c", "-o", "public/emu2413/emu2413.wasm",
+    "-s", "EXPORTED_FUNCTIONS=`"[\`"_OPLL_new\`", \`"_OPLL_delete\`", \`"_OPLL_setChipType\`", \`"_OPLL_setRate\`", \`"_OPLL_writeIO\`", \`"_OPLL_calc\`", \`"_OPLL_reset\`", \`"_malloc\`", \`"_free\`"]`""
+
 $saaSoundArgs = "external/saasound/SAAAmp.cpp",
 	"external/saasound/SAADevice.cpp",
 	"external/saasound/SAAEnv.cpp",
@@ -94,7 +97,7 @@ if (-not $python) {
     exit 1
 }
 
-foreach ($dir in @('public/ay', 'public/nes', 'public/saa', 'public/ymfm')) {
+foreach ($dir in @('public/ay', 'public/nes', 'public/saa', 'public/ymfm', 'public/emu2413')) {
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
 }
 
@@ -103,6 +106,8 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $python $emccPy @emccArgs @nesApuArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $python $emccPy @emccArgs @nesMmc5Args
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& $python $emccPy @emccArgs @emu2413Args
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $python $emppPy @emppArgs @saaSoundArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
