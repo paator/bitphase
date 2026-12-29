@@ -76,6 +76,9 @@ describe('AY chip settings schema hooks', () => {
 			const context = { pt3Mode };
 			expect(settingConditionMet(setting('stMixing').showWhen, context)).toBe(shown);
 			expect(
+				settingConditionMet(setting('envelopePitchDithering').showWhen, context)
+			).toBe(shown);
+			expect(
 				settingConditionMet(setting('tuningTableIndex').dynamicOption!.showWhen, context)
 			).toBe(shown);
 			expect(settingConditionMet(setting('chipFrequency').showWhen, context)).toBe(true);

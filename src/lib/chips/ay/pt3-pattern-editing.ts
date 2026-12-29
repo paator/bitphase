@@ -9,6 +9,7 @@ import {
 	toPt3EditorEffect
 } from './pt3-effect-commands';
 import { resolveSchemaForSettings } from '../base/schema';
+import { PERIOD_WIDTH } from './envelope-fixed-point';
 import { AYConverter } from './adapter';
 import { pt3PatternColumnHelp } from './column-help';
 import { AY_PT3_PATTERN_SCHEMA } from './schema';
@@ -21,6 +22,30 @@ import {
 } from '../base/channel-effect-columns';
 
 export function patternEditingChip(chip: Chip, song: Song | undefined): Chip {
+	const editor = baseEditingChip(chip, song);
+	if (chip.type !== 'ay' || isPt3Song(song) || song?.getSetting('envelopePitchDithering') !== true) {
+		return editor;
+	}
+	const fields = editor.schema.globalFields!;
+	return {
+		...editor,
+		schema: {
+			...editor.schema,
+			globalFields: {
+				...fields,
+				envelopeValue: { ...fields.envelopeValue, length: PERIOD_WIDTH, fractionalHex: true }
+			}
+		},
+		hints: {
+			...editor.hints,
+			patternColumnHelp: (key) => key === 'envelopeValue'
+				? 'Envelope period · Last hex digit adds 0–15 sixteenths (000A.4 = 10.25).'
+				: editor.hints.patternColumnHelp?.(key) ?? null
+		}
+	};
+}
+
+function baseEditingChip(chip: Chip, song: Song | undefined): Chip {
 	if (!song) return chip;
 	if (chip.type !== 'ay' || !isPt3Song(song)) {
 		const schema = resolveSchemaForSettings(chip.schema, song.settingValues());

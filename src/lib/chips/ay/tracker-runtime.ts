@@ -78,6 +78,7 @@ export interface AyTrackerState {
 	channelSamplePhase?: number[];
 	aymFrequency: number;
 	pt3Mode: boolean;
+	envelopePitchDithering: boolean;
 	advancePosition(leaderPatternLength?: number): boolean;
 	setPattern(pattern: NonNullable<AyTrackerState['currentPattern']>): void;
 	setPatternOrder(order: number[], loopPointId?: number): void;

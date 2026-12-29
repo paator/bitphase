@@ -1,11 +1,16 @@
 import type { NoteName } from '../models/song';
 import { parseNoteFromString, formatNoteFromEnum, isPitchedNoteName } from './note-utils';
 
-export function noteToEnvelopePeriod(noteIndex: number, tuningTable: number[]): number {
+export function noteToEnvelopePeriod(
+	noteIndex: number,
+	tuningTable: number[],
+	fractional = false
+): number {
 	if (noteIndex < 0 || noteIndex >= tuningTable.length) {
 		return 0;
 	}
-	return Math.round(tuningTable[noteIndex] / 16);
+	const period = tuningTable[noteIndex] / 16;
+	return fractional ? period : Math.round(period);
 }
 
 export function envelopePeriodToNote(envelopePeriod: number, tuningTable: number[]): number | null {
@@ -17,7 +22,8 @@ export function envelopePeriodToNote(envelopePeriod: number, tuningTable: number
 	let bestDistance = Infinity;
 
 	for (let i = 0; i < tuningTable.length; i++) {
-		const noteEnvelopePeriod = Math.round(tuningTable[i] / 16);
+		const period = tuningTable[i] / 16;
+		const noteEnvelopePeriod = Number.isInteger(envelopePeriod) ? Math.round(period) : period;
 		if (noteEnvelopePeriod === envelopePeriod) {
 			return i;
 		}
@@ -35,7 +41,8 @@ export function envelopePeriodToNote(envelopePeriod: number, tuningTable: number
 export function noteStringToEnvelopePeriod(
 	noteStr: string,
 	tuningTable: number[],
-	currentOctave: number
+	currentOctave: number,
+	fractional = false
 ): number {
 	const parsed = parseNoteFromString(noteStr);
 	if (!isPitchedNoteName(parsed.noteName)) {
@@ -47,7 +54,7 @@ export function noteStringToEnvelopePeriod(
 		return 0;
 	}
 
-	return noteToEnvelopePeriod(noteIndex, tuningTable);
+	return noteToEnvelopePeriod(noteIndex, tuningTable, fractional);
 }
 
 export function envelopePeriodToNoteString(

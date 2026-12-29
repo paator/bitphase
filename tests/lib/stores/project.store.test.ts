@@ -176,6 +176,45 @@ describe('projectStore .pt3 module mode', () => {
 		projectStore.addSong(song);
 	});
 
+	it('converts all AY periods and disables dithering in one PT3 undo step', () => {
+		const second = new Song(AY_CHIP_SCHEMA);
+		second.chipType = 'ay';
+		projectStore.addSong(second);
+		projectStore.setEnvelopePitchDithering(true);
+		projectStore.patterns[0][0].patternRows[0].envelopeValue = 10.25;
+		projectStore.patterns[1][0].patternRows[0].envelopeValue = 10.75;
+		const state = () =>
+			projectStore.songs.map((song) => [
+				song.getSetting('envelopePitchDithering'),
+				song.patterns[0].patternRows[0].envelopeValue
+			]);
+		const rounded = [[false, 10], [false, 11]];
+		expect(projectStore.setPt3Mode(true)).toBe(true);
+		expect(state()).toEqual(rounded);
+		projectStore.setEnvelopePitchDithering(true);
+		expect(state()).toEqual(rounded);
+		undoRedoStore.undo();
+		expect(projectStore.pt3Mode).toBe(false);
+		expect(state()).toEqual([[true, 10.25], [true, 10.75]]);
+		undoRedoStore.redo();
+		expect(projectStore.pt3Mode).toBe(true);
+		expect(state()).toEqual(rounded);
+		expect(projectStore.setPt3Mode(false)).toBe(true);
+		expect(state()).toEqual(rounded);
+	});
+
+	it('normalizes older projects with both PT3 and dithering enabled', () => {
+		const project = projectStore.getCurrentProject();
+		const song = project.songs[0];
+		song.setSetting(PT3_MODE_SETTING, true);
+		song.setSetting('envelopePitchDithering', true);
+		song.patterns[0].patternRows[0].envelopeValue = 0.125;
+		projectStore.applyProject(project);
+		expect(projectStore.pt3Mode).toBe(true);
+		expect(projectStore.songs[0].getSetting('envelopePitchDithering')).toBe(false);
+		expect(projectStore.patterns[0][0].patternRows[0].envelopeValue).toBe(1);
+	});
+
 	it('preserves mode and allows two additional AY songs', async () => {
 		expect(projectStore.setPt3Mode(true)).toBe(true);
 		expect(projectStore.getTempo()).toBe(0);

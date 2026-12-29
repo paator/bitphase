@@ -18,6 +18,7 @@ export interface ChipField {
 	backtrackWhen?: BacktrackWhen;
 	previewOnEdit?: boolean;
 	noteEquivalent?: boolean;
+	fractionalHex?: boolean;
 	storesEffect?: boolean;
 	amplitude?: boolean;
 	migrateLoadedValue?: (value: unknown) => unknown;

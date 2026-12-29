@@ -16,6 +16,7 @@ export interface EditingContext {
 	schema: Chip['schema'];
 	instruments?: Instrument[];
 	tuningTable?: number[];
+	fractionalEnvelope?: boolean;
 }
 
 export interface PatternEditingResult {

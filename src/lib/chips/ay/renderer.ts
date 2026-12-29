@@ -193,6 +193,7 @@ export class AYChipRenderer implements ChipRenderer {
 		const interruptFrequency = song.interruptFrequency || 50;
 		state.setWasmModule(wasm, ayumiPtr, wasmBuffer);
 		state.setAymFrequency(chipFrequency);
+		state.envelopePitchDithering = song.getSetting('envelopePitchDithering') === true;
 		state.pt3Mode = song.getSetting(PT3_MODE_SETTING) === true;
 		state.setTuningTable(song.tuningTable);
 		state.setCommandDelayStyle(song.commandDelayStyle);

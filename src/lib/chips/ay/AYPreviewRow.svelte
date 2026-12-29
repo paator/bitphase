@@ -43,10 +43,15 @@
 	let envelopeHexInput = $state('0000');
 	let envelopeHexFocused = $state(false);
 
+	const fractionalEnvelope = $derived(
+		projectStore.songs
+			.find((song) => song.chipType === 'ay')
+			?.getSetting('envelopePitchDithering') === true
+	);
 	const envelopeAsNote = $derived(editorStateStore.envelopeAsNote);
 	const canEnvelopeAsNote = $derived(envelopeAsNote && tuningTable.length > 0);
 	const envelopeHexValue = $derived(
-		(envelopePeriod >>> 0).toString(16).toUpperCase().padStart(4, '0')
+		(Math.round(envelopePeriod) >>> 0).toString(16).toUpperCase().padStart(4, '0')
 	);
 	const envelopeDisplayValue = $derived(
 		canEnvelopeAsNote
@@ -72,7 +77,12 @@
 		if (velocity <= 0) return true;
 		const noteStr = midiNoteToNoteString(midiNote);
 		if (!noteStr) return true;
-		const period = noteStringToEnvelopePeriod(noteStr, tuningTable, editorStateStore.octave);
+		const period = noteStringToEnvelopePeriod(
+			noteStr,
+			tuningTable,
+			editorStateStore.octave,
+			fractionalEnvelope
+		);
 		envelopePeriod = Math.max(0, Math.min(0xffff, period));
 		return true;
 	}
@@ -117,7 +127,12 @@
 			const octave = nearestOctave(editorStateStore.octave);
 			noteStr = formatNoteFromEnum(letterNote, octave);
 		}
-		const period = noteStringToEnvelopePeriod(noteStr, tuningTable, editorStateStore.octave);
+		const period = noteStringToEnvelopePeriod(
+			noteStr,
+			tuningTable,
+			editorStateStore.octave,
+			fractionalEnvelope
+		);
 		envelopePeriod = Math.max(0, Math.min(0xffff, period));
 	}
 </script>

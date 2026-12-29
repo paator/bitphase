@@ -1,3 +1,4 @@
+import type { Song } from '../../models/song';
 import type { EffectStatusHint } from './effect-status';
 import type { PatternColumnTooltip } from './column-tooltip';
 
@@ -12,7 +13,11 @@ export interface ChipEditorHints {
 	describeEffect?: (effect: DescribableEffect) => string | null;
 	displayEffect?: (value: unknown) => unknown;
 	listEffectStatusHints?: () => EffectStatusHint[];
-	patternColumnTooltip?: (fieldKey: string, value: number) => PatternColumnTooltip | null;
+	patternColumnTooltip?: (
+		fieldKey: string,
+		value: number,
+		song?: Song
+	) => PatternColumnTooltip | null;
 	patternColumnHelp?: (fieldKey: string) => string | null;
-	describePatternRowField?: (fieldKey: string, value: unknown) => string | null;
+	describePatternRowField?: (fieldKey: string, value: unknown, song?: Song) => string | null;
 }

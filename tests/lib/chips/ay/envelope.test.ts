@@ -63,3 +63,12 @@ describe('AY envelope tooltips', () => {
 		expect(ayPatternColumnTooltip('volume', 12)).toBeNull();
 	});
 });
+
+describe('AY fractional envelope readout', () => {
+	it('explains the register mix and the undithered value', () => {
+		const tip = ayPatternColumnTooltip('envelopeValue', 10.25, { getSetting: () => true });
+		expect(tip?.detail).toBe('Period 10.25 · 10 for 75% of ticks · 11 for 25%');
+		expect(ayPatternColumnTooltip('envelopeValue', 10.25)?.detail).toContain('Rounded to 10');
+		expect(ayPatternColumnTooltip('envelopeValue', 10)).toBeNull();
+	});
+});

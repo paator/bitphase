@@ -149,10 +149,17 @@ export class PatternEditorTextParser {
 			const isEnvelopeAsNote =
 				field?.noteEquivalent === true &&
 				(this.formatter as { envelopeAsNote?: boolean }).envelopeAsNote;
-			const isAtomic = field?.selectable === 'atomic' || isEnvelopeAsNote;
+			// The dot is a separator. In note view only the whole part is atomic.
+			const wholeEnd = field?.fractionalHex ? segment.end - 2 : segment.end;
+			if (i === wholeEnd) {
+				x += this.ctx.measureText(char).width;
+				i++;
+				continue;
+			}
+			const isAtomic = field?.selectable === 'atomic' || (isEnvelopeAsNote && i < wholeEnd);
 
 			if (isAtomic && i === segment.start) {
-				const fieldText = rowString.substring(segment.start, segment.end);
+				const fieldText = rowString.substring(segment.start, wholeEnd);
 				const width = this.ctx.measureText(fieldText).width;
 				positions.push({
 					x,
@@ -161,7 +168,7 @@ export class PatternEditorTextParser {
 					fieldKey: segment.fieldKey
 				});
 				x += width;
-				i = segment.end;
+				i = wholeEnd;
 			} else if (isAtomic && i > segment.start) {
 				const width = this.ctx.measureText(char).width;
 				x += width;

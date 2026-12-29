@@ -39,6 +39,7 @@ function enableGuide(songCount: number): Pt3ModeGuide {
 			{
 				title: 'What changes in your song',
 				items: [
+					'Envelope pitch dithering turns off. All AY patterns lose their fractions as periods round to the nearest whole number (minimum 1).',
 					'Tables are called ornaments.',
 					'Commands delay style changes to VortexTracker. If the song used the Bitphase style, slides with step length 0 get step length 1, so they sound the same.',
 					'Empty noise cells mean 00, and an envelope shape turns the ornament off unless the row sets one. Bitphase rewrites these cells to keep the sound as close as possible.',

@@ -30,6 +30,7 @@ export type PianoLaneCodecLane = Pick<
 
 export interface PianoLaneCodecContext {
 	envelopeAsNote: boolean;
+	fractionalEnvelope?: boolean;
 	excludedEffectCommands?: readonly string[];
 	tuningTable?: readonly number[];
 }
@@ -109,7 +110,8 @@ export class EnvelopeNoteLaneCodec implements PianoLaneCodec<number> {
 
 	constructor(
 		private readonly period: PianoLaneCodec<number>,
-		private readonly tuningTable: readonly number[]
+		private readonly tuningTable: readonly number[],
+		private readonly fractionalEnvelope = false
 	) {}
 
 	clamp(text: string): string {
@@ -132,7 +134,12 @@ export class EnvelopeNoteLaneCodec implements PianoLaneCodec<number> {
 		if (!this.tuningTable.length) return undefined;
 		const parsed = parseNoteFromString(cleaned);
 		if (parsed.noteName < NoteName.C || parsed.noteName > NoteName.B) return undefined;
-		return noteStringToEnvelopePeriod(cleaned, [...this.tuningTable], parsed.octave);
+		return noteStringToEnvelopePeriod(
+			cleaned,
+			[...this.tuningTable],
+			parsed.octave,
+			this.fractionalEnvelope
+		);
 	}
 
 	format(value: unknown): string {
@@ -200,7 +207,11 @@ export function typedLaneCodec(
 	const radix = radixLaneCodec(lane);
 	if (!radix) return null;
 	if (laneShowsNote(lane, context.envelopeAsNote)) {
-		return new EnvelopeNoteLaneCodec(radix, context.tuningTable ?? []);
+		return new EnvelopeNoteLaneCodec(
+			radix,
+			context.tuningTable ?? [],
+			context.fractionalEnvelope
+		);
 	}
 	return radix;
 }

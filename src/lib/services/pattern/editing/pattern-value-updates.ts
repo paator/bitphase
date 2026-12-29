@@ -1,4 +1,5 @@
 import type { Pattern } from '../../../models/song';
+import { FRACTION_OFFSET } from '../../../chips/ay/envelope-fixed-point';
 import { NoteName } from '../../../models/song';
 import {
 	formatNoteFromEnum,
@@ -280,6 +281,13 @@ export class PatternValueUpdates {
 			);
 		}
 
+		const fixed = schema?.globalFields?.[fieldInfo.fieldKey]?.fractionalHex;
+		if (fixed && (fieldInfo.charOffset === FRACTION_OFFSET || !envelopeAsNote)) {
+			if (!currentValue || typeof currentValue !== 'number') return null;
+			const step = fieldInfo.charOffset === FRACTION_OFFSET ? delta / 16 : delta;
+			const base = Math.round(Math.max(0, currentValue) * 16) / 16;
+			return Math.max(0, Math.min(65535, base + step)) || (fieldDefinition?.allowZeroValue ? -1 : 0);
+		}
 		const noteEquivalent =
 			!!schema && isNoteEquivalentFieldKey(schema, fieldInfo.fieldKey) && !!envelopeAsNote;
 		if (
@@ -298,7 +306,11 @@ export class PatternValueUpdates {
 				0,
 				Math.min(tuningTable.length - 1, noteIndex + semitonesDelta)
 			);
-			return noteToEnvelopePeriod(newNoteIndex, tuningTable);
+			return noteToEnvelopePeriod(
+				newNoteIndex,
+				tuningTable,
+				fixed || !Number.isInteger(currentPeriod)
+			);
 		}
 
 		if (EffectField.isEffectField(fieldInfo.fieldKey, schema)) {

@@ -69,7 +69,7 @@ const EXPECTED: Record<
 			settingSideEffects: true,
 			patternColumnTooltip: true,
 			patternColumnHelp: true,
-			describePatternRowField: false
+			describePatternRowField: true
 		}
 	},
 	nes: {

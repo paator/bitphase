@@ -143,7 +143,7 @@
 		const describe = chip.hints.describePatternRowField;
 		if (!selectedFieldKey || !describe) return '';
 		const value = pattern.patternRows[selectedRow]?.[selectedFieldKey];
-		return describe(selectedFieldKey, value) ?? '';
+		return describe(selectedFieldKey, value, projectStore.songs[songIndex]) ?? '';
 	});
 
 	const timeline = $derived(

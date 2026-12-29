@@ -20,7 +20,8 @@ export class AutoEnvService {
 		fieldInfo: AutoEnvelopeFieldInfo | null | undefined,
 		tuningTable: number[],
 		ratio: AutoEnvRatio,
-		enabled: boolean
+		enabled: boolean,
+		fractional = false
 	): Pattern {
 		const strategy = chip?.autoEnvelope;
 		if (!enabled || !strategy || !fieldInfo || fieldInfo.channelIndex < 0) {
@@ -34,7 +35,14 @@ export class AutoEnvService {
 			return pattern;
 		}
 		return (
-			strategy.apply(pattern, rowIndex, fieldInfo.channelIndex, tuningTable, ratio) ?? pattern
+			strategy.apply(
+				pattern,
+				rowIndex,
+				fieldInfo.channelIndex,
+				tuningTable,
+				ratio,
+				fractional
+			) ?? pattern
 		);
 	}
 }

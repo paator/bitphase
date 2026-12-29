@@ -8,7 +8,7 @@ import { AY_PLAYBACK_DEBUG } from './playback-debug';
 import { AY_INSTRUMENT_SPEC } from './instrument-spec';
 import { describeAyEffect, listAyEffectStatusHints } from './effects';
 import { transposeAyAdditionalPitch } from './transpose';
-import { ayPatternColumnTooltip } from './envelope';
+import { ayPatternColumnTooltip, describeAyEnvelopePeriod } from './envelope';
 import { ayPatternColumnHelp } from './column-help';
 import { AY_AUTO_ENVELOPE } from './auto-envelope';
 import type { Chip } from '../types';
@@ -30,6 +30,7 @@ export const AY_CHIP: Chip = {
 		describeEffect: describeAyEffect,
 		listEffectStatusHints: listAyEffectStatusHints,
 		patternColumnTooltip: ayPatternColumnTooltip,
+		describePatternRowField: describeAyEnvelopePeriod,
 		patternColumnHelp: ayPatternColumnHelp
 	},
 	transposeAdditionalPitch: transposeAyAdditionalPitch,

@@ -468,6 +468,7 @@ class PsgExportService {
 			: new AyumiState(totalChannelCount);
 		const timeline = state.timeline;
 
+		state.envelopePitchDithering = song.getSetting('envelopePitchDithering') === true;
 		state.pt3Mode = song.getSetting(PT3_MODE_SETTING) === true;
 		state.setTuningTable(song.tuningTable);
 		state.setCommandDelayStyle(song.commandDelayStyle);

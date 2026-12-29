@@ -233,6 +233,19 @@ export const AY_CHIP_SCHEMA: ChipSchema = {
 			startNewRow: true
 		},
 		{
+			key: 'envelopePitchDithering',
+			showWhen: { key: PT3_MODE_SETTING, value: false },
+			label: 'Envelope pitch dithering',
+			type: 'toggle',
+			options: [
+				{ label: 'Off', value: false },
+				{ label: 'On', value: true }
+			],
+			defaultValue: false,
+			group: 'chip',
+			notifyAudioService: true
+		},
+		{
 			key: 'stMixing',
 			showWhen: { key: PT3_MODE_SETTING, value: false },
 			label: 'ST mixing',
@@ -243,8 +256,7 @@ export const AY_CHIP_SCHEMA: ChipSchema = {
 			],
 			defaultValue: false,
 			group: 'chip',
-			notifyAudioService: true,
-			startNewRow: true
+			notifyAudioService: true
 		}
 	],
 	resolveTuningTable(song) {

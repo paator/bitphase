@@ -64,6 +64,7 @@ class AyumiState extends TrackerState {
 		this.isYM = 0;
 		this.isST = 0;
 		this.pt3Mode = false;
+		this.envelopePitchDithering = false;
 		this.wasmBuffer = null;
 
 		this.instruments = [];
@@ -78,6 +79,7 @@ class AyumiState extends TrackerState {
 		this.envelopeSlideDelta = 0;
 		this.envelopeSlideCurrent = 0;
 		this.envelopeBaseValue = 0;
+		this.envelopePitchError = 0;
 		this.envelopePortamentoTarget = -1;
 		this.envelopePortamentoDelta = 0;
 		this.envelopePortamentoActive = false;
@@ -163,6 +165,7 @@ class AyumiState extends TrackerState {
 		this.envelopeSlideDelta = 0;
 		this.envelopeSlideCurrent = 0;
 		this.envelopeBaseValue = 0;
+		this.envelopePitchError = 0;
 		this.envelopePortamentoTarget = -1;
 		this.envelopePortamentoDelta = 0;
 		this.envelopePortamentoActive = false;

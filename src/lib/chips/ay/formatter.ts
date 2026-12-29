@@ -1,3 +1,4 @@
+import { formatEnvelopePeriod } from './envelope-fixed-point';
 import { BaseFormatter } from '../base/formatter';
 import { envelopePeriodToNoteString } from '../../utils/envelope-note-conversion';
 import type { ChipSchema, ChipField } from '../base/schema';
@@ -26,7 +27,20 @@ export class AYFormatter extends BaseFormatter {
 					const key = template.substring(i + 1, end);
 					const field = fields[key];
 					if (field) {
-						const value = data[key];
+						const raw = data[key];
+						if (field.fractionalHex) {
+							const period = typeof raw === 'number' ? raw : 0;
+							const note = this.envelopeAsNote && this.tuningTable && period > 0
+								? envelopePeriodToNoteString(period, this.tuningTable)
+								: null;
+							result += formatEnvelopePeriod(period, note);
+							i = end + 1;
+							continue;
+						}
+						const value =
+							field.noteEquivalent && typeof raw === 'number'
+								? Math.round(raw)
+								: raw;
 						if (fieldStoresEffect(field, key)) {
 							if (this._debugFormat) {
 								result +=
@@ -50,7 +64,7 @@ export class AYFormatter extends BaseFormatter {
 						) {
 							const noteStr = envelopePeriodToNoteString(value, this.tuningTable);
 							if (noteStr) {
-								result += noteStr.padEnd(field.length, ' ');
+								result += noteStr.padEnd(field.length);
 							} else {
 								result += this.formatField(value, field);
 							}

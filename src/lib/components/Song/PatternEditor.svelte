@@ -100,10 +100,6 @@
 		SelectionBoundsService,
 		type SelectionBounds
 	} from '../../services/pattern/selection-bounds-service';
-	import {
-		envelopePeriodToNote,
-		noteToEnvelopePeriod
-	} from '../../utils/envelope-note-conversion';
 	import { themeService } from '../../services/theme/theme-service';
 	import { settingsStore } from '../../stores/settings.svelte';
 	import { applyInstrumentChange } from '../../services/pattern/change-instrument-service';
@@ -189,6 +185,9 @@
 
 	const patterns = $derived(projectStore.patterns[songIndex] ?? []);
 	const patternOrder = $derived(projectStore.orderForSong(songIndex).patternOrder);
+	const fractionalEnvelope = $derived(
+		projectStore.songs[songIndex]?.getSetting('envelopePitchDithering') === true
+	);
 	const tuningTable = $derived.by(() => {
 		void tuningTableVersion;
 		return projectStore.songs[songIndex]?.tuningTable ?? [];
@@ -1750,6 +1749,7 @@
 			formatter,
 			schema,
 			instruments,
+			fractionalEnvelope,
 			tuningTable
 		};
 		const fieldInfoBeforeEdit = PatternEditingService.getFieldAtCursor(context);
@@ -1773,7 +1773,8 @@
 				fieldInfoBeforeEdit,
 				tuningTable,
 				autoEnvStore.currentRatio,
-				autoEnvStore.enabled
+				autoEnvStore.enabled,
+				fractionalEnvelope
 			);
 
 			if (!recordPatternEdit(context.pattern, finalPattern)) return;
@@ -2203,7 +2204,7 @@
 		);
 		const numeric = typeof value === 'number' ? value : 0;
 		const tip =
-			chip.hints.patternColumnTooltip?.(hit.fieldKey, numeric) ??
+			chip.hints.patternColumnTooltip?.(hit.fieldKey, numeric, projectStore.songs[songIndex]) ??
 			patternFieldTooltip(schema, hit.fieldKey, value, {
 				tables,
 				instruments,
@@ -2867,6 +2868,7 @@
 					converter,
 					formatter,
 					schema,
+					fractionalEnvelope,
 					tuningTable
 				};
 			},
@@ -3071,39 +3073,9 @@
 				newValue
 			);
 		} else if (
-			isNoteEquivalentFieldKey(schema, fieldInfo.fieldKey) &&
-			editorStateStore.envelopeAsNote &&
-			tuningTable
+			isNoteEquivalentFieldKey(schema, fieldInfo.fieldKey) ||
+			EffectField.isEffectField(fieldInfo.fieldKey, schema)
 		) {
-			if (currentValue === null || currentValue === undefined || currentValue === '') {
-				return pattern;
-			}
-			const currentPeriod = currentValue as number;
-			const noteIndex = envelopePeriodToNote(currentPeriod, tuningTable);
-			if (noteIndex !== null) {
-				const semitonesDelta = isOctaveIncrement ? delta * 12 : delta;
-				const newNoteIndex = Math.max(
-					0,
-					Math.min(tuningTable.length - 1, noteIndex + semitonesDelta)
-				);
-				const newPeriod = noteToEnvelopePeriod(newNoteIndex, tuningTable);
-				return PatternValueUpdates.updateFieldValue(
-					{
-						pattern,
-						selectedRow: row,
-						selectedColumn: col,
-						cellPositions,
-						segments,
-						converter,
-						formatter,
-						schema
-					},
-					fieldInfo,
-					newPeriod
-				);
-			}
-			return pattern;
-		} else if (EffectField.isEffectField(fieldInfo.fieldKey, schema)) {
 			const newValue = PatternValueUpdates.computeIncrementValue(
 				fieldInfo,
 				currentValue,
@@ -3327,7 +3299,8 @@
 				fieldInfo,
 				tuningTable,
 				autoEnvStore.currentRatio,
-				autoEnvStore.enabled
+				autoEnvStore.enabled,
+				fractionalEnvelope
 			);
 
 			if (!recordPatternEdit(pattern, finalPattern)) return;

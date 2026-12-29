@@ -17,6 +17,10 @@ export function transposeAyAdditionalPitch(
 		if (noteIndex === null) continue;
 
 		const newNoteIndex = Math.max(0, Math.min(tuningTable.length - 1, noteIndex + semitones));
-		patternRow.envelopeValue = noteToEnvelopePeriod(newNoteIndex, tuningTable);
+		patternRow.envelopeValue = noteToEnvelopePeriod(
+			newNoteIndex,
+			tuningTable,
+			!Number.isInteger(period)
+		);
 	}
 }

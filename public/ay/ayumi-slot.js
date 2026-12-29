@@ -63,6 +63,10 @@ export class AyumiSlot extends Ay8910WorkletSlot {
 			case 'update_st_mixing':
 				this.handleUpdateStMixing(data);
 				break;
+			case 'update_envelope_pitch_dithering':
+				this.state.envelopePitchDithering = data.enabled === true;
+				if (!this.state.envelopePitchDithering) this.state.envelopePitchError = 0;
+				break;
 			case 'update_pt3_mode':
 				this.state.pt3Mode = data.pt3Mode === true;
 				break;

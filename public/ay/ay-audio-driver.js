@@ -598,7 +598,7 @@ class AYAudioDriver {
 		if (envelopeValueNum !== null && envelopeValueNum > 0 && !hasPortamento) {
 			state.envelopeBaseValue = envelopeValueNum;
 			this._resetAllEnvelopeEffects(state);
-			registerState.envelopePeriod = envelopeValueNum;
+			registerState.envelopePeriod = Math.round(envelopeValueNum) & 0xffff;
 			return true;
 		}
 		return false;
@@ -1535,11 +1535,9 @@ class AYAudioDriver {
 			const effectiveBaseTone = this.getEffectiveBaseTone(state, ch);
 			if (effectiveBaseTone <= 0) continue;
 
-			const envelopeValue = Math.round(
-				(effectiveBaseTone * state.autoEnvelopeNumerator) /
-					(state.autoEnvelopeDenominator * divisor)
-			);
-			state.envelopeBaseValue = envelopeValue;
+			const period = (effectiveBaseTone * state.autoEnvelopeNumerator) /
+				(state.autoEnvelopeDenominator * divisor);
+			state.envelopeBaseValue = state.envelopePitchDithering ? period : Math.round(period);
 			return;
 		}
 	}
@@ -1696,10 +1694,8 @@ class AYAudioDriver {
 					if (finalNoteIndex < 0) finalNoteIndex = 0;
 					if (finalNoteIndex > maxNote) finalNoteIndex = maxNote;
 
-					const arpeggioEnvelopePeriod = Math.round(
-						state.currentTuningTable[finalNoteIndex] / 16
-					);
-					state.envelopeArpeggioBaseValue = arpeggioEnvelopePeriod;
+					const period = state.currentTuningTable[finalNoteIndex] / 16;
+					state.envelopeArpeggioBaseValue = state.envelopePitchDithering ? period : Math.round(period);
 				} else {
 					state.envelopeArpeggioBaseValue = baseEnvelopePeriod;
 				}
@@ -1720,7 +1716,8 @@ class AYAudioDriver {
 		let bestDistance = Infinity;
 
 		for (let i = 0; i < tuningTable.length; i++) {
-			const noteEnvelopePeriod = Math.round(tuningTable[i] / 16);
+			const period = tuningTable[i] / 16;
+			const noteEnvelopePeriod = Number.isInteger(envelopePeriod) ? Math.round(period) : period;
 			if (noteEnvelopePeriod === envelopePeriod) {
 				return i;
 			}
@@ -1750,8 +1747,15 @@ class AYAudioDriver {
 				state.envelopeAddValue +
 				vibratoOffset +
 				detuneOffset;
-			const wrappedValue = ((finalEnvelopeValue % 0x10000) + 0x10000) % 0x10000;
-			registerState.envelopePeriod = wrappedValue;
+			// Quantize once per interrupt, after all channels have contributed.
+			// Carry the fractional period across rows without retriggering the shape.
+			let period = Math.round(finalEnvelopeValue);
+			if (state.envelopePitchDithering && !Number.isInteger(finalEnvelopeValue)) {
+				const target = finalEnvelopeValue + state.envelopePitchError;
+				period = Math.floor(target);
+				state.envelopePitchError = target - period;
+			}
+			registerState.envelopePeriod = period & 0xffff;
 		}
 	}
 }

@@ -392,7 +392,10 @@ class ProjectStore {
 				normalizePt3PatternCommandNumbers(pattern);
 				if (!enabled) restoreAyEnvelopeSlides(pattern);
 			}
-			if (enabled) movePt3EnvelopeSlides(patterns);
+			if (enabled) {
+				this.disableEnvelopePitchDithering(aySong, patterns);
+				movePt3EnvelopeSlides(patterns);
+			}
 			aySong.setSetting(PT3_MODE_SETTING, enabled);
 		}
 		if (enabled) {
@@ -434,6 +437,44 @@ class ProjectStore {
 			]
 		);
 		return entry !== null;
+	}
+
+	private disableEnvelopePitchDithering(song: Song, patterns: Pattern[]): void {
+		song.setSetting('envelopePitchDithering', false);
+		for (const pattern of patterns) {
+			for (const row of pattern.patternRows) {
+				const value = row.envelopeValue;
+				// Zero keeps the previous period instead of setting a new one.
+				if (typeof value === 'number' && value > 0 && !Number.isInteger(value)) {
+					row.envelopeValue = Math.max(1, Math.round(value));
+				}
+			}
+		}
+	}
+
+	setEnvelopePitchDithering(enabled: boolean): void {
+		if (enabled && this.pt3Mode) return;
+		const beforeSongs = this.cloneForHistory(this.songs);
+		const beforePatterns = enabled ? this.patterns : this.cloneForHistory(this.patterns);
+		for (const [index, song] of this.songs.entries()) {
+			if (song.chipType !== 'ay') continue;
+			if (enabled) song.setSetting('envelopePitchDithering', true);
+			else this.disableEnvelopePitchDithering(song, this.patterns[index] ?? []);
+		}
+		this.patterns = [...this.patterns];
+		this.bindPatternsToSongs();
+		this.touchSongs();
+		this.recordHistory(
+			{
+				type: 'chipSettings.update',
+				label: enabled ? 'Enable envelope pitch dithering' : 'Disable envelope pitch dithering',
+				affectedDomains: ['chipSettings', 'songs', 'patterns']
+			},
+			[
+				this.createSetDiff(['songs'], beforeSongs, this.songs),
+				...this.diffPatterns(beforePatterns)
+			]
+		);
 	}
 
 	/** Sets a chip setting that adds or removes channels, for all songs of the chip */
@@ -647,7 +688,10 @@ class ProjectStore {
 			defaultPatternLength: firstSong?.defaultPatternLength ?? DEFAULT_PATTERN_LENGTH
 		};
 		this.patterns = project.songs.map((song) => {
-			if (isPt3Song(song)) movePt3EnvelopeSlides(song.patterns);
+			if (isPt3Song(song)) {
+				this.disableEnvelopePitchDithering(song, song.patterns);
+				movePt3EnvelopeSlides(song.patterns);
+			}
 			return song.patterns;
 		});
 		this.songs = project.songs;
@@ -738,7 +782,19 @@ class ProjectStore {
 	addSong(song: Song): void {
 		if (!this.canAddSong(song.chipType)) return;
 		undoRedoStore.clear();
-		if (this.pt3Mode) song.setSetting(PT3_MODE_SETTING, true);
+		if (this.pt3Mode) {
+			song.setSetting(PT3_MODE_SETTING, true);
+			this.disableEnvelopePitchDithering(song, song.patterns);
+		}
+		if (song.chipType === 'ay') {
+			const ay = this.songs.find((existing) => existing.chipType === 'ay');
+			if (ay) {
+				song.setSetting(
+					'envelopePitchDithering',
+					ay.getSetting('envelopePitchDithering') === true
+				);
+			}
+		}
 		if (this.songs.length > 0 && this.songs[0].interruptFrequency > 0) {
 			song.interruptFrequency = this.songs[0].interruptFrequency;
 		}

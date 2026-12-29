@@ -22,7 +22,8 @@ export class PatternEnvelopeNoteInput {
 			const envelopePeriod = noteStringToEnvelopePeriod(
 				noteStr,
 				context.tuningTable,
-				editorStateStore.octave
+				editorStateStore.octave,
+				context.fractionalEnvelope
 			);
 			return this.applyEnvelopePeriod(context, fieldInfo, envelopePeriod);
 		}
@@ -39,7 +40,8 @@ export class PatternEnvelopeNoteInput {
 			const envelopePeriod = noteStringToEnvelopePeriod(
 				noteStr,
 				context.tuningTable,
-				currentOctave
+				currentOctave,
+				context.fractionalEnvelope
 			);
 			return this.applyEnvelopePeriod(context, fieldInfo, envelopePeriod);
 		}
@@ -60,7 +62,8 @@ export class PatternEnvelopeNoteInput {
 		const envelopePeriod = noteStringToEnvelopePeriod(
 			noteStr,
 			context.tuningTable,
-			editorStateStore.octave
+			editorStateStore.octave,
+			context.fractionalEnvelope
 		);
 		return this.applyEnvelopePeriod(context, fieldInfo, envelopePeriod);
 	}

@@ -360,6 +360,9 @@
 	const blankRow = $derived(chip && converter ? blankChannelRow(converter, chip.schema) : null);
 	const noteKey = $derived(fieldKeys?.note ?? null);
 	const instrumentKey = $derived(fieldKeys?.instrument ?? null);
+	const fractionalEnvelope = $derived(
+		projectStore.songs[selected?.songIndex ?? -1]?.getSetting('envelopePitchDithering') === true
+	);
 	const tuningTable = $derived(projectStore.songs[selected?.songIndex ?? -1]?.tuningTable ?? []);
 	const songPatterns = $derived(
 		selected ? (projectStore.patterns[selected.songIndex] ?? []) : []
@@ -405,6 +408,7 @@
 	const octaveRange = $derived(chip?.schema.octaveRange ?? DEFAULT_OCTAVE_RANGE);
 	const laneCodec = $derived(
 		pianoLaneCodec(activeLane, {
+			fractionalEnvelope,
 			excludedEffectCommands: chip?.schema.excludedEffectCommands,
 			envelopeAsNote: editorStateStore.envelopeAsNote,
 			tuningTable
@@ -1262,7 +1266,8 @@
 			{ channelIndex: selected.channelIndex, fieldType: 'note', fieldKey: noteKey },
 			tuningTable,
 			autoEnvStore.currentRatio,
-			autoEnvStore.enabled
+			autoEnvStore.enabled,
+			fractionalEnvelope
 		);
 	}
 
@@ -2754,7 +2759,10 @@
 		if (pitch === null || !located) return;
 		event.preventDefault();
 		dismissLaneEditor();
-		writeLaneCell(laneCellAt(located), noteToEnvelopePeriod(pitch, tuningTable));
+		writeLaneCell(
+			laneCellAt(located),
+			noteToEnvelopePeriod(pitch, tuningTable, fractionalEnvelope)
+		);
 	}
 
 	function closeLaneMenu(): void {

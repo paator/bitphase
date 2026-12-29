@@ -19,7 +19,7 @@ describe('describeSaaPatternRowField', () => {
 
 	it('is only provided by chips with these fields', () => {
 		expect(SAA_CHIP.hints.describePatternRowField).toBe(describeSaaPatternRowField);
-		expect(AY_CHIP.hints.describePatternRowField).toBeUndefined();
+		expect(AY_CHIP.hints.describePatternRowField?.('env1', 0x80)).toBeNull();
 		expect(SAA_CHIP.headerRoutes).toBeDefined();
 		expect(AY_CHIP.headerRoutes).toBeUndefined();
 	});

@@ -730,7 +730,7 @@
 											</div>
 										{/snippet}
 										<div class="flex flex-1 flex-col overflow-hidden">
-											{#key `${i}-${chipProcessor.chip.type}-${patternChip.schema.globalTemplate}`}
+											{#key `${i}-${chipProcessor.chip.type}-${patternChip.schema.globalTemplate}-${patternChip.schema.globalFields?.envelopeValue?.length}`}
 												<PatternEditor
 													{session}
 													bind:this={patternEditors[i]}

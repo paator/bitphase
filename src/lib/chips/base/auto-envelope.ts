@@ -13,6 +13,7 @@ export interface AutoEnvelopeStrategy {
 		rowIndex: number,
 		channelIndex: number,
 		tuningTable: number[],
-		ratio: AutoEnvRatio
+		ratio: AutoEnvRatio,
+		fractional?: boolean
 	): Pattern | null;
 }

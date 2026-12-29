@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingSwitch from './SettingSwitch.svelte';
 	import type { ChipProcessor } from '../../chips/base/processor';
 	import type { ChipSetting } from '../../chips/base/schema';
 	import {
@@ -361,6 +362,24 @@
 		if (confirmed !== true || !projectStore.setPt3Mode(enabled)) rejectedChipSetting++;
 	}
 
+	async function changeEnvelopePitchDithering(enabled: boolean): Promise<void> {
+		if (!enabled) {
+			const confirmed = await open(ConfirmModal, {
+				title: 'Turn off envelope pitch dithering?',
+				message:
+					'This rounds fractional envelope periods in every AY pattern to the nearest whole number (minimum 1). Turning dithering back on won’t restore the fractions. You can undo this change.',
+				confirmLabel: 'Round periods and turn off'
+			}).catch(() => false);
+			if (confirmed !== true) {
+				rejectedChipSetting++;
+				return;
+			}
+			services.audioService.stop();
+		}
+		projectStore.setEnvelopePitchDithering(enabled);
+		services.audioService.chipSettings.forChip('ay').set('envelopePitchDithering', enabled);
+	}
+
 	async function changeChannelLayout(
 		chipType: string,
 		key: string,
@@ -395,6 +414,10 @@
 		value: unknown,
 		setting: ChipSetting
 	) {
+		if (chipType === 'ay' && key === 'envelopePitchDithering') {
+			void changeEnvelopePitchDithering(value === true);
+			return;
+		}
 		if (key === PT3_MODE_SETTING) {
 			void changePt3Mode(value === true);
 			return;
@@ -582,20 +605,26 @@
 						: ''}"
 					icon={IconCarbonChip}
 					class="flex w-full flex-col gap-2 p-3">
-					{#key songs}
-						<div class="phone:items-end flex flex-wrap gap-2">
-							{#each chipSettings as setting (setting.key)}
-								{#if setting.startNewRow}
-									<div class="h-0 min-h-0 w-full basis-full" aria-hidden="true">
-									</div>
-								{/if}
-								{@const context = buildChipContext(group.chipType, chipSettings)}
-								{@const currentValue = getChipSettingDisplayValue(
-									group.chipType,
-									setting,
-									context
-								)}
-								{#if settingConditionMet(setting.showWhen, context)}
+					<div class="phone:items-end flex flex-wrap gap-2">
+						{#each chipSettings as setting (setting.key)}
+							{#if setting.startNewRow}
+								<div class="h-0 min-h-0 w-full basis-full" aria-hidden="true">
+								</div>
+							{/if}
+							{@const context = buildChipContext(group.chipType, chipSettings)}
+							{@const currentValue = getChipSettingDisplayValue(
+								group.chipType,
+								setting,
+								context
+							)}
+							{#if settingConditionMet(setting.showWhen, context)}
+								{#if group.chipType === 'ay' && setting.type === 'toggle' && typeof setting.defaultValue === 'boolean'}
+									<SettingSwitch
+										label={setting.label}
+										checked={currentValue === true}
+										onChange={(value) =>
+											handleChipSettingChange(group.chipType, setting.key, value, setting)} />
+								{:else}
 									<div
 										class={setting.fullWidth
 											? 'w-full basis-full'
@@ -605,7 +634,7 @@
 													? 'phone:min-w-56 flex-1'
 													: 'phone:min-w-32 flex-1'}>
 										<CardElement label={setting.label}>
-											{#key rejectedChipSetting}
+											{#key [songs, rejectedChipSetting]}
 												<DynamicField
 													{setting}
 													value={currentValue}
@@ -622,9 +651,9 @@
 										</CardElement>
 									</div>
 								{/if}
-							{/each}
-						</div>
-					{/key}
+							{/if}
+						{/each}
+					</div>
 				</Card>
 			{/if}
 		{/if}

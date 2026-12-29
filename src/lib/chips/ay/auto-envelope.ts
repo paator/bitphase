@@ -9,7 +9,8 @@ export class AyAutoEnvelope implements AutoEnvelopeStrategy {
 		noteIndex: number,
 		envelopeShape: number,
 		tuningTable: number[],
-		ratio: AutoEnvRatio
+		ratio: AutoEnvRatio,
+		fractional = false
 	): number | null {
 		if (noteIndex < 0 || noteIndex >= tuningTable.length) {
 			return null;
@@ -21,7 +22,8 @@ export class AyAutoEnvelope implements AutoEnvelopeStrategy {
 		}
 
 		const noteFreq = tuningTable[noteIndex];
-		return Math.round((noteFreq * ratio.numerator) / ratio.denominator / divisor);
+		const period = (noteFreq * ratio.numerator) / ratio.denominator / divisor;
+		return fractional ? period : Math.round(period);
 	}
 
 	apply(
@@ -29,7 +31,8 @@ export class AyAutoEnvelope implements AutoEnvelopeStrategy {
 		rowIndex: number,
 		channelIndex: number,
 		tuningTable: number[],
-		ratio: AutoEnvRatio
+		ratio: AutoEnvRatio,
+		fractional = false
 	): Pattern | null {
 		if (rowIndex < 0 || rowIndex >= pattern.length) {
 			return null;
@@ -62,7 +65,8 @@ export class AyAutoEnvelope implements AutoEnvelopeStrategy {
 			noteIndex,
 			envelopeShape,
 			tuningTable,
-			ratio
+			ratio,
+			fractional
 		);
 
 		if (envelopeValue === null) {

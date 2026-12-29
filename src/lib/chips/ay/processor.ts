@@ -83,6 +83,7 @@ type AyWorkletCommand =
 	| { type: 'update_ay_frequency'; aymFrequency: number }
 	| { type: 'update_chip_variant'; chipVariant: string }
 	| { type: 'update_st_mixing'; stMixing: boolean }
+	| { type: 'update_envelope_pitch_dithering'; enabled: boolean }
 	| { type: 'update_pt3_mode'; pt3Mode: boolean }
 	| { type: 'update_stereo_layout'; stereoLayout: string };
 
@@ -94,6 +95,9 @@ export class AYProcessor extends MixerWorkletChipProcessor<AyWorkletCommand> {
 			tempo: onNumber((value) => this.sendUpdateTempo(value)),
 			chipVariant: onString((value) => this.sendUpdateChipVariant(value)),
 			stMixing: onBoolean((value) => this.sendUpdateStMixing(value)),
+			envelopePitchDithering: onBoolean((enabled) =>
+				this.bridge.sendCommand({ type: 'update_envelope_pitch_dithering', enabled })
+			),
 			[PT3_MODE_SETTING]: onBoolean((pt3Mode) =>
 				this.bridge.sendCommand({ type: 'update_pt3_mode', pt3Mode })
 			),

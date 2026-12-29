@@ -1,4 +1,5 @@
 import type { EditingContext, FieldInfo, PatternEditingResult } from './editing-context';
+import { editEnvelopeDigit, FRACTION_OFFSET } from '../../../chips/ay/envelope-fixed-point';
 import { PatternValueUpdates } from './pattern-value-updates';
 import { StringManipulation } from './string-manipulation';
 import { FieldStrategyFactory } from './field-strategies';
@@ -14,6 +15,17 @@ export class PatternFieldInput {
 		key: string,
 		code: string
 	): PatternEditingResult | null {
+		const fixed = context.schema.globalFields?.[fieldInfo.fieldKey]?.fractionalHex;
+		if (fixed && (fieldInfo.charOffset === FRACTION_OFFSET || !editorStateStore.envelopeAsNote)) {
+			if (!/^[0-9A-F]$/i.test(key)) return null;
+			const current = Number(PatternValueUpdates.getFieldValue(context, fieldInfo) ?? 0);
+			const value = editEnvelopeDigit(current, fieldInfo.charOffset, key);
+			if (value === current) return { updatedPattern: context.pattern, shouldMoveNext: false, didChange: false };
+			return {
+				updatedPattern: PatternValueUpdates.updateFieldValue(context, fieldInfo, value),
+				shouldMoveNext: false
+			};
+		}
 		if (isNoteEquivalentFieldKey(context.schema, fieldInfo.fieldKey) && context.tuningTable) {
 			const envelopeAsNote = editorStateStore.envelopeAsNote;
 			if (envelopeAsNote) {
@@ -53,7 +65,9 @@ export class PatternFieldInput {
 		const strategy = FieldStrategyFactory.getStrategy('hex');
 		const currentValue = PatternValueUpdates.getFieldValue(context, fieldInfo);
 		if (typeof currentValue === 'object' && currentValue !== null) return null;
-		const currentStr = strategy.format(currentValue, field.length, field.allowZeroValue);
+		const displayed = fieldInfo.fieldKey === 'envelopeValue' && typeof currentValue === 'number'
+			? Math.round(currentValue) : currentValue;
+		const currentStr = strategy.format(displayed, field.length, field.allowZeroValue);
 		const newStr = StringManipulation.replaceCharAtOffset(
 			currentStr,
 			fieldInfo.charOffset,

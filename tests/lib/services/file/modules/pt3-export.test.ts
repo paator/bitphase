@@ -253,6 +253,12 @@ describe('PT3 export', () => {
 		]);
 	});
 
+	it('rejects fractional envelope periods', () => {
+		const project = makeProject();
+		project.songs[0].patterns[0].patternRows[0].envelopeValue = 12.75;
+		expect(() => encodePt3(project)).toThrow('Envelope period must be an integer');
+	});
+
 	it('exports an explicit zero envelope period as zero', async () => {
 		const project = makeProject();
 		project.songs[0].patterns[0].patternRows[0].envelopeValue = -1;

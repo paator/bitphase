@@ -1,3 +1,4 @@
+import type { Song } from '../../models/song';
 import type { PatternColumnTooltip } from '../base/column-tooltip';
 import type {
 	InstrumentMacroTooltipLegend,
@@ -129,10 +130,42 @@ export function ayEnvelopeSyncbuzzerTooltip(value: number): InstrumentMacroValue
 	});
 }
 
+export function describeAyEnvelopePeriod(
+	fieldKey: string,
+	value: unknown,
+	song?: Pick<Song, 'getSetting'>
+): string | null {
+	if (
+		fieldKey !== 'envelopeValue' ||
+		typeof value !== 'number' ||
+		!Number.isFinite(value) ||
+		value <= 0 ||
+		Number.isInteger(value)
+	)
+		return null;
+
+	const low = Math.floor(value);
+	const target = Number(value.toFixed(5));
+	if (song?.getSetting('envelopePitchDithering') !== true) {
+		return `Period ${target} · Dithering off · Rounded to ${Math.round(value)}`;
+	}
+	const highPercent = Number(((value - low) * 100).toFixed(3));
+	return `Period ${target} · ${low} for ${Number((100 - highPercent).toFixed(3))}% of ticks · ${low + 1} for ${highPercent}%`;
+}
+
 export function ayPatternColumnTooltip(
 	fieldKey: string,
-	value: number
+	value: number,
+	song?: Pick<Song, 'getSetting'>
 ): PatternColumnTooltip | null {
+	const detail = describeAyEnvelopePeriod(fieldKey, value, song);
+	if (detail) {
+		return {
+			label: 'Envelope period (decimal)',
+			accentColor: 'var(--color-pattern-envelope)',
+			detail
+		};
+	}
 	if (fieldKey !== 'envelopeShape') return null;
 	const rich = ayEnvelopeColumnTooltip(value);
 	return {

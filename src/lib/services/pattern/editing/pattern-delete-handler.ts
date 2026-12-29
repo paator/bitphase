@@ -3,6 +3,7 @@ import type { Pattern } from '../../../models/song';
 import type { GenericPattern } from '../../../models/song/generic';
 import type { ChipSchema } from '../../../chips/base/schema';
 import { PatternFieldDetection } from './pattern-field-detection';
+import { FRACTION_OFFSET } from '../../../chips/ay/envelope-fixed-point';
 import { PatternValueUpdates } from './pattern-value-updates';
 import { StringManipulation } from './string-manipulation';
 import { FieldStrategyFactory } from './field-strategies';
@@ -54,7 +55,13 @@ export class PatternDeleteHandler {
 		}
 
 		if (isNoteEquivalentFieldKey(context.schema, fieldInfo.fieldKey) && context.tuningTable) {
-			// Special handling for envelope value when displayed as note
+			if (context.schema.globalFields?.[fieldInfo.fieldKey]?.fractionalHex && fieldInfo.charOffset === FRACTION_OFFSET) {
+				const period = Number(PatternValueUpdates.getFieldValue(context, fieldInfo));
+				return {
+					updatedPattern: PatternValueUpdates.updateFieldValue(context, fieldInfo, Math.floor(Math.round(period * 16) / 16)),
+					shouldMoveNext: false
+				};
+			}
 			const updatedPattern = PatternValueUpdates.updateFieldValue(context, fieldInfo, 0);
 			return { updatedPattern, shouldMoveNext: false };
 		}
