@@ -231,7 +231,8 @@ describe('drawChannelLabels header routes', () => {
 				lineWidth: 1,
 				lineCap: 'butt',
 				lineJoin: 'miter',
-				textBaseline: 'middle'
+				textBaseline: 'middle',
+				getTransform: null
 			},
 			{
 				get(target, prop, receiver) {

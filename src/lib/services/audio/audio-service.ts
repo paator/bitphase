@@ -74,6 +74,7 @@ export class AudioService {
 			this._masterGainNode = this._audioContext.createGain();
 			this._masterGainNode.connect(this._audioContext.destination);
 			this._masterGainNode.gain.value = 1.0;
+			this._loadAudioModule(this._audioContext).catch(() => undefined);
 
 			if (typeof document !== 'undefined') {
 				for (const eventName of this.resumeEvents) {
@@ -177,12 +178,16 @@ export class AudioService {
 		return buf.slice(0);
 	}
 
+	private _loadAudioModule(context: AudioContext): Promise<void> {
+		return context.audioWorklet.addModule(import.meta.env.BASE_URL + BITPHASE_AUDIO_MODULE);
+	}
+
 	private async _ensureMixerNode(isCurrent: () => boolean): Promise<AudioWorkletNode | null> {
 		if (this._mixerNode) return this._mixerNode;
 		const context = this._audioContext;
 		if (!context) return null;
 
-		await context.audioWorklet.addModule(import.meta.env.BASE_URL + BITPHASE_AUDIO_MODULE);
+		await this._loadAudioModule(context);
 		if (!isCurrent() || !this._audioContext || !this._masterGainNode) return null;
 		if (this._mixerNode) return this._mixerNode;
 

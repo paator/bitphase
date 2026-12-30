@@ -31,6 +31,10 @@ jobs:
           - runner: windows-2022
             target: x86_64-pc-windows-msvc
             bundles: nsis
+          - runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            bundles: appimage
+            tauriScript: bash build-appimage.sh
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -50,6 +54,14 @@ jobs:
       - uses: mymindstorm/setup-emsdk@v14
         with:
           version: '3.1.45'
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential file libasound2-dev librsvg2-dev libssl-dev \
+            libwebkit2gtk-4.1-dev patchelf xdg-utils gstreamer1.0-alsa gstreamer1.0-libav \
+            gstreamer1.0-plugins-bad gstreamer1.0-plugins-base gstreamer1.0-plugins-good
 
       - name: Install Rust and target
         run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
@@ -130,7 +142,7 @@ jobs:
           releaseDraft: true
           uploadUpdaterJson: true
           uploadWorkflowArtifacts: false
-          tauriScript: pnpm exec tauri
+          tauriScript: ${{ matrix.tauriScript || 'pnpm exec tauri' }}
           args: --config src-tauri/tauri.release.json --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
 
   publish:
@@ -154,7 +166,7 @@ jobs:
           if (`desktop-v${manifest.version}` !== process.env.GITHUB_REF_NAME) {
             throw new Error('Updater version does not match the release tag.');
           }
-          for (const target of ['darwin-aarch64', 'darwin-x86_64', 'windows-aarch64', 'windows-x86_64']) {
+          for (const target of ['darwin-aarch64', 'darwin-x86_64', 'windows-aarch64', 'windows-x86_64', 'linux-x86_64']) {
             if (!manifest.platforms?.[target]) {
               throw new Error(`Missing updater entry for ${target}`);
             }

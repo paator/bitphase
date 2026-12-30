@@ -26,6 +26,11 @@
     "icon": ["icons/icon.icns", "icons/icon.ico", "icons/128x128.png"],
     "macOS": {
       "minimumSystemVersion": "13.0"
+    },
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": true
+      }
     }
   },
   "plugins": {

@@ -42,6 +42,7 @@
 	} from '../../ui-rendering/pattern-editor-renderer';
 	import { PatternEditorTextParser } from '../../ui-rendering/pattern-editor-text-parser';
 	import { createPatternGridRows } from '../../ui-rendering/pattern-grid-rows';
+	import type { ChannelHeaderRouteTracker } from '../../chips/base/header-route';
 	import { instrumentColorsById } from '../../ui-rendering/instrument-pattern-colors';
 	import { columnHoverFieldAtX, getColumnAtX } from '../../ui-rendering/pattern-editor-hit-test';
 	import { gridTouchGestures, type PointerPosition } from '../../utils/grid-touch-gestures';
@@ -370,6 +371,7 @@
 	let isEnterKeyHeld = $state(false);
 
 	let gridRows: ReturnType<typeof createPatternGridRows> | undefined;
+	let headerRouteTracker: ChannelHeaderRouteTracker | undefined;
 	const rowStringCache = new Cache<string, string>(500);
 	const patternGenericCache = new Cache<string, ReturnType<typeof converter.toGeneric>>(100);
 	const cellPositionsCache = new Cache<
@@ -421,8 +423,13 @@
 		findOrCreatePattern(patternId);
 	});
 
-	function clearAllCaches(): void {
+	function resetPatternDataCaches(): void {
 		gridRows = undefined;
+		headerRouteTracker = undefined;
+	}
+
+	function clearAllCaches(): void {
+		resetPatternDataCaches();
 		PatternRowDataService.clearAllCaches(
 			rowStringCache,
 			patternGenericCache,
@@ -470,7 +477,7 @@
 
 	$effect(() => {
 		instrumentColorFingerprint;
-		gridRows = undefined;
+		resetPatternDataCaches();
 		untrack(() => scheduleDraw());
 	});
 
@@ -516,7 +523,7 @@
 
 	function updatePatternInArray(updatedPattern: Pattern): void {
 		updatePatterns(PatternService.updatePatternInArray(patterns, updatedPattern));
-		gridRows = undefined;
+		resetPatternDataCaches();
 		const patternCachePrefix = `${updatedPattern.id}:`;
 		patternGenericCache.invalidate((key) => key.startsWith(patternCachePrefix));
 		rowStringCache.invalidate((key) => key.startsWith(patternCachePrefix));
@@ -1010,7 +1017,7 @@
 	}
 
 	function setupCanvas(): boolean {
-		gridRows = undefined;
+		resetPatternDataCaches();
 		if (!canvas) return false;
 
 		ctx = canvas.getContext('2d')!;
@@ -1330,6 +1337,7 @@
 		levelStripHeader = header;
 
 		applyChannelEffectColumnCounts(patternToDraw);
+		headerRouteTracker ??= chip.headerRoutes?.createTracker();
 		renderer.drawChannelLabels({
 			rowString: header.rowString,
 			channelLabels: header.channelLabels,
@@ -1337,7 +1345,7 @@
 			virtualChannelGroups: header.vcGroups,
 			channelRoleMarks: header.channelRoleMarks,
 			effectColumnControlsEnabled: !playbackStore.isPlaying,
-			headerRoutes: chip.headerRoutes?.routes({
+			headerRoutes: headerRouteTracker?.routes({
 				patterns,
 				patternOrder,
 				orderIndex: currentPatternOrderIndex,

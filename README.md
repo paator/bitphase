@@ -66,6 +66,10 @@ User documentation lives in [`docs/`](docs/index.md) (`pnpm docs:dev`).
 - Automatic project backup with recovery on reload
 - Custom themes and appearance settings
 
+## Minimum Specs
+
+The reference machine for the lowest supported specs is a **ThinkPad X220** with an Intel Core i5-2520M (2.50 GHz) and 8 GB of RAM. Bitphase is guaranteed to run smoothly on it.
+
 ## Prerequisites
 
 - **Node.js** (v18 or higher; v20 recommended)
@@ -132,17 +136,21 @@ User documentation lives in [`docs/`](docs/index.md) (`pnpm docs:dev`).
 Install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) and
 Emscripten, then run `pnpm install --frozen-lockfile` and `pnpm desktop:dev`.
 `pnpm desktop:build --bundles app,dmg` bundles for macOS and
-`pnpm desktop:build --bundles nsis` bundles for Windows. These local builds
+`pnpm desktop:build --bundles nsis` bundles for Windows.
+`pnpm desktop:build:appimage` bundles for Linux and needs the GStreamer base,
+good, bad, libav and ALSA plugin packages. It bundles only the audio plugins that
+Bitphase uses, because the app scans every bundled plugin at launch. These local builds
 use the bundled frontend, the bundled docs, and native MIDI. The release build supplies the update
 feed and verification key.
 
 The [desktop release workflow](.github/workflows/desktop-release.yml) uses
 `desktop-vMAJOR.MINOR.PATCH` tags to build Apple Silicon, Intel macOS, Windows
-ARM64, and Windows x64 installers. It uploads installers, signed updater
-bundles, and `latest.json` directly to a draft GitHub Release, then publishes
-the release once all four updater targets are present. The repo hosting the feed
-must be public for unauthenticated downloads. Keep the latest GitHub Release
-pointed at a desktop version so the app can find `latest.json`.
+ARM64, and Windows x64 installers, and a Linux x64 AppImage. It uploads
+installers, signed updater bundles, and `latest.json` directly to a draft GitHub
+Release, then publishes the release once all five updater targets are present.
+The repo hosting the feed must be public for unauthenticated downloads. Keep the
+latest GitHub Release pointed at a desktop version so the app can find
+`latest.json`.
 
 Configure the repository settings before pushing the first desktop tag.
 

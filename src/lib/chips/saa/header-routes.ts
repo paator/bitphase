@@ -1,6 +1,10 @@
 import { saaEnvelopeByteFromCode } from './levels';
 import { sampleInstrumentMacroIndex } from '../../../../public/tracker/tracker-instrument-macros.js';
-import type { ChannelHeaderRoute, ChannelHeaderRouteProvider } from '../base/header-route';
+import type {
+	ChannelHeaderRoute,
+	ChannelHeaderRouteProvider,
+	ChannelHeaderRouteTracker
+} from '../base/header-route';
 import {
 	getHardwareChannelIndex,
 	logicalColumnForHardwareChannel
@@ -61,15 +65,13 @@ interface RouteScan {
 	labels: readonly string[];
 	orderIndex: number;
 	row: number;
-	stamp: number;
+	instrumentStamp: number;
 	heard: HeardRouting;
 	noiseBase: [number, number];
 	routes: ChannelHeaderRoute[];
 }
 
-let routeScan: RouteScan | null = null;
-
-export function saaHeaderRoutes(input: {
+export interface SaaHeaderRouteInput {
 	patterns: readonly SaaHeaderRoutePattern[];
 	patternOrder: readonly number[];
 	orderIndex: number;
@@ -77,101 +79,84 @@ export function saaHeaderRoutes(input: {
 	virtualChannelMap?: Record<number, number>;
 	hardwareLabels?: readonly string[];
 	instruments?: readonly SaaHeaderRouteInstrument[];
-}): ChannelHeaderRoute[] {
-	const labels = input.hardwareLabels ?? DEFAULT_LABELS;
-	const map = input.virtualChannelMap ?? EMPTY_MAP;
-	const orderIndex = Math.max(0, input.orderIndex);
-	const row = Math.max(0, input.row);
-	const stamp = routingStamp(input.patterns, input.patternOrder, orderIndex, row, input.instruments);
-	const cached = routeScan;
-	if (
-		cached &&
-		cached.patterns === input.patterns &&
-		cached.patternOrder === input.patternOrder &&
-		cached.instruments === input.instruments &&
-		cached.map === map &&
-		cached.labels === labels &&
-		cached.orderIndex === orderIndex &&
-		cached.row === row &&
-		cached.stamp === stamp
-	) {
-		return cached.routes;
-	}
-	const byNumber = instrumentsByNumber(input.instruments);
-	const labelList = labels.slice();
-	let heard: HeardRouting;
-	let noiseBase: [number, number];
-	const canContinue =
-		cached &&
-		cached.patterns === input.patterns &&
-		cached.patternOrder === input.patternOrder &&
-		cached.instruments === input.instruments &&
-		cached.map === map &&
-		cached.labels === labels &&
-		cached.orderIndex === orderIndex &&
-		row > cached.row &&
-		routingStamp(input.patterns, input.patternOrder, orderIndex, cached.row, input.instruments) ===
-			cached.stamp;
-	if (canContinue && cached) {
-		heard = cached.heard;
-		noiseBase = cached.noiseBase;
+}
+
+export class SaaHeaderRouteTracker implements ChannelHeaderRouteTracker {
+	private scan: RouteScan | null = null;
+
+	routes(input: SaaHeaderRouteInput): ChannelHeaderRoute[] {
+		const labels = input.hardwareLabels ?? DEFAULT_LABELS;
+		const map = input.virtualChannelMap ?? EMPTY_MAP;
+		const orderIndex = Math.max(0, input.orderIndex);
+		const row = Math.max(0, input.row);
+		const instrumentStamp = noiseInstrumentStamp(input.instruments);
+		const previous = this.scan;
+		const isSameSong =
+			previous !== null &&
+			previous.patterns === input.patterns &&
+			previous.patternOrder === input.patternOrder &&
+			previous.instruments === input.instruments &&
+			previous.instrumentStamp === instrumentStamp &&
+			previous.map === map &&
+			previous.labels === labels;
+		if (isSameSong && previous.orderIndex === orderIndex && previous.row === row) {
+			return previous.routes;
+		}
+
+		const continued =
+			isSameSong && isLaterPosition(previous, orderIndex, row) ? previous : null;
+		const heard = continued?.heard ?? silentRouting();
+		const noiseBase: [number, number] = continued?.noiseBase ?? [0, 0];
+		const byNumber = instrumentsByNumber(input.instruments);
 		hearSaaRouting(
 			input.patterns,
 			input.patternOrder,
 			orderIndex,
 			row,
-			labelList,
+			labels.slice(),
 			map,
 			byNumber,
 			heard,
 			noiseBase,
-			orderIndex,
-			cached.row + 1
+			continued?.orderIndex ?? 0,
+			continued ? continued.row + 1 : 0
 		);
-	} else {
-		heard = {
-			channelCount: 0,
-			noiseClock: [0, 0],
-			noiseLock: [false, false],
-			envelopeOn: [false, false],
-			instrument: [],
-			mixer: [],
-			noiseChannel: []
+		const routes = buildHeaderRoutes(heard, labels, map, byNumber);
+		this.scan = {
+			patterns: input.patterns,
+			patternOrder: input.patternOrder,
+			instruments: input.instruments,
+			instrumentStamp,
+			map,
+			labels,
+			orderIndex,
+			row,
+			heard,
+			noiseBase,
+			routes
 		};
-		noiseBase = [0, 0];
-		hearSaaRouting(
-			input.patterns,
-			input.patternOrder,
-			orderIndex,
-			row,
-			labelList,
-			map,
-			byNumber,
-			heard,
-			noiseBase,
-			0,
-			0
-		);
+		return routes;
 	}
-	const routes = buildHeaderRoutes(heard, labels, map, byNumber);
-	routeScan = {
-		patterns: input.patterns,
-		patternOrder: input.patternOrder,
-		instruments: input.instruments,
-		map,
-		labels,
-		orderIndex,
-		row,
-		stamp,
-		heard,
-		noiseBase,
-		routes
+}
+
+function isLaterPosition(scan: RouteScan, orderIndex: number, row: number): boolean {
+	return orderIndex > scan.orderIndex || (orderIndex === scan.orderIndex && row > scan.row);
+}
+
+function silentRouting(): HeardRouting {
+	return {
+		channelCount: 0,
+		noiseClock: [0, 0],
+		noiseLock: [false, false],
+		envelopeOn: [false, false],
+		instrument: [],
+		mixer: [],
+		noiseChannel: []
 	};
-	return routes;
 }
 
 export const SAA_HEADER_ROUTES: ChannelHeaderRouteProvider = {
-	routes: saaHeaderRoutes,
+	createTracker: () => new SaaHeaderRouteTracker(),
 	instrumentDependencyKey: (instruments) =>
 		instruments
 			.map((instrument) => (instrument.macros?.noise?.values ?? []).map(String).join(','))
@@ -442,53 +427,13 @@ function instrumentsByNumber(
 	return byNumber;
 }
 
-function routingStamp(
-	patterns: readonly SaaHeaderRoutePattern[],
-	patternOrder: readonly number[],
-	orderIndex: number,
-	row: number,
+function noiseInstrumentStamp(
 	instruments: readonly SaaHeaderRouteInstrument[] | undefined
 ): number {
 	let hash = 2166136261;
 	const mix = (value: number) => {
 		hash = Math.imul(hash ^ value, 0x5bd1e995);
 	};
-	const lastOrder = Math.min(orderIndex, Math.max(0, patternOrder.length - 1));
-	for (let order = 0; order <= lastOrder && order < patternOrder.length; order++) {
-		const patternId = patternOrder[order] ?? -1;
-		mix(patternId);
-		const pattern = patterns.find((item) => item.id === patternId);
-		if (!pattern) continue;
-		mix(pattern.length);
-		mix(pattern.channels.length);
-		const lastRow =
-			order === lastOrder ? Math.min(row, Math.max(0, pattern.length - 1)) : pattern.length - 1;
-		for (let index = 0; index <= lastRow; index++) {
-			const patternRow = pattern.patternRows[index];
-			mix(typeof patternRow?.noise0 === 'number' ? patternRow.noise0 : 0);
-			mix(typeof patternRow?.noise1 === 'number' ? patternRow.noise1 : 0);
-			mix(typeof patternRow?.env0 === 'number' ? patternRow.env0 : 0);
-			mix(typeof patternRow?.env1 === 'number' ? patternRow.env1 : 0);
-			for (let channel = 0; channel < pattern.channels.length; channel++) {
-				const channelRow = pattern.channels[channel]?.rows[index];
-				mix(channelRow?.note?.name ?? 0);
-				mix(typeof channelRow?.instrument === 'number' ? channelRow.instrument : -2);
-				const effects = channelRow?.effects;
-				mix(effects?.length ?? 0);
-				if (!effects) continue;
-				for (const effect of effects) {
-					if (!effect) {
-						mix(0);
-						continue;
-					}
-					mix(effect.effect ?? 0);
-					mix(effect.delay ?? 0);
-					mix(effect.parameter ?? 0);
-					mix(effect.tableIndex ?? -1);
-				}
-			}
-		}
-	}
 	for (const instrument of instruments ?? []) {
 		mix(parseInt(instrument.id, 36) | 0);
 		mixMacro(mix, instrument.macros?.noise);

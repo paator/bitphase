@@ -197,13 +197,10 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 
 	setVirtualChannelMap(map: Record<number, number> | undefined): void {
 		this.virtualChannelMap = map;
-		this.layoutCacheKey = '';
 	}
 
 	drawRow(data: RowRenderData): void {
-		if (!this.drawCachedRow(data)) {
-			this.paintRow(data);
-		}
+		this.drawCachedBand(this.rowBitmapKey(data), data.y, (y) => this.paintRow({ ...data, y }));
 	}
 
 	invalidateFontCaches(): void {
@@ -220,14 +217,25 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 		this.drawInvertedSelectionOverlay(data);
 	}
 
-	private drawCachedRow(data: RowRenderData): boolean {
-		if (typeof document === 'undefined' || !this.ctx.getTransform) return false;
+	private drawCachedBand(contentKey: string, y: number, paint: (y: number) => void): void {
+		if (typeof document === 'undefined' || !this.ctx.getTransform) {
+			paint(y);
+			return;
+		}
 		const scale = this.ctx.getTransform().a;
-		const deviceY = data.y * scale;
+		const deviceY = y * scale;
 		const top = Math.floor(deviceY);
 		const offset = (deviceY - top) / scale;
 		const alpha = this.ctx.globalAlpha;
-		const key = this.rowBitmapKey(data, scale, offset, alpha);
+		const key = [
+			this.ctx.font,
+			scale,
+			offset,
+			alpha,
+			this.effectColumnCounts.join(),
+			this.virtualMapKey(),
+			contentKey
+		].join('\0');
 
 		let bitmap = this.rowBitmaps.get(key);
 		if (!bitmap) {
@@ -236,9 +244,12 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 				Math.ceil(this.canvasWidth * scale),
 				Math.ceil((offset + this.lineHeight) * scale)
 			);
-			if (!created) return false;
+			if (!created) {
+				paint(y);
+				return;
+			}
 			bitmap = created;
-			this.paintRowBitmap(bitmap.ctx, { ...data, y: offset }, scale, alpha);
+			this.paintBandBitmap(bitmap.ctx, offset, scale, alpha, paint);
 		}
 
 		this.save();
@@ -246,14 +257,14 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 		this.ctx.globalAlpha = 1;
 		this.ctx.drawImage(bitmap.canvas, 0, top);
 		this.restore();
-		return true;
 	}
 
-	private paintRowBitmap(
+	private paintBandBitmap(
 		target: CanvasRenderingContext2D,
-		data: RowRenderData,
+		y: number,
 		scale: number,
-		alpha: number
+		alpha: number,
+		paint: (y: number) => void
 	): void {
 		const screen = this.ctx;
 		target.setTransform(scale, 0, 0, scale, 0, 0);
@@ -262,39 +273,23 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 		target.textBaseline = screen.textBaseline;
 		this.ctx = target;
 		try {
-			this.fillRect(
-				0,
-				data.y,
-				this.canvasWidth,
-				this.lineHeight,
-				this.patternColors.patternBg
-			);
+			this.fillRect(0, y, this.canvasWidth, this.lineHeight, this.patternColors.patternBg);
 			target.globalAlpha = alpha;
-			this.paintRow(data);
+			paint(y);
 		} finally {
 			this.ctx = screen;
 		}
 	}
 
-	private rowBitmapKey(
-		data: RowRenderData,
-		scale: number,
-		offset: number,
-		alpha: number
-	): string {
+	private rowBitmapKey(data: RowRenderData): string {
 		return [
-			this.ctx.font,
-			scale,
-			offset,
-			alpha,
+			'row',
 			data.rowString,
 			data.rowIndex % 4,
 			data.isSelected ? data.selectedColumn : '',
 			data.selectionStartCol ?? '',
 			data.selectionEndCol ?? '',
 			data.channelMuted.join(),
-			this.effectColumnCounts.join(),
-			this.virtualMapKey(),
 			data.segmentKey ?? segmentKey(data.segments)
 		].join('\0');
 	}
@@ -318,12 +313,39 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 
 	drawChannelLabels(data: ChannelLabelData): void {
 		this.effectColumnControlsEnabled = data.effectColumnControlsEnabled !== false;
-		const { channelPositions, channelTextEnds, globalColumns } = this.getRowLayout(
-			data.rowString
+		const layout = this.getRowLayout(data.rowString);
+		const separatorMargin = 4;
+
+		this.drawCachedBand(this.channelLabelsBitmapKey(data), 0, () =>
+			this.paintChannelLabels(data, layout, separatorMargin)
 		);
+		this.drawChannelLevelStrip(data, layout.channelPositions, separatorMargin);
+		this.drawHeaderBuses(
+			this.collectHeaderBuses(data),
+			layout.channelPositions,
+			separatorMargin
+		);
+	}
+
+	private channelLabelsBitmapKey(data: ChannelLabelData): string {
+		return JSON.stringify([
+			'header',
+			data.rowString,
+			data.channelLabels,
+			data.channelMuted,
+			data.virtualChannelGroups,
+			data.channelRoleMarks,
+			this.effectColumnControlsEnabled
+		]);
+	}
+
+	private paintChannelLabels(
+		data: ChannelLabelData,
+		{ channelPositions, channelTextEnds, globalColumns }: RowLayoutPixels,
+		separatorMargin: number
+	): void {
 		const centerY = this.lineHeight / 2;
 		const borderWidth = 1;
-		const hasLevels = data.channelLevels !== undefined;
 
 		this.fillRect(0, 0, this.canvasWidth, this.lineHeight, this.patternColors.patternBg);
 
@@ -347,7 +369,6 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 			}
 		}
 
-		const separatorMargin = 4;
 		const hasVirtualGroups =
 			data.virtualChannelGroups &&
 			data.virtualChannelGroups.some((g) => g.virtualChannelIndices.length > 1);
@@ -378,12 +399,7 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 			}
 		}
 
-		if (hasLevels) {
-			this.drawChannelLevelStrip(data, channelPositions, separatorMargin);
-		}
-
 		this.restore();
-		this.drawHeaderBuses(this.collectHeaderBuses(data), channelPositions, separatorMargin);
 	}
 
 	drawChannelLevelStripOnOverlay(
@@ -1055,9 +1071,10 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 			this.virtualChannelMap
 		);
 
+		this.prepareGlyphCache();
 		const xAt: number[] = [10];
 		for (let i = 0; i < rowString.length; i++) {
-			xAt.push(xAt[i] + this.measureText(rowString[i]));
+			xAt.push(xAt[i] + this.measureGlyph(rowString[i]));
 		}
 
 		const channelPositions: number[] = [];

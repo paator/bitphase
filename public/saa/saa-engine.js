@@ -47,6 +47,8 @@ class SaaSoundEngine {
 		for (let channel = 0; channel < SAA_CHANNEL_COUNT; channel++) {
 			pointers.setUint32(channel * 4, this.channelPtrs[channel], true);
 		}
+		this.sampleOffsets = this.channelPtrs.map((ptr) => ptr >> 1);
+		this.wasmSamples = new Int16Array(wasmModule.memory.buffer);
 		this.channelSamples = new Float32Array(SAA_CHANNEL_COUNT);
 		this.exportChannels = new Float32Array(SAA_CHANNEL_COUNT);
 		this.exportLeft = new Float32Array(SAA_CHANNEL_COUNT);
@@ -189,19 +191,25 @@ class SaaSoundEngine {
 		}
 	}
 
+	outputSamples() {
+		const { buffer } = this.wasmModule.memory;
+		if (this.wasmSamples.buffer !== buffer) this.wasmSamples = new Int16Array(buffer);
+		return this.wasmSamples;
+	}
+
 	generate() {
 		if (this.envelopeExternal0)
 			this.advanceFixedEnvelope('fixedEnvelopePhase0', SAA_REG_ENVELOPE_0);
 		if (this.envelopeExternal1)
 			this.advanceFixedEnvelope('fixedEnvelopePhase1', SAA_REG_ENVELOPE_1);
 		this.generateManySeparate(this.chipPtr, this.pointerTable, 1);
-		const memory = this.wasmModule.memory.buffer;
+		const samples = this.outputSamples();
 		let left = 0;
 		let right = 0;
 		for (let channel = 0; channel < SAA_CHANNEL_COUNT; channel++) {
-			const view = new DataView(memory, this.channelPtrs[channel], 4);
-			const channelLeft = view.getInt16(0, true) / 32768;
-			const channelRight = view.getInt16(2, true) / 32768;
+			const offset = this.sampleOffsets[channel];
+			const channelLeft = samples[offset] / 32768;
+			const channelRight = samples[offset + 1] / 32768;
 			const gainedLeft = channelLeft * SAA_OUTPUT_GAIN;
 			const gainedRight = channelRight * SAA_OUTPUT_GAIN;
 			left += gainedLeft;

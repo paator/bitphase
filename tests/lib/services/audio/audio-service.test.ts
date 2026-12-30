@@ -136,6 +136,12 @@ describe('AudioService chip setup', () => {
 		remove.mockRestore();
 	});
 
+	it('loads the audio module before any chip is added', () => {
+		const context = (service as unknown as { _audioContext: FakeAudioContext })._audioContext;
+
+		expect(context.audioWorklet.addModule).toHaveBeenCalledOnce();
+	});
+
 	it('claims media playback before the audio starts, so that the first note is heard', () => {
 		const audioSession = { type: 'auto' };
 		vi.stubGlobal('navigator', { audioSession });

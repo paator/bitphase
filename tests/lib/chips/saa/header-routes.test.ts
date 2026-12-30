@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { saaHeaderRoutes, type SaaHeaderRoutePattern } from '@/lib/chips/saa/header-routes';
+import {
+	SaaHeaderRouteTracker,
+	type SaaHeaderRouteInput,
+	type SaaHeaderRoutePattern
+} from '@/lib/chips/saa/header-routes';
 
 function pattern(
 	rows: Array<{
@@ -32,6 +36,10 @@ function pattern(
 			}))
 		}))
 	};
+}
+
+function saaHeaderRoutes(input: SaaHeaderRouteInput) {
+	return new SaaHeaderRouteTracker().routes(input);
 }
 
 const noiseInstrument = { id: '01', macros: { noise: { values: [true] } } };
@@ -188,10 +196,28 @@ describe('saaHeaderRoutes', () => {
 			orderIndex: 0,
 			instruments: [offsetInstrument]
 		};
-		expect(saaHeaderRoutes({ ...input, row: 0 })[0]?.label).toBe('high');
-		expect(saaHeaderRoutes({ ...input, row: 1 })[0]?.label).toBe('low');
+		const tracker = new SaaHeaderRouteTracker();
+		expect(tracker.routes({ ...input, row: 0 })[0]?.label).toBe('high');
+		expect(tracker.routes({ ...input, row: 1 })[0]?.label).toBe('low');
 		offsetInstrument.macros.noiseAdd.values[1] = 1;
-		expect(saaHeaderRoutes({ ...input, row: 1 })[0]?.label).toBe('mid');
+		expect(tracker.routes({ ...input, row: 1 })[0]?.label).toBe('mid');
+	});
+
+	it('gives the same routes when it continues into later patterns as when it starts there', () => {
+		const patterns = [
+			pattern([{ noise0: 2, env0: 0x82, instruments: [1], notes: [{ name: 2 }] }, {}]),
+			{ ...pattern([{}, { noise0: -1, notes: [undefined, { name: 1 }] }, {}]), id: 1 }
+		];
+		const song = { patterns, patternOrder: [0, 1, 0], instruments: [noiseInstrument] };
+		const tracker = new SaaHeaderRouteTracker();
+		song.patternOrder.forEach((patternId, orderIndex) => {
+			for (let row = 0; row < patterns[patternId].length; row++) {
+				const input = { ...song, orderIndex, row };
+				expect(tracker.routes(input)).toEqual(saaHeaderRoutes(input));
+			}
+		});
+		const start = { ...song, orderIndex: 0, row: 0 };
+		expect(tracker.routes(start)).toEqual(saaHeaderRoutes(start));
 	});
 
 	it('points channel A at the other channels when it clocks their noise', () => {

@@ -19,7 +19,11 @@ export interface ChannelHeaderRouteContext {
 	instruments: readonly Instrument[];
 }
 
-export interface ChannelHeaderRouteProvider {
+export interface ChannelHeaderRouteTracker {
 	routes(context: ChannelHeaderRouteContext): ChannelHeaderRoute[];
+}
+
+export interface ChannelHeaderRouteProvider {
+	createTracker(): ChannelHeaderRouteTracker;
 	instrumentDependencyKey(instruments: readonly Instrument[]): string;
 }
