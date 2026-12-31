@@ -6,7 +6,6 @@ import { createTempoRowClock } from './tempo-row-frames';
 const SPEED_EFFECT_TYPE = 'S'.charCodeAt(0);
 
 export interface SongTimelineInput {
-	/** Patterns of the songs that share the order. The first one sets the row count. */
 	patternsBySong: Pattern[][];
 	patternOrder: number[];
 	tables: Table[];
@@ -79,7 +78,6 @@ function advanceSpeed(
 	return table ? readSpeedTable(state, table, state.tablePosition) : state;
 }
 
-/** Ticks and seconds for every row of the first pass through an order. Built once per edit. */
 export class SongTimeline {
 	private readonly rows: TimelineMoment[] = [];
 	private readonly firstRowOfOrder: number[] = [];
@@ -113,7 +111,6 @@ export class SongTimeline {
 		return this.rows.at(-1) ?? START;
 	}
 
-	/** The moment when a row ends. */
 	endOf(orderIndex: number, row: number): TimelineMoment {
 		const first = this.firstRowOfOrder[orderIndex];
 		if (first === undefined) return START;

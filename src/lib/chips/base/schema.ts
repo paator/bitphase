@@ -112,9 +112,7 @@ export interface ChipSchema {
 	defaultChipVariant?: string;
 	resolveTuningTable?: (song: Record<string, unknown>) => number[];
 	tuningTableSettingKeys?: string[];
-	/** For chips that play other octaves than 1 to 8 */
 	octaveRange?: OctaveRange;
-	/** For chips whose settings change the channels. Must return the same object for the same channels. */
 	schemaForSettings?: (settings: Record<string, unknown>) => ChipSchema;
 	applySettingSideEffects?: (
 		key: string,

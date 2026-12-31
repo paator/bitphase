@@ -7,7 +7,6 @@ import {
 } from '../../models/virtual-channels';
 
 export type ChannelLayoutChange = {
-	/** Labels of the hardware channels that go away */
 	removedLabels: string[];
 	losesContent: boolean;
 	patterns: Pattern[];
@@ -26,7 +25,6 @@ export function settingChangesChannels(
 	return next.channelLabels !== current.channelLabels;
 }
 
-/** Empty fields hold 0, and a typed zero is stored as -1 */
 function rowHasContent(row: Row, valueKeys: readonly string[]): boolean {
 	return (
 		row.note.name !== NoteName.None ||
@@ -42,10 +40,6 @@ function channelHasContent(channel: Channel | undefined, schema: ChipSchema): bo
 	return channel?.rows.some((row) => rowHasContent(row, valueKeys)) ?? false;
 }
 
-/**
- * Works out what a song looks like with other hardware channels. Channels that both layouts have
- * keep their rows and virtual channels, and new ones start empty.
- */
 export function planChannelLayoutChange(
 	song: Song,
 	patterns: readonly Pattern[],

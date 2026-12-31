@@ -54,6 +54,8 @@ export type InstrumentMacroField = {
 	accent?: InstrumentMacroAccent;
 	group?: string;
 	shareSequence?: boolean;
+	isCompact?: boolean;
+	emptyValue?: number;
 	min?: number;
 	max?: number;
 	hexDigits?: number;

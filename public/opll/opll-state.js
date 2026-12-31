@@ -14,6 +14,7 @@ const OPLL_CHANNEL_ARRAY_SPECS = [
 	['instrumentPositions', 0],
 	['channelMacroReleased', false],
 	['channelMacroReleaseTick', -1],
+	['channelAmplitudeSliding', 0],
 	['channelToneAccumulator', 0],
 	['channelMuted', false],
 	['channelSoundEnabled', false],

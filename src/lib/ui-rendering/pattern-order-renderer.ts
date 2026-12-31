@@ -12,14 +12,12 @@ export interface PatternOrderRenderOptions extends Omit<BaseRenderOptions, 'colo
 	cellWidth: number;
 	cellHeight: number;
 	padding: number;
-	/** Positions run from left to right, as a flat strip without cell borders. */
 	horizontal?: boolean;
 }
 
 export interface PatternCell {
 	pattern: Pattern | undefined;
 	patternId: number;
-	/** The middle of the cell along the list. */
 	center: number;
 	isSelected: boolean;
 	isHovered: boolean;
@@ -31,7 +29,6 @@ export interface PatternCell {
 	isLoopMarker?: boolean;
 	isMissingPattern?: boolean;
 	isDimmed?: boolean;
-	/** The list takes the input, and this is where it goes. */
 	isFocused?: boolean;
 }
 
@@ -43,7 +40,6 @@ interface CellRect {
 }
 
 const DIMMED_TEXT_ALPHA = 0.5;
-/** Keeps the marker of the current position beside its cell. */
 const MAX_MARKER_FONT_SIZE = 14;
 const CONTRAST_DARK = '#1a1a1a';
 const CONTRAST_LIGHT = '#f5f5f5';
@@ -234,7 +230,6 @@ export class PatternOrderRenderer extends BaseCanvasRenderer {
 		this.restore();
 	}
 
-	/** Marks the gap that a dragged position would drop into. */
 	drawDropIndicator(center: number): void {
 		const line = Math.round(center) + 0.5;
 		this.save();

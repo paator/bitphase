@@ -12,8 +12,6 @@ export const PATTERN_EDITOR_CONSTANTS = {
 export interface PatternEditorCursor {
 	column: number;
 	fieldKey: string | null;
-	/** -1 for a field that all channels share. */
 	channelIndex: number;
-	/** The character of the field under the cursor. */
 	charOffset: number;
 }

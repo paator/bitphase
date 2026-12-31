@@ -36,12 +36,6 @@ function clampIndex(index: number, length: number): number {
 	return length <= 0 ? 0 : Math.min(Math.max(index, 0), length - 1);
 }
 
-/**
- * The open song's position and playback, shared by every layout of the app.
- *
- * Songs normally share one order and one position. PT3 projects can give each song its own order,
- * and then every song is a separate lane. `laneOf` hides that difference from the screens.
- */
 export class SongSession {
 	activeSongIndex = $state(0);
 	chipProcessors = $state.raw<ChipProcessor[]>([]);
@@ -57,7 +51,6 @@ export class SongSession {
 
 	constructor(private readonly audio: AudioService) {}
 
-	/** Starts the effects behind the session. Call it once, while a component initializes. */
 	attach(): void {
 		$effect.pre(() => {
 			projectStore.activeSongIndex = this.activeSongIndex;
@@ -106,7 +99,6 @@ export class SongSession {
 		});
 
 		$effect(() => {
-			// The chips need their tuning and instruments before a preview, not only before a song.
 			const songs = this.chipProcessors.map((_, index) => projectStore.songs[index]);
 			for (const song of songs) void song?.tuningTable;
 			untrack(() => {
@@ -215,17 +207,14 @@ export class SongSession {
 		this.rows[this.laneOf(songIndex)] = row;
 	}
 
-	/** Call after the user picks an order position, so that playback moves there too. */
 	jumpToOrder(songIndex: number, orderIndex: number, immediate = true): void {
 		this.follower(this.laneOf(songIndex)).jumpTo(orderIndex, immediate);
 	}
 
-	/** Ignores late playback updates for other order positions after the cursor moved. */
 	holdOrder(songIndex: number, orderIndex: number): void {
 		this.follower(this.laneOf(songIndex)).discardPending(orderIndex);
 	}
 
-	/** Finds a pattern of a song, and adds an empty one if the order names a missing pattern. */
 	ensurePattern(songIndex: number, patternId: number): Pattern | undefined {
 		const patterns = projectStore.patterns[songIndex] ?? [];
 		const song = projectStore.songs[songIndex];
@@ -250,7 +239,6 @@ export class SongSession {
 		this.audio.stop();
 	}
 
-	/** Starts at the top of the current pattern. */
 	togglePlayback(songIndex = this.activeSongIndex): void {
 		transportTogglePlayback(this.transport(songIndex));
 	}

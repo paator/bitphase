@@ -20,9 +20,7 @@
 	}: {
 		session: SongSession;
 		chip: Chip | null | undefined;
-		/** The table that the keyboard plays the instrument with. */
 		tableId?: number | null;
-		/** An editor, which gets the buttons that show the keyboard and its sound settings. */
 		children: Snippet<[ComponentProps<typeof Card>['actions']]>;
 	} = $props();
 
@@ -61,7 +59,6 @@
 <div class="flex h-full flex-col">
 	<div class="min-h-0 flex-1">{@render children(actions)}</div>
 	{#if chip}
-		<!-- The preview row holds the sound settings of the keyboard, so it stays mounted. -->
 		<div
 			class="shrink-0 border-t border-[var(--color-app-border)]"
 			hidden={!showsPreviewOptions}>

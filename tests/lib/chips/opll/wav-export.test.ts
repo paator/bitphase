@@ -2,6 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FileSystemResourceLoader } from '../../../../cli/resource-loader-node';
 import { OPLLChipRenderer } from '@/lib/chips/opll/renderer';
+import { Effect, type Song } from '@/lib/models/song';
 import { makeOpllProject, makeOpllSong } from '../../../helpers/opll-project';
 
 const renderer = () =>
@@ -42,4 +43,31 @@ describe('OPLL wav export', () => {
 			});
 		}
 	);
+
+	it('plays FM 7 on the bass drum channel after E400', async () => {
+		const switched = makeOpllSong(true, [6]);
+		switched.patterns[0]!.channels[0]!.rows[0]!.effects = [new Effect('E'.charCodeAt(0), 4, 0)];
+		const render = (song: Song) =>
+			renderer().render(makeOpllProject([song]), 0, undefined, { separateChannels: true });
+		const stems = await render(switched);
+		const nineFm = await render(makeOpllSong(false, [6]));
+		expect(stems).toHaveLength(11);
+		expect(peakOf(stems[6]!)).toBeCloseTo(peakOf(nineFm[6]!), 2);
+		expect(peakOf(stems[7]!)).toBeLessThan(0.005);
+	});
+
+	it('puts drums of the drums patch in the stem of the channel that plays them', async () => {
+		const DRUMS_PATCH = 16;
+		const stems = await renderer().render(
+			makeOpllProject([makeOpllSong(false, [6])], DRUMS_PATCH),
+			0,
+			undefined,
+			{ separateChannels: true }
+		);
+		expect(stems).toHaveLength(9);
+		stems.forEach((stem, channel) => {
+			if (channel === 6) expect(peakOf(stem)).toBeGreaterThan(0.01);
+			else expect(peakOf(stem)).toBeLessThan(0.005);
+		});
+	});
 });

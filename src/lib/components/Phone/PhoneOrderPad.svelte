@@ -13,7 +13,6 @@
 		patternOrder: number[];
 	} = $props();
 
-	/** Counts from 00 and looks like the numbers in the order list. */
 	const number = (value = 0) => String(value).padStart(2, '0');
 
 	const digits = patternKeys({ type: 'dec', isEffect: false, charOffset: 0, usesTable: false });

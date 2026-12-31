@@ -4,14 +4,11 @@ export interface PointerPosition {
 }
 
 export interface GridTouchHandlers {
-	/** The axis that the grid scrolls along, down the rows by default. */
 	axis?: 'x' | 'y';
 	rowHeight: () => number;
-	/** Gets the number of rows to move the cursor. */
 	onScroll: (rows: number) => void;
 	/** Return true to consume the hold without starting a selection or a tap. */
 	onLongPress?: (position: PointerPosition) => boolean;
-	/** A long press. Return false if nothing can be selected there. */
 	onSelectStart: (position: PointerPosition) => boolean;
 	onSelectMove: (position: PointerPosition) => void;
 	onSelectEnd: () => void;
@@ -19,17 +16,10 @@ export interface GridTouchHandlers {
 
 export const LONG_PRESS_MS = 400;
 export const SLOP_PX = 8;
-/** A finger that rested this long before it lifted does not throw the grid. */
 const FLING_MAX_REST_MS = 60;
 const FLING_MIN_SPEED = 0.2;
 const FLING_FRICTION_MS = 325;
 
-/**
- * Touch control for a grid that scrolls by moving its cursor row. A drag along the axis moves the
- * rows, and a long press followed by a drag selects. Taps and drags across the axis stay with the
- * browser, so the grid's mouse handlers and its scroll container keep working. Needs a
- * `touch-action` that only allows panning across the axis.
- */
 export function gridTouchGestures(handlers: GridTouchHandlers) {
 	return (element: HTMLElement): (() => void) => {
 		let mode: 'idle' | 'pressing' | 'scrolling' | 'selecting' | 'consumed' = 'idle';
@@ -75,7 +65,6 @@ export function gridTouchGestures(handlers: GridTouchHandlers) {
 			const wasFlinging = flingFrame !== 0;
 			stop();
 			if (event.touches.length !== 1) return;
-			// This touch only catches the moving grid, so it must not place the cursor.
 			if (wasFlinging && event.cancelable) event.preventDefault();
 			const { clientX, clientY } = event.touches[0];
 			start = { clientX, clientY };

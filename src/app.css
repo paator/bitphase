@@ -115,14 +115,12 @@
 	--color-app-secondary-hover: #cba6f7;
 }
 
-/* Keep in step with PHONE_QUERY in src/lib/stores/view-mode.svelte.ts */
 @custom-variant phone {
 	@media (pointer: coarse) and (max-width: 767px), (pointer: coarse) and (max-height: 499px) {
 		@slot;
 	}
 }
 
-/* A swipe down must not reload the page, because the pattern scrolls that way on touch screens. */
 html,
 body {
 	overscroll-behavior-y: none;

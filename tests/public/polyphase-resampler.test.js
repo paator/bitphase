@@ -24,7 +24,6 @@ function createResampler(outputRate, signalCount) {
 	return resampler;
 }
 
-/** Level in dB of the part of the samples at one frequency */
 function levelAt(samples, frequency, rate) {
 	let re = 0;
 	let im = 0;

@@ -17,6 +17,7 @@
 		asHex = false,
 		isExpanded = false,
 		icons = {},
+		showFieldLabels = false,
 		onInstrumentChange,
 		onStepClick,
 		isStepEnabled
@@ -26,6 +27,7 @@
 		asHex?: boolean;
 		isExpanded?: boolean;
 		icons?: Record<string, Component>;
+		showFieldLabels?: boolean;
 		onInstrumentChange: (instrument: Instrument) => void;
 		onStepClick?: (fieldId: string, index: number) => void;
 		isStepEnabled?: (fieldId: string, index: number) => boolean;
@@ -59,6 +61,7 @@
 				{icons}
 				{asHex}
 				{isExpanded}
+				{showFieldLabels}
 				onChange={commitMacros}
 				{onStepClick}
 				{isStepEnabled} />

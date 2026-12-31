@@ -56,7 +56,6 @@
 	}: {
 		isExpanded: boolean;
 		canExpand?: boolean;
-		/** More buttons for the header. */
 		extraActions?: ComponentProps<typeof Card>['actions'];
 		activeEditorIndex?: number;
 		onSelectSong?: (songIndex: number) => void;

@@ -148,7 +148,6 @@ export class OpllWorkletSlot extends TrackerWorkletSlot {
 		this.engine?.setClockRate(this.state.clockRate);
 	}
 
-	/** The channel count also tells the mode: drum mode has five drum channels after six FM ones */
 	handleSetVirtualChannelConfig({ virtualChannelMap, hwChannelCount, virtualChannelRoles }) {
 		const map = virtualChannelMap || {};
 		const count = hwChannelCount || OPLL_FM_CHANNEL_COUNT;

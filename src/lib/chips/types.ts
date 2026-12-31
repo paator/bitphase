@@ -26,7 +26,6 @@ export interface ChipNewSongOption {
 export interface Chip {
 	type: string;
 	name: string;
-	/** Used instead of the name where space is tight */
 	shortName?: string;
 	newSong: ChipNewSongOption;
 	wasmUrl: string;
@@ -39,7 +38,6 @@ export interface Chip {
 	loadInstrumentEditor?: () => Promise<ChipViewModule>;
 	loadPreviewRow?: () => Promise<ChipViewModule>;
 	loadEffectReference?: () => Promise<ChipViewModule>;
-	/** Time that a note rings after key off, for chips with their own release phase */
 	releaseTailMs?: (instrument: Instrument) => number;
 	playbackDebug?: ChipPlaybackDebugSpec;
 	instrument: ChipInstrumentSpec;

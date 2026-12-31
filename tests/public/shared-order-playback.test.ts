@@ -10,7 +10,6 @@ const SPEED = 3;
 const LATE = 400;
 const ORDER = [0, 1, 2];
 
-/** Every pattern sets its own instrument on row 0 and nothing else */
 function makeProject(chipTypes: string[]): Project {
 	const songs = chipTypes.map((chipType) => {
 		const schema = getChipByType(chipType)!.schema;

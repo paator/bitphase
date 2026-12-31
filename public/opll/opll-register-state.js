@@ -1,8 +1,6 @@
 import { OPLL_FM_CHANNEL_COUNT, OPLL_LEVEL_MAX } from './opll-constants.js';
 
 /**
- * keyId counts up with every trigger, so a channel that is keyed with a new id starts a new note
- *
  * @typedef {{
  *   key: boolean,
  *   keyId: number,
@@ -11,6 +9,7 @@ import { OPLL_FM_CHANNEL_COUNT, OPLL_LEVEL_MAX } from './opll-constants.js';
  *   attenuation: number,
  *   patch: number,
  *   sustain: boolean,
+ *   drum: number,
  *   voice: number[]
  * }} OpllChannelState
  */
@@ -25,6 +24,7 @@ export function createOpllChannel() {
 		attenuation: OPLL_LEVEL_MAX,
 		patch: 1,
 		sustain: false,
+		drum: -1,
 		voice: [0, 0, 0, 0, 0, 0, 0, 0]
 	};
 }
@@ -41,6 +41,7 @@ export function copyOpllChannel(source, target) {
 	target.attenuation = source.attenuation;
 	target.patch = source.patch;
 	target.sustain = source.sustain;
+	target.drum = source.drum;
 	for (let i = 0; i < target.voice.length; i++) target.voice[i] = source.voice[i];
 }
 
@@ -49,10 +50,12 @@ const SILENT_CHANNEL = createOpllChannel();
 class OpllRegisterState {
 	constructor(channelCount = OPLL_FM_CHANNEL_COUNT) {
 		this.channelCount = channelCount;
+		this.drumsOff = false;
 		this.channels = Array.from({ length: channelCount }, () => createOpllChannel());
 	}
 
 	reset() {
+		this.drumsOff = false;
 		for (const channel of this.channels) copyOpllChannel(SILENT_CHANNEL, channel);
 	}
 
@@ -65,6 +68,7 @@ class OpllRegisterState {
 
 	clone() {
 		const copy = new OpllRegisterState(this.channelCount);
+		copy.drumsOff = this.drumsOff;
 		for (let i = 0; i < this.channelCount; i++) {
 			copyOpllChannel(this.channels[i], copy.channels[i]);
 		}

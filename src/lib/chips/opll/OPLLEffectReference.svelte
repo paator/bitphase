@@ -28,6 +28,15 @@
 			parameter: '00 the brightest, 3F the dullest, 40 and above follow the instrument',
 			table: 'TX - level from table X each tick',
 			example: 'E310 bright; E340 instrument; E3T1 table'
+		},
+		{
+			code: 'E4',
+			name: 'Drum Mode',
+			description:
+				'In a song with drum channels, switches the whole chip between drums and FM 7-9. While the drums are off, Bass drum, Snare and Tom play as FM 7, 8 and 9, and Cymbal and Hi-hat stay silent.',
+			parameter: '00 FM 7-9, 01 drums',
+			table: 'TX - on or off from table X each tick',
+			example: 'E400 FM 7-9; E401 drums'
 		}
 	];
 </script>
@@ -53,7 +62,7 @@
 </h2>
 <p class="mb-4 text-[var(--color-app-text-secondary)]">
 	Chip commands are entered in the channel effect column and stay until the next command of the
-	same kind. Drum channels ignore them.
+	same kind. The sound of a drum ignores E1 to E3.
 </p>
 
 <div class="space-y-4">

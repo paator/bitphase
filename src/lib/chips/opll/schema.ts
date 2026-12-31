@@ -6,7 +6,7 @@ import {
 	OPLL_STEPS_PER_SEMITONE,
 	OPLL_TUNING_A440
 } from '../../../../public/opll/opll-constants.js';
-import { opllStickyChannelEffectGroup } from './effects';
+import { opllStickyChannelEffectGroup, opllStickyChannelEffectIsShared } from './effects';
 
 export { OPLL_NTSC_CLOCK };
 export const OPLL_PAL_CLOCK = 3_546_893;
@@ -18,7 +18,6 @@ const A4_NOTE_INDEX = (4 - OPLL_LOWEST_OCTAVE) * 12 + 9;
 const FM_LABELS = ['FM 1', 'FM 2', 'FM 3', 'FM 4', 'FM 5', 'FM 6', 'FM 7', 'FM 8', 'FM 9'];
 const DRUM_LABELS = ['Bass drum', 'Snare', 'Tom', 'Cymbal', 'Hi-hat'];
 
-/** Values fall by the same step for every semitone, so slides and vibrato sound even over the range */
 export function resolveOpllTuningTable(a4Hz: number): number[] {
 	const shift = -12 * OPLL_STEPS_PER_SEMITONE * Math.log2(a4Hz / 440);
 	return Array.from(
@@ -50,6 +49,7 @@ export const OPLL_CHIP_SCHEMA: ChipSchema = {
 	chipType: 'opll',
 	defaultTuningTable: resolveOpllTuningTable(440),
 	stickyChannelEffectGroup: opllStickyChannelEffectGroup,
+	stickyChannelEffectIsShared: opllStickyChannelEffectIsShared,
 	channelLabels: FM_LABELS,
 	schemaForSettings,
 	template: '{note} {instrument}{table}{volume} {effect}',

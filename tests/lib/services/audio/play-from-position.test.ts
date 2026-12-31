@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { ChipSchema } from '../../../../src/lib/chips/base/schema';
-import type { Pattern } from '../../../../src/lib/models/song';
+import { Effect, type Pattern } from '../../../../src/lib/models/song';
 import { AY_CHIP_SCHEMA } from '../../../../src/lib/chips/ay/schema';
 import { NES_CHIP_SCHEMA } from '../../../../src/lib/chips/nes/schema';
+import { OPLL_CHIP_SCHEMA } from '../../../../src/lib/chips/opll/schema';
 import { SAA_CHIP_SCHEMA } from '../../../../src/lib/chips/saa/schema';
 import { collectPlaybackCarry } from '../../../../src/lib/services/audio/play-from-position';
 import { getHardwareChannelIndex } from '../../../../src/lib/models/virtual-channels';
+import { makeOpllSong } from '../../../helpers/opll-project';
 
 const schema: ChipSchema = {
 	chipType: 'test',
@@ -519,5 +521,18 @@ describe('SAA playback carry', () => {
 			{ effect: CHIP_EFFECT, delay: 0x0a, parameter: 0 }
 		]);
 		expect(carry?.channelStickyEffects?.[2]).toEqual([]);
+	});
+
+	it('carries only the latest OPLL drum mode switch of all channels', () => {
+		const song = makeOpllSong(true, [], 3);
+		const pattern = song.patterns[0]!;
+		pattern.channels[4]!.rows[0]!.effects = [new Effect(CHIP_EFFECT, 4, 0)];
+		pattern.channels[0]!.rows[1]!.effects = [new Effect(CHIP_EFFECT, 4, 1)];
+
+		const carry = collectPlaybackCarry([0], () => pattern, 0, 2, OPLL_CHIP_SCHEMA);
+		expect(carry?.channelStickyEffects?.[0]).toEqual([
+			{ effect: CHIP_EFFECT, delay: 4, parameter: 1 }
+		]);
+		expect(carry?.channelStickyEffects?.[4]).toEqual([]);
 	});
 });

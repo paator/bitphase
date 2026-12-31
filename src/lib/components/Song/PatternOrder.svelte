@@ -30,7 +30,6 @@
 		currentPatternOrderIndex: number;
 		selectedRow: number;
 		lineHeight?: number;
-		/** Shows a strip from left to right instead of a column. */
 		horizontal?: boolean;
 		onActivate?: () => void;
 		onPatternSelect?: (index: number, immediate?: boolean) => void;
@@ -85,11 +84,9 @@
 	});
 
 	const MAX_FONT_SIZE = 20;
-	/** Leaves room for the loop marker at the left edge. */
 	const CELL_TEXT_MARGIN = 4;
 	const cellWidth = $derived(horizontal ? 36 : 32);
 	const cellHeight = $derived(horizontal ? 34 : 28);
-	/** The size of a cell in the direction of the list. */
 	const cellLength = $derived(horizontal ? cellWidth : cellHeight);
 	const fontSize = $derived(Math.min(settingsStore.patternEditorFontSize, MAX_FONT_SIZE));
 	const fontFamily = $derived(settingsStore.patternEditorFontFamily);
@@ -104,7 +101,6 @@
 	let containerDiv: HTMLDivElement;
 	let canvas: HTMLCanvasElement;
 	let ctx: CanvasRenderingContext2D;
-	/** The visible size in the direction of the list. */
 	let trackLength = $state(PATTERN_EDITOR_CONSTANTS.DEFAULT_CANVAS_HEIGHT);
 	const laneWidth = $derived(padding + (horizontal ? cellHeight : cellWidth));
 	const lanesAfter = $derived(isLane ? laneCount - 1 - songIndex : 0);
@@ -119,7 +115,6 @@
 
 	let stripScroll = $state(0);
 	const strip = $derived({ length: trackLength, cellLength, count: patternOrder.length });
-	/** The middle of the first position. A column keeps the current position in its middle. */
 	const trackStart = $derived(
 		horizontal
 			? cellLength / 2 - stripScroll
@@ -130,7 +125,6 @@
 		if (!horizontal) return;
 		const index = currentPatternOrderIndex;
 		const target = strip;
-		// Starting a song brings back a position that was swiped away.
 		playbackStore.isPlaying;
 		stripScroll = untrack(() => scrollStripTo(stripScroll, index, target));
 	});
@@ -210,7 +204,6 @@
 		editingPatternValue = '';
 	});
 
-	/** Wide fonts get smaller, so that two digits fit in a cell. */
 	function fitFontSize(): number {
 		const available = cellWidth - 2 * CELL_TEXT_MARGIN;
 		const { width } = ctx.measureText('00');
@@ -473,7 +466,6 @@
 			if (center < -cellLength || center > trackLength + cellLength) continue;
 
 			const isSelected = i === currentPatternOrderIndex;
-			// After a touch, the browser leaves its last position hovered.
 			const isHovered = !horizontal && hoveredIndex === i;
 			const isEditing = editingPatternIndex === i;
 			const isDraggingThis = isDragging && draggedIndex === i;
@@ -512,7 +504,6 @@
 	let justFinishedDrag: boolean = $state(false);
 	const DRAG_THRESHOLD = 5;
 
-	/** Where the pointer is along the list, and how far across it. */
 	function locate(position: PointerPosition): { along: number; across: number } {
 		const rect = canvas.getBoundingClientRect();
 		const x = position.clientX - rect.left;
@@ -652,7 +643,6 @@
 		get axis() {
 			return horizontal ? 'x' : 'y';
 		},
-		// A strip scrolls freely, so it counts pixels instead of positions.
 		rowHeight: () => (horizontal ? 1 : cellLength),
 		onScroll: scrollByTouch,
 		onSelectStart: startTouchDrag,
@@ -738,7 +728,6 @@
 		if (key >= '0' && key <= '9') enterDigit(key);
 	}
 
-	/** Types a digit of the pattern number at the current position. */
 	export function enterDigit(digit: string): void {
 		if (editingPatternIndex === null) startPatternEdit(currentPatternOrderIndex);
 		if (editingPatternValue.length >= 2) return;
@@ -1049,7 +1038,6 @@
 
 	function handleContextMenu(event: MouseEvent): void {
 		event.preventDefault();
-		// A long press drags by touch, and Android also reports it as a right click.
 		if (isDragging) return;
 		const { along, across } = locate(event);
 		const clickedIndex = indexAt(along);
@@ -1079,7 +1067,6 @@
 	}
 
 	export function runPositionAction(action: string, index = currentPatternOrderIndex): void {
-		// The action can move the positions, so the next digit must not go to the old one.
 		finishPatternEdit();
 		if (action === 'loop-set') {
 			const before = { loopPointId: order.loopPointId };
@@ -1149,7 +1136,6 @@
 
 	const contextMenuItems = $derived(positionActions(contextMenuPatternIndex));
 
-	/** What can be done with a position of the order, the current one if none is given. */
 	export function positionActions(
 		index: number | null = currentPatternOrderIndex
 	): MenuItem[] {

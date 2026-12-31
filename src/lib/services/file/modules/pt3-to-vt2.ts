@@ -180,10 +180,6 @@ function pt3Magic(data: Uint8Array): string | undefined {
 	return PT3_MAGIC_PREFIXES.find((prefix) => header.startsWith(prefix));
 }
 
-/**
- * Checks the order and the pattern pointers. Modules play without their header text, so some have
- * it replaced or erased.
- */
 function hasPT3Layout(data: Uint8Array): boolean {
 	const end = data.indexOf(POSITION_LIST_END, POSITION_LIST);
 	const patternsPointer = readU16LE(data, 0x67);

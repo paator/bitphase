@@ -1,4 +1,3 @@
-/** A touch screen that is too narrow upright, or too short sideways, for the full editor. */
 export const PHONE_QUERY =
 	'(pointer: coarse) and (max-width: 767px), (pointer: coarse) and (max-height: 499px)';
 

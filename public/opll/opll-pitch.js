@@ -5,12 +5,12 @@ const FNUM_MAX = 511;
 const BLOCK_MAX = 7;
 const FNUM_ROUNDING_TO_ZERO = 0.49;
 
-/** @param {number} value tuning value, larger is lower */
+/** @param {number} value */
 export function opllTuningFrequency(value) {
 	return 440 * 2 ** ((OPLL_TUNING_A440 - value) / STEPS_PER_OCTAVE);
 }
 
-/** @param {number} frequency Hz */
+/** @param {number} frequency */
 function opllTuningValue(frequency) {
 	return OPLL_TUNING_A440 - STEPS_PER_OCTAVE * Math.log2(frequency / 440);
 }
@@ -24,9 +24,7 @@ export function opllTuningLimits(clockRate) {
 }
 
 /**
- * Picks the highest F-number that fits, which gives the finest pitch steps.
- *
- * @param {number} frequency Hz
+ * @param {number} frequency
  * @param {number} clockRate
  * @param {{ fnum: number, block: number }} target
  */

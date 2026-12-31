@@ -36,7 +36,6 @@ const UNPITCHED_NOTE_NAMES = new Map<string, NoteName>([
 
 export const TUNING_TABLE_NOTE_COUNT = 96;
 
-/** The octaves that a chip can play. Its tuning table starts at C of the lowest one. */
 export interface OctaveRange {
 	min: number;
 	max: number;
@@ -79,7 +78,6 @@ export function tuningTableIndexToNote(
 	};
 }
 
-/** Every octave that at least one of the chips has */
 export function combinedOctaveRange(ranges: (OctaveRange | undefined)[]): OctaveRange {
 	const known = ranges.map((range) => range ?? DEFAULT_OCTAVE_RANGE);
 	if (known.length === 0) return DEFAULT_OCTAVE_RANGE;
@@ -100,10 +98,6 @@ export function fitNoteString(noteStr: string, range?: OctaveRange): string {
 	return formatNoteFromEnum(noteName, nearestOctave(octave, range));
 }
 
-/**
- * Fits the note to the octaves of the chip. Octaves below -1 have negative numbers, which no MIDI
- * keyboard sends but the app's own keyboard does.
- */
 export function midiNoteToNoteNameAndOctave(
 	midiNote: number,
 	range = DEFAULT_OCTAVE_RANGE
@@ -129,7 +123,6 @@ export function noteStringToMidiNote(noteStr: string): number | null {
 	return (octave + 1) * 12 + (noteName - NoteName.C);
 }
 
-/** Negative octaves are written like c_5 and c+5, so that every note is three characters wide */
 export function formatNoteFromEnum(noteName: NoteName, octave: number): string {
 	const notes = [
 		'---',

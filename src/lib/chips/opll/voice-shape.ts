@@ -5,12 +5,10 @@ const SUSTAIN_MAX = 15;
 const HOLD_SHARE = 0.16;
 const LEVEL_STEP_DB = 0.75;
 const SUSTAIN_STEP_DB = 3;
-/** How far a full-level modulator shifts the carrier, and itself at the highest feedback */
 const MODULATION_CYCLES = 4;
 const FEEDBACK_CYCLES = 2;
 const FEEDBACK_MAX = 7;
 
-/** Frequency multiplier for each register value, as in the YM2413 manual */
 export const OPLL_MULTIPLIERS = [0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 12, 12, 15, 15];
 
 export function opllMultiplierLabel(mult: number): string {
@@ -27,10 +25,6 @@ export type EnvelopeShape = {
 	release: Point;
 };
 
-/**
- * Where the corners of an envelope sit in a graph. Each rate gets a third of what the hold leaves,
- * and slow rates take more of it. The widths rank the rates and are not to scale in time.
- */
 export function envelopeShape(
 	operator: Pick<OpllOperator, 'ar' | 'dr' | 'sl' | 'rr' | 'sustained'>,
 	width: number,
@@ -67,7 +61,6 @@ function operatorWave(cycles: number, halfSine: boolean): number {
 	return halfSine ? Math.max(0, value) : value;
 }
 
-/** Two periods of the note once the modulator has decayed to its sustain level */
 export function opllWaveform(voice: OpllVoice, sampleCount: number): number[] {
 	const { modulator, carrier } = voice;
 	const periods = 2;
@@ -78,8 +71,8 @@ export function opllWaveform(voice: OpllVoice, sampleCount: number): number[] {
 	const wave: number[] = [];
 	let previous = 0;
 	let beforePrevious = 0;
-	// The first pass lets the feedback settle
-	for (let index = -sampleCount; index < sampleCount; index++) {
+	const feedbackSettlingSamples = sampleCount;
+	for (let index = -feedbackSettlingSamples; index < sampleCount; index++) {
 		const cycles = ((index + sampleCount) / sampleCount) * periods;
 		const output =
 			modulatorGain *

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readOpllInstrument } from '@/lib/chips/opll/instrument-spec';
 import {
+	OPLL_DRUMS_PATCH,
 	OPLL_ROM_PATCHES,
 	normalizeOpllInstrument,
 	opllBytesFromVoice,
@@ -25,12 +26,15 @@ import { Instrument } from '@/lib/models/song';
 
 const PIANO = 3;
 const ORGAN = 8;
+const FEEDBACK_BYTE = 3;
+const UNUSED_FEEDBACK_BIT = 0x20;
 
 describe('OPLL voices', () => {
 	it('survives the trip through the chip registers', () => {
 		for (const { bytes } of OPLL_ROM_PATCHES) {
-			// The chip has no use for bit 5 of the feedback register
-			const expected = bytes.map((byte, index) => (index === 3 ? byte & ~0x20 : byte));
+			const expected = bytes.map((byte, index) =>
+				index === FEEDBACK_BYTE ? byte & ~UNUSED_FEEDBACK_BIT : byte
+			);
 			expect(opllBytesFromVoice(opllVoiceFromBytes(bytes))).toEqual(expected);
 		}
 	});
@@ -44,6 +48,15 @@ describe('OPLL voices', () => {
 		expect(repaired.voice.feedback).toBe(7);
 		expect(repaired.voice.carrier.ar).toBe(0);
 		expect(repaired.voice.carrier.am).toBe(false);
+	});
+
+	it('keeps the custom voice of an instrument that plays drums', () => {
+		const custom = editOpllVoice(normalizeOpllInstrument({ patch: ORGAN }), { feedback: 3 });
+		const drums = normalizeOpllInstrument(selectOpllPatch(custom, OPLL_DRUMS_PATCH));
+		expect(drums.patch).toBe(OPLL_DRUMS_PATCH);
+		expect(selectOpllPatch(drums, 0)).toEqual(custom);
+		const instrument = Object.assign(new Instrument('01', 'Drums', 'opll'), { opll: drums });
+		expect(opllReleaseTailMs(instrument)).toBeGreaterThan(0);
 	});
 
 	it('turns a built-in patch into a custom voice on the first edit', () => {

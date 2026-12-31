@@ -126,7 +126,6 @@
 		)
 	);
 	$effect(() => {
-		// Notes need an instrument to sound, so start with the first one, as the editors do.
 		if (!chip || instrumentOptions.length === 0) return;
 		const current = editorStateStore.getCurrentInstrument(chip.type);
 		if (instrumentOptions.some(({ value }) => value === current)) return;

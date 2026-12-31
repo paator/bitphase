@@ -15,7 +15,6 @@
 		onrelease: (key: string) => void;
 	} = $props();
 
-	/** Named keys need more width, and more than two rows of plain keys get too low. */
 	const rows = $derived.by(() => {
 		if (fixedRows) return fixedRows;
 		if (keys.length <= 4) return 1;
@@ -24,7 +23,6 @@
 	});
 	const columns = $derived(Math.ceil(keys.length / rows));
 
-	/** The key under each finger. */
 	let held = $state<Record<number, string>>({});
 	const heldKeys = $derived(new Set(Object.values(held)));
 

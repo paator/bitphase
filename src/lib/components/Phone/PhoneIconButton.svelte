@@ -11,10 +11,8 @@
 	}: {
 		label: string;
 		icon: Component<{ class?: string }>;
-		/** Small text under the icon. */
 		caption?: string;
 		disabled?: boolean;
-		/** Set for a button that turns something on and off. */
 		pressed?: boolean;
 		onclick: () => void;
 	} = $props();

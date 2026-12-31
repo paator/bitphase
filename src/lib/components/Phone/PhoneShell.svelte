@@ -33,7 +33,6 @@
 		menuItems: MenuItem[];
 	} = $props();
 
-	/** Each entry becomes a tab. */
 	const screens: {
 		id: PhoneScreenId;
 		label: string;
@@ -77,7 +76,6 @@
 	});
 
 	$effect(() => {
-		// Loads the editors with the song, so that the Instruments tab and its keyboard open ready.
 		for (const { chip } of session.chipProcessors) {
 			void Promise.allSettled([chip.loadPreviewRow?.(), chip.loadInstrumentEditor?.()]);
 		}

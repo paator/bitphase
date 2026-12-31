@@ -28,12 +28,10 @@ import {
 
 const ROW_INDEX = 0;
 
-/** Lets the surrounding layout play the preview, from a shortcut or an on-screen keyboard. */
 export type PreviewControls = {
 	togglePlaying(): void;
 	pressNote(key: string, note: string): void;
 	releaseNote(key: string): void;
-	/** Plays the next notes with a table. */
 	setTable(tableId: number): void;
 };
 

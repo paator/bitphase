@@ -60,8 +60,8 @@ class BitphaseAudioProcessor extends AudioWorkletProcessor {
 				return;
 			}
 			this.slots[chipIndex] = slot;
-			// A chip added during playback stays silent until the next start
-			if (this.startedSlots.size > 0) this.startedSlots.add(slot);
+			const isAddedDuringPlayback = this.startedSlots.size > 0;
+			if (isAddedDuringPlayback) this.startedSlots.add(slot);
 			return;
 		}
 

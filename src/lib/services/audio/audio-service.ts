@@ -19,10 +19,6 @@ export interface PlayFromRowOptions {
 	loopTicks?: number;
 }
 
-/**
- * iPhones mute web audio with the ring switch unless the page says that it plays media. Call it
- * before the audio starts, because a change while it runs makes iOS set up its output again.
- */
 function playThroughSilentSwitch(): void {
 	const { audioSession } = navigator as Navigator & { audioSession?: { type: string } };
 	if (audioSession) audioSession.type = 'playback';

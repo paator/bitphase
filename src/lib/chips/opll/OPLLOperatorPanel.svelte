@@ -38,7 +38,6 @@
 		operator: OpllOperator;
 		formatValue: (value: number) => string;
 		onChange: (change: Partial<OpllOperator>) => void;
-		/** Knobs that only this operator has */
 		children?: Snippet;
 	} = $props();
 </script>

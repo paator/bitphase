@@ -1,11 +1,13 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { InstrumentMacros } from '@/lib/chips/base/instrument-macros';
 import { loadOpllRuntimeModules } from '@/lib/chips/opll/runtime';
 import { OPLL_NTSC_CLOCK } from '@/lib/chips/opll/schema';
 import { encodeCapturedVgm } from '@/lib/services/file/vgm/vgm-export';
 import { captureVgmProject } from '@/lib/services/file/vgm/vgm-shared-capture';
 import { VGM_HEADER_SIZE } from '@/lib/services/file/vgm/vgm-encoder';
 import { OPLL_VGM_CODEC } from '@/lib/services/file/vgm/chips/opll-vgm-codec';
+import { Effect } from '@/lib/models/song';
 import { makeOpllProject, makeOpllSong } from '../../../../../helpers/opll-project';
 
 const YM2413_WRITE = 0x51;
@@ -13,8 +15,13 @@ const SECOND_YM2413_WRITE = 0xa1;
 const WAIT_SAMPLES = 0x61;
 const RHYTHM = 0x0e;
 
-async function exportVgm(songs: ReturnType<typeof makeOpllSong>[]): Promise<DataView> {
-	const project = makeOpllProject(songs);
+async function exportVgm(
+	songs: ReturnType<typeof makeOpllSong>[],
+	patch?: number,
+	macros?: InstrumentMacros
+): Promise<DataView> {
+	const project = makeOpllProject(songs, patch);
+	project.instruments[0]!.macros = macros;
 	const opll = await loadOpllRuntimeModules(
 		(file) => import(path.join(process.cwd(), 'public', file))
 	);
@@ -26,7 +33,6 @@ async function exportVgm(songs: ReturnType<typeof makeOpllSong>[]): Promise<Data
 	return new DataView(encodeCapturedVgm(project, captured));
 }
 
-/** The register values that a chip holds after the first frame */
 function firstFrameRegisters(view: DataView, command: number): Map<number, number> {
 	const registers = new Map<number, number>();
 	for (let at = VGM_HEADER_SIZE; at < view.byteLength; at += 3) {
@@ -68,6 +74,30 @@ describe('opll vgm export', () => {
 			YM2413_WRITE
 		);
 		expect(registers.get(RHYTHM)).toBe(0x20 | 0x10 | 0x01);
+	});
+
+	it('turns the rhythm register on for the drums patch with nine channels', async () => {
+		const view = await exportVgm([makeOpllSong(false, [6])], 16);
+		const HI_HAT = 0x01;
+		expect(firstFrameRegisters(view, YM2413_WRITE).get(RHYTHM)).toBe(0x20 | HI_HAT);
+	});
+
+	it('writes FM 7 instead of the bass drum after E400', async () => {
+		const song = makeOpllSong(true, [6]);
+		song.patterns[0]!.channels[0]!.rows[0]!.effects = [new Effect('E'.charCodeAt(0), 4, 0)];
+		const registers = firstFrameRegisters(await exportVgm([song]), YM2413_WRITE);
+		expect(registers.get(RHYTHM)).toBe(0);
+		expect(registers.get(0x26)! & 0x10).toBe(0x10);
+	});
+
+	it('writes the operator macros into the custom voice', async () => {
+		const macros = {
+			carrierAttack: { values: [9], loop: 0 },
+			carrierDecay: { values: [4], loop: 0 }
+		};
+		const view = await exportVgm([makeOpllSong(false, [0])], 0, macros);
+		const registers = firstFrameRegisters(view, YM2413_WRITE);
+		expect(registers.get(5)).toBe(0x94);
 	});
 
 	it('sends a second song to a second chip', async () => {

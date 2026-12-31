@@ -23,10 +23,8 @@
 		max: number;
 		label: string;
 		title?: string;
-		/** Text under the knob, the value by default */
 		display?: string;
 		color?: string;
-		/** Turning clockwise lowers the value */
 		inverted?: boolean;
 		disabled?: boolean;
 		onChange: (value: number) => void;

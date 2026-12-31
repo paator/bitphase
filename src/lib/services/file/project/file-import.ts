@@ -47,7 +47,6 @@ import { parseHexColor } from '../../../utils/hex-color';
 
 const PROJECT_EXTENSION = '.btp';
 
-/** Opens a Bitphase project or a module from one file picker. */
 export const ACTION_OPEN_ANY = 'open-any';
 
 type FileRecord = Record<string, unknown>;
@@ -239,14 +238,12 @@ function reconstructSong(data: FileRecord, getChip: (chipType: string) => Chip |
 	if (song.interruptFrequency === undefined) {
 		song.interruptFrequency = 50;
 	}
+	const isTableFromSmallerOctaveRange =
+		schema?.octaveRange !== undefined &&
+		song.tuningTable.length !== octaveRangeNoteCount(schema.octaveRange);
 	if (schema?.defaultTuningTable && !Array.isArray(data.tuningTable)) {
 		song.tuningTable = schema.defaultTuningTable;
-	} else if (
-		schema?.octaveRange &&
-		schema.resolveTuningTable &&
-		song.tuningTable.length !== octaveRangeNoteCount(schema.octaveRange)
-	) {
-		// Saved before the chip got more octaves, so the table starts at another note
+	} else if (schema?.resolveTuningTable && isTableFromSmallerOctaveRange) {
 		song.tuningTable = schema.resolveTuningTable(song.settingValues());
 	}
 	if (schema?.defaultChipVariant !== undefined && song.chipVariant === undefined) {
@@ -484,7 +481,6 @@ export class FileImportService {
 		return importer.load(file);
 	}
 
-	/** Loads a Bitphase project or a module, by what the file contains. */
 	static async loadAnyFile(file: File): Promise<Project> {
 		const [first, second] = new Uint8Array(await file.slice(0, 2).arrayBuffer());
 		const isGzip = first === 0x1f && second === 0x8b;

@@ -2,7 +2,6 @@ const TAPS = 64;
 const PHASES = 256;
 const KAISER_BETA = 8;
 
-/** Modified Bessel function of the first kind, order zero */
 function besselI0(x) {
 	let sum = 1;
 	let term = 1;
@@ -23,11 +22,7 @@ function windowedSinc(distance, cutoff) {
 	return window * (distance === 0 ? 2 * cutoff : Math.sin(2 * cutoff * angle) / angle);
 }
 
-/**
- * Filter weights for each position between two input samples, one row of TAPS per phase.
- *
- * @param {number} cutoff in cycles per input sample
- */
+/** @param {number} cutoff */
 function designFilter(cutoff) {
 	const filter = new Float64Array((PHASES + 1) * TAPS);
 	for (let phase = 0; phase <= PHASES; phase++) {
@@ -42,21 +37,12 @@ function designFilter(cutoff) {
 	return filter;
 }
 
-/**
- * Converts straight from the input rate to the output rate with one sharp filter. Made for
- * sources that run close to the output rate, such as Yamaha FM chips at about 50 kHz. Sources
- * that run much faster need the decimator in external/chip_output_resampler instead.
- *
- * For every output sample: write `source` and call push() as often as advance() says, then
- * call resample() and read `output`.
- */
 export class PolyphaseResampler {
-	/** @param {number} [signalCount] signals that are resampled side by side */
+	/** @param {number} [signalCount] */
 	constructor(signalCount = 1) {
 		this.signalCount = signalCount;
 		this.source = new Float64Array(signalCount);
 		this.output = new Float64Array(signalCount);
-		/** Each signal's last TAPS samples, stored twice so that they can be read in one run */
 		this.history = new Float64Array(signalCount * TAPS * 2);
 		this.weights = new Float64Array(TAPS);
 		this.filter = new Float64Array();
@@ -85,7 +71,7 @@ export class PolyphaseResampler {
 		this.position = 0;
 	}
 
-	/** @returns {number} how many input samples the next output sample needs */
+	/** @returns {number} */
 	advance() {
 		this.position += this.step;
 		const needed = Math.floor(this.position);

@@ -32,7 +32,6 @@ enum ymfm_chip_type {
 	YM3438,
 	YMF276,
 
-	// ymfm_opl.h, one output per voice
 	YM2413_VOICES,
 
 	YMFM_CHIP_TYPE_MAX

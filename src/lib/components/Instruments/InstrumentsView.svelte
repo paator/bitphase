@@ -81,7 +81,6 @@
 	}: {
 		isExpanded: boolean;
 		canExpand?: boolean;
-		/** More buttons for the header. */
 		extraActions?: ComponentProps<typeof Card>['actions'];
 		chipProcessors: ChipProcessor[];
 		syncChipType?: string;

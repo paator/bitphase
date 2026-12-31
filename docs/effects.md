@@ -282,7 +282,7 @@ Uses this channel's note as the envelope clock for its group. A–C clock channe
 
 ## YM2413 (MSX-MUSIC/FM-PAC)
 
-YM2413 support is still work in progress. Chip commands are entered in the channel effect column and stay until the next command of the same kind. Each of them can step a table (`E1TX`), which replaces `XY` on each tick, starting with the first row. Drum channels ignore them.
+YM2413 support is still work in progress. Chip commands are entered in the channel effect column and stay until the next command of the same kind. Each of them can step a table (`E1TX`), which replaces `XY` on each tick, starting with the first row. The sound of a drum ignores `E1` to `E3`.
 
 ### E1 - Patch
 
@@ -316,6 +316,19 @@ Sets how bright the custom voice is. Built-in patches ignore it. The chip holds 
 | **Parameter**  | `00` the brightest, `3F` the dullest, `40` and above follow the instrument |
 | **With table** | `E3TX` - level from table `X` each tick                                    |
 | **Example**    | `E310` bright; `E340` instrument; `E3T1` table 1                           |
+
+### E4 - Drum mode
+
+In a song with **6 FM + 5 drums**, switches between the drums and FM 7 to FM 9. It works from any channel and changes the whole chip. In a song with 9 FM channels it does nothing.
+
+|                |                                             |
+| -------------- | ------------------------------------------- |
+| **Format**     | `E4XY` or `E4TX`                            |
+| **Parameter**  | `00` FM 7 to FM 9, `01` drums               |
+| **With table** | `E4TX` - on or off from table `X` each tick |
+| **Example**    | `E400` FM 7 to FM 9; `E401` drums           |
+
+While the drums are off, the **Bass drum**, **Snare**, and **Tom** channels play as FM 7, FM 8, and FM 9, and **Cymbal** and **Hi-hat** stay silent. A drum note that is still held when they go off starts again as an FM note, so end it with `OFF` first if you don't want that. `E401` cuts the FM notes on those channels.
 
 ## 2A03 / 2A07 (NES)
 

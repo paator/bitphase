@@ -41,7 +41,6 @@ function shortChannelLabel(label: string): string {
 	return label.length <= 4 ? label : label.slice(0, 3);
 }
 
-/** The number shown next to a chip that is used more than once in the project. */
 function chipNumber(processors: readonly ChipProcessor[], songIndex: number): number | null {
 	const type = processors[songIndex]?.chip.type;
 	if (!type) return null;
@@ -68,7 +67,6 @@ export function channelScopeGroups(processors: readonly ChipProcessor[]): Channe
 	});
 }
 
-/** `flatIndex` counts the channels of all scope groups in order. */
 export function toggleScopeChannelMute(
 	processors: readonly ChipProcessor[],
 	flatIndex: number

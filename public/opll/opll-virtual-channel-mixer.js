@@ -8,6 +8,9 @@ const OPLL_VIRTUAL_CHANNEL_ADAPTERS = {
 		return new OpllRegisterState(hwChannelCount);
 	},
 	resetHardwareState() {},
+	copyGlobals(sourceState, targetState) {
+		targetState.drumsOff = sourceState.drumsOff;
+	},
 	isChannelActive(index, registerState) {
 		return registerState.channels[index]?.key === true;
 	},
@@ -23,7 +26,7 @@ class OpllVirtualChannelMixer extends VirtualChannelMixer {
 		super(OPLL_VIRTUAL_CHANNEL_ADAPTERS);
 	}
 
-	/** @returns {OpllRegisterState} what the chip's own channels play */
+	/** @returns {OpllRegisterState} */
 	resolve(registerState, playbackState) {
 		return this.hasVirtualChannels() ? this.merge(registerState, playbackState) : registerState;
 	}

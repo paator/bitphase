@@ -13,7 +13,6 @@
 		onpress
 	}: {
 		controls: Pick<PreviewControls, 'pressNote' | 'releaseNote'> | null;
-		/** Whether a finger that slides over the keys plays each of them. */
 		slides?: boolean;
 		onpress?: () => void;
 	} = $props();
@@ -21,7 +20,6 @@
 	const TWO_OCTAVE_WIDTH = 560;
 
 	let width = $state(0);
-	/** The note under each finger. */
 	let held = $state<Record<number, string>>({});
 
 	const octave = $derived(editorStateStore.octave);
@@ -59,7 +57,6 @@
 	}
 
 	$effect(() => {
-		// Keys can be held before the preview has loaded. They sound as soon as it is ready.
 		const ready = controls;
 		if (!ready) return;
 		untrack(() => {

@@ -36,7 +36,7 @@ User documentation lives in [`docs/`](docs/index.md) (`pnpm docs:dev`).
 - Timer effects (waveform, PWM, and related AY timer instruments)
 - NES instrument editor for the five 2A03 channels: two pulses, triangle, noise, and DPCM
 - SAA1099 instrument editor with stereo volume, tone, noise, and envelope macros
-- YM2413 (MSX-MUSIC/FM-PAC) instrument editor (work in progress) with the 15 built-in patches and a visual editor for the custom FM voice
+- YM2413 (MSX-MUSIC/FM-PAC) instrument editor (work in progress) with the 15 built-in patches, a visual editor for the custom FM voice, and macros for every part of it
 - Tables (known as Ornaments in Vortex Tracker 2)
 - Built-in instrument presets
 - Instrument preview playground

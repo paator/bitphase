@@ -48,7 +48,6 @@ class OpllVgmChannelWriter {
 		return this.writer.apply(frame as Parameters<OpllRegisterWriter['apply']>[0]);
 	}
 
-	/** One VGM sample is longer than one chip sample, so waiting notes can start one later */
 	events(frame: OpllRegisterState, frameStart: number): VgmStreamEvent[] {
 		return [
 			{

@@ -77,7 +77,6 @@
 	<polygon points="{line} 0,{HEIGHT}" fill={color} fill-opacity="0.15" />
 	<polyline points={line} fill="none" stroke={color} stroke-width="1.5" stroke-linejoin="round" />
 	{#each corners as { id, point, hint } (id)}
-		<!-- The knobs below set the same values from the keyboard -->
 		<circle
 			cx={point.x}
 			cy={point.y}

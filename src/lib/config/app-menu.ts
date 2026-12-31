@@ -163,7 +163,6 @@ export function buildMenuItems(
 	];
 }
 
-/** What the phone view shows in place of a menu item, or null where it has nothing to offer. */
 const PHONE_REPLACEMENTS: Record<string, MenuItem | null> = {
 	open: { label: 'Open', type: 'normal', action: ACTION_OPEN_ANY },
 	'import-module': null,
@@ -173,7 +172,6 @@ const PHONE_REPLACEMENTS: Record<string, MenuItem | null> = {
 	'toggle-expand-panel': null
 };
 
-/** The menus for the phone view. Its editors have their own buttons for the Edit menu. */
 export function toPhoneMenuItems(menus: MenuItem[]): MenuItem[] {
 	return menus
 		.filter(({ label }) => label !== 'Edit')

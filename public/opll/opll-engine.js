@@ -11,15 +11,8 @@ import {
 import { OpllRegisterWriter } from './opll-register-writer.js';
 import { PolyphaseResampler } from '../audio/polyphase-resampler.js';
 
-/** Waves that never go below zero leave an offset, which the real output capacitor removes */
 const DC_POLE = 0.9995;
 
-/**
- * Runs ymfm's YM2413 at its own rate and resamples it to the output rate.
- *
- * Playback needs only the mix, so one signal goes through the resampler. Stem export asks for
- * separateVoices, which resamples every voice.
- */
 export class OpllSoundEngine {
 	output = new Int32Array();
 
@@ -37,7 +30,6 @@ export class OpllSoundEngine {
 		if (!this.outputPtr) throw new Error('ymfm wasm is out of memory');
 		this.resampler = new PolyphaseResampler(this.signalCount);
 		this._bindMemory();
-		/** Level of each voice between -1 and 1, for oscilloscopes */
 		this.voices = new Float32Array(OPLL_VOICE_COUNT);
 		this.exportVoices = new Float32Array(OPLL_VOICE_COUNT);
 		this.dcInput = new Float64Array(this.signalCount);
@@ -127,11 +119,12 @@ export class OpllSoundEngine {
 	}
 
 	_readVoices() {
-		const drums = this.writer.drumMode ? OPLL_DRUM_MODE_FM_CHANNEL_COUNT : OPLL_VOICE_COUNT;
+		const drums = this.writer.playsDrums ? OPLL_DRUM_MODE_FM_CHANNEL_COUNT : OPLL_VOICE_COUNT;
 		for (let voice = 0; voice < OPLL_VOICE_COUNT; voice++) {
 			this.voices[voice] =
 				this.output[voice] / (voice < drums ? OPLL_FM_PEAK : OPLL_DRUM_PEAK);
 		}
+		this.writer.assignDrumVoices(this.voices);
 	}
 
 	_removeOffset(signal) {
@@ -142,7 +135,7 @@ export class OpllSoundEngine {
 		return output;
 	}
 
-	/** @returns {number} the next output sample; the chip is mono */
+	/** @returns {number} */
 	generate() {
 		if (this.buffer !== this.wasm.memory.buffer) this._bindMemory();
 		const needed = this.resampler.advance();
@@ -156,6 +149,7 @@ export class OpllSoundEngine {
 			this.exportVoices[voice] = sample;
 			mix += sample;
 		}
+		this.writer.assignDrumVoices(this.exportVoices);
 		return mix;
 	}
 

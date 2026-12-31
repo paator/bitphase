@@ -56,6 +56,7 @@
 		asHex = false,
 		isExpanded = false,
 		embedded = false,
+		showFieldLabels = false,
 		onChange,
 		onStepClick,
 		isStepEnabled
@@ -68,11 +69,13 @@
 		asHex?: boolean;
 		isExpanded?: boolean;
 		embedded?: boolean;
+		showFieldLabels?: boolean;
 		onChange: (macros: InstrumentMacros) => void;
 		onStepClick?: (fieldId: string, index: number) => void;
 		isStepEnabled?: (fieldId: string, index: number) => boolean;
 	} = $props();
 
+	const hasFieldLabels = $derived(showFieldLabels && fields.length > 1);
 	const headerIcon = $derived(fields.length === 1 ? icons[fields[0]!.id] : undefined);
 	const accentColor = $derived(instrumentMacroAccentColor(fields[0]?.accent));
 	const stepWidthPx = $derived(macroStepWidthPx(isExpanded));
@@ -540,6 +543,23 @@
 		onAddStep={() => setLength(sequenceLength + 1)} />
 
 	<div class="flex min-w-0 items-stretch">
+		{#if hasFieldLabels}
+			<div
+				class="w-16 shrink-0 border-r border-[var(--color-app-border)] text-[0.65rem] text-[var(--color-app-text-secondary)]"
+				aria-hidden="true">
+				{#each fields as field, index (field.id)}
+					<div
+						class={[
+							'flex items-center px-2 leading-tight',
+							index > 0 && 'border-t border-[var(--color-app-border)]'
+						]}
+						style="height: {macroFieldRowHeight(field, isExpanded)}px"
+						title={field.title}>
+						{field.label}
+					</div>
+				{/each}
+			</div>
+		{/if}
 		<div
 			bind:this={scrollerEl}
 			bind:clientWidth={scrollerWidth}
@@ -631,7 +651,6 @@
 		{/if}
 	</div>
 	{#if scrollerEl && contentWidth > scrollerWidth}
-		<!-- A finger on the bars draws, so touch screens need another way to scroll. -->
 		<input
 			type="range"
 			class="mx-2 hidden h-9 w-[calc(100%-1rem)] pointer-coarse:block"
@@ -645,13 +664,20 @@
 	{#if textFields.length > 0 || flagFields.length > 1}
 		<div class="flex flex-col gap-1 px-2 pt-1 pb-2">
 			{#each textFields as field (field.id)}
-				<InstrumentMacroSequenceText
-					{field}
-					values={fieldMacro(field).values}
-					loop={fieldMacro(field).loop}
-					release={fieldMacro(field).release ?? INSTRUMENT_MACRO_NO_RELEASE}
-					{asHex}
-					onCommit={(text) => commitSequenceText(field, text)} />
+				<div class="flex min-w-0 items-center">
+					{#if hasFieldLabels}
+						<span
+							class="w-14 shrink-0 text-[0.65rem] text-[var(--color-app-text-secondary)]"
+							aria-hidden="true">{field.label}</span>
+					{/if}
+					<InstrumentMacroSequenceText
+						{field}
+						values={fieldMacro(field).values}
+						loop={fieldMacro(field).loop}
+						release={fieldMacro(field).release ?? INSTRUMENT_MACRO_NO_RELEASE}
+						{asHex}
+						onCommit={(text) => commitSequenceText(field, text)} />
+				</div>
 			{/each}
 			{#if flagFields.length > 1}
 				<InstrumentMacroSequenceText

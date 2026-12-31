@@ -1,7 +1,6 @@
 #include "ymfm_opll_voices.h"
 #include "ymfm_fm.ipp"
 
-// same output shift and DAC range as opll_base::generate
 static constexpr uint32_t RSHIFT = 5;
 static constexpr int32_t CLIP_MAX = 256;
 
@@ -20,9 +19,6 @@ void ym2413_voices::generate(output_data *output) {
 	if (rhythm) generate_rhythm(output);
 }
 
-// ymfm only offers snare+hi-hat and tom+cymbal as sums, so this repeats the
-// phase selection of fm_engine_base::output and output_rhythm_ch7/ch8 for each
-// of the four, with the same operator numbers so that the sums stay identical
 void ym2413_voices::generate_rhythm(output_data *output) {
 	auto const &hihat = *m_fm.debug_operator(14);
 	auto const &snare = *m_fm.debug_operator(15);

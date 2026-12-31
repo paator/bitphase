@@ -7,7 +7,6 @@ import { resolveSchemaForSettings } from '@/lib/chips/base/schema';
 import { Project } from '@/lib/models/project';
 import { Instrument, Note, NoteName, Pattern, Song } from '@/lib/models/song';
 
-/** A song with an A-4 on the first row of each given channel */
 export function makeOpllSong(drumMode: boolean, noteChannels: number[], rows = 4): Song {
 	const song = new Song(OPLL_CHIP_SCHEMA);
 	song.chipType = 'opll';
@@ -29,9 +28,9 @@ export function makeOpllSong(drumMode: boolean, noteChannels: number[], rows = 4
 	return song;
 }
 
-export function makeOpllProject(songs: Song[]): Project {
+export function makeOpllProject(songs: Song[], patch = 8): Project {
 	const instrument = Object.assign(new Instrument('01', 'Organ', 'opll'), {
-		opll: { patch: 8 }
+		opll: { patch }
 	});
 	return new Project('OPLL', '', songs, 0, [0], [], {}, [instrument], 1);
 }

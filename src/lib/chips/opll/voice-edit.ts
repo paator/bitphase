@@ -1,5 +1,6 @@
 import {
 	OPLL_CUSTOM_PATCH,
+	OPLL_DRUMS_PATCH,
 	OPLL_ROM_PATCHES,
 	opllBytesFromVoice,
 	opllRomVoice,
@@ -10,9 +11,8 @@ import {
 
 export type OpllOperatorName = 'modulator' | 'carrier';
 
-/** The voice that the instrument plays: its own, or that of a built-in patch */
 export function shownOpllVoice(instrument: OpllInstrument): OpllVoice {
-	return instrument.patch === OPLL_CUSTOM_PATCH
+	return instrument.patch === OPLL_CUSTOM_PATCH || instrument.patch === OPLL_DRUMS_PATCH
 		? instrument.voice
 		: opllRomVoice(instrument.patch);
 }
@@ -22,7 +22,6 @@ function isRomVoice(voice: OpllVoice): boolean {
 	return OPLL_ROM_PATCHES.some((patch) => patch.bytes.join() === bytes);
 }
 
-/** Custom brings back an edited voice, or starts from the patch that was selected */
 export function selectOpllPatch(instrument: OpllInstrument, patch: number): OpllInstrument {
 	if (patch !== OPLL_CUSTOM_PATCH || !isRomVoice(instrument.voice)) {
 		return { ...instrument, patch };
@@ -30,7 +29,6 @@ export function selectOpllPatch(instrument: OpllInstrument, patch: number): Opll
 	return { ...instrument, patch, voice: shownOpllVoice(instrument) };
 }
 
-/** Built-in patches are read-only on the chip, so an edit turns the shown one into a custom voice */
 export function editOpllVoice(
 	instrument: OpllInstrument,
 	change: Partial<Pick<OpllVoice, 'feedback' | 'level'>>

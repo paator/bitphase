@@ -213,7 +213,6 @@
 	let channelContextMenuVirtualIndex = $state<number>(-1);
 	const editContextMenuItems = $derived(buildEditMenuItems());
 
-	/** The header row, and the cursor row with one row on each side. */
 	const MIN_VISIBLE_ROWS = 4;
 	const CHANNEL_LEVEL_DECAY = 0.82;
 	const CHANNEL_LEVEL_EPSILON = 0.01;
@@ -1864,7 +1863,6 @@
 		}
 	}
 
-	/** Types a key into the field at the cursor. A sound it starts lasts until `releaseKey`. */
 	export function enterKey(key: string, code = ''): boolean {
 		const built = buildEditingContext();
 		if (!built) return false;
@@ -1874,7 +1872,6 @@
 		return true;
 	}
 
-	/** Enters a note at the cursor. Its sound lasts until `releaseKey` gets the same key. */
 	export function enterMidiNote(midiNote: number, previewKey: string): void {
 		const built = buildEditingContext();
 		if (!built) return;
@@ -1992,7 +1989,6 @@
 	}
 
 	function endTouchSelection(): void {
-		// A long press without a drag only places the cursor.
 		pressOnInactiveEditor = !hasSelection();
 		handleCanvasMouseUp();
 	}

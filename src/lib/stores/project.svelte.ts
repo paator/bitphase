@@ -477,7 +477,6 @@ class ProjectStore {
 		);
 	}
 
-	/** Sets a chip setting that adds or removes channels, for all songs of the chip */
 	changeChannelLayout(chipType: string, key: string, value: unknown, label: string): void {
 		const beforeSongs = this.cloneForHistory(this.songs);
 		const beforePatterns = this.cloneForHistory(this.patterns);

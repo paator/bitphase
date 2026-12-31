@@ -338,7 +338,6 @@ function dispatchCommandAction(
 }
 
 export class PatternKeyboardShortcutsService {
-	/** Runs what a shortcut would run, for a layout without a keyboard. */
 	static runAction(action: string, shortcutsContext: PatternKeyboardShortcutsContext): boolean {
 		return dispatchCommandAction(action, shortcutsContext);
 	}

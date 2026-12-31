@@ -72,7 +72,6 @@ export type OpllPlayer = {
 	state: OpllState;
 	patternProcessor: OpllPatternProcessor;
 	registerState: OpllRegisterState;
-	/** What the chip's own channels play, after virtual channels are merged */
 	hardwareState(): OpllRegisterState;
 };
 
@@ -103,7 +102,6 @@ export function opllClockRate(song: { chipFrequency?: number }): number {
 	return song.chipFrequency && song.chipFrequency > 0 ? song.chipFrequency : OPLL_NTSC_CLOCK;
 }
 
-/** Sets up the same classes that playback uses, for exports that run outside the audio worklet */
 export function createOpllPlayer(
 	modules: OpllRuntimeModules,
 	song: Song,

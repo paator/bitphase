@@ -38,7 +38,6 @@ export interface PlayedTick extends SequencePosition {
 	chipIndex: number;
 	tick: number;
 	registerState: unknown;
-	/** Index of the instrument the first channel holds after this tick */
 	instrument: number;
 }
 

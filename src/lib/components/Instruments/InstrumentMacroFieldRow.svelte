@@ -94,7 +94,7 @@
 							<IconCarbonChevronDown class="relative h-2.5 w-2.5" />
 						{/if}
 					</span>
-				{:else}
+				{:else if value !== field.emptyValue}
 					<div
 						class="absolute rounded-sm"
 						style={integerMacroBarStyle(field, value, accent, viewMin)}>

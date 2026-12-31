@@ -23,8 +23,16 @@ import { OPLL_MODULATOR_LEVEL_MAX } from './opll-constants.js';
 export const OPLL_PATCH_BYTES = 8;
 export const OPLL_CUSTOM_PATCH = 0;
 export const OPLL_ROM_PATCH_COUNT = 15;
+export const OPLL_DRUMS_PATCH = 16;
 
-/** The chip's built-in patches 1-15, the same bytes that ymfm plays */
+const DRUM_OF_SEMITONE = [0, 1, 2, 3];
+const HI_HAT = 4;
+
+/** @param {number} noteIndex */
+export function opllDrumOfNote(noteIndex) {
+	return DRUM_OF_SEMITONE[((noteIndex % 12) + 12) % 12] ?? HI_HAT;
+}
+
 export const OPLL_ROM_PATCHES = [
 	{ name: 'Violin', bytes: [0x71, 0x61, 0x1e, 0x17, 0xef, 0x7f, 0x00, 0x17] },
 	{ name: 'Guitar', bytes: [0x13, 0x41, 0x1a, 0x0d, 0xf8, 0xf7, 0x23, 0x13] },
@@ -59,7 +67,7 @@ export function clampOpllInteger(value, max, fallback) {
  */
 export function opllVoiceFromBytes(bytes) {
 	/**
-	 * @param {number} index 0 for the modulator, 1 for the carrier
+	 * @param {number} index
 	 * @returns {OpllOperator}
 	 */
 	const operator = (index) => ({
@@ -112,7 +120,7 @@ export function opllBytesFromVoice(voice) {
 }
 
 /**
- * @param {number} patch 1-15
+ * @param {number} patch
  * @returns {OpllVoice}
  */
 export function opllRomVoice(patch) {
@@ -148,8 +156,6 @@ function normalizeOperator(value, fallback) {
 const DEFAULT_PATCH = 3;
 
 /**
- * Fills in what is missing or out of range. Instruments without OPLL data play the piano patch.
- *
  * @param {unknown} value
  * @returns {OpllInstrument}
  */
@@ -157,8 +163,9 @@ export function normalizeOpllInstrument(value) {
 	const source = /** @type {Record<string, any>} */ (
 		value && typeof value === 'object' ? value : {}
 	);
-	const patch = clampOpllInteger(source.patch, OPLL_ROM_PATCH_COUNT, DEFAULT_PATCH);
-	const fallback = opllRomVoice(patch === OPLL_CUSTOM_PATCH ? DEFAULT_PATCH : patch);
+	const patch = clampOpllInteger(source.patch, OPLL_DRUMS_PATCH, DEFAULT_PATCH);
+	const isRomPatch = patch !== OPLL_CUSTOM_PATCH && patch !== OPLL_DRUMS_PATCH;
+	const fallback = opllRomVoice(isRomPatch ? patch : DEFAULT_PATCH);
 	const voice = source.voice && typeof source.voice === 'object' ? source.voice : {};
 	return {
 		patch,

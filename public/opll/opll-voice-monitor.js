@@ -1,6 +1,5 @@
 export const OPLL_WAVEFORM_FRAME = 512;
 
-/** Keeps the latest samples and the peak of every voice for oscilloscopes and level bars */
 export class OpllVoiceMonitor {
 	/** @param {number} voiceCount */
 	constructor(voiceCount) {
@@ -40,7 +39,6 @@ export class OpllVoiceMonitor {
 		});
 	}
 
-	/** Returns the peaks since the last call */
 	takePeaks() {
 		const peaks = Array.from(this.peaks);
 		this.peaks.fill(0);

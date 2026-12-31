@@ -98,7 +98,6 @@ export interface RowRenderData {
 
 interface RowLayoutPixels {
 	channelPositions: number[];
-	/** Where the text of each channel ends, without the space before the next one. */
 	channelTextEnds: number[];
 	globalColumns: Array<{ fieldKey: string; x: number; width: number }>;
 	anchorSeparatorXs: number[];

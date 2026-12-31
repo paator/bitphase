@@ -54,9 +54,6 @@ export function runSharedTimelineQuantum(playSlots, allSlots, timeline, leaderLe
 }
 
 /**
- * True while a chip has yet to start or to receive its pattern. Playing on without it
- * would drop the rows it misses.
- *
  * @param {any[]} slots
  * @param {ReadonlySet<any>} startedSlots
  */

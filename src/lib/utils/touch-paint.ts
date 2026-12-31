@@ -1,12 +1,7 @@
 import { LONG_PRESS_MS, SLOP_PX } from './grid-touch-gestures';
 
-/** Marks a cell that paints on mousedown and mouseover. */
 export const PAINT_CELL_ATTRIBUTE = 'data-paint-cell';
 
-/**
- * Lets a finger paint table cells that only know the mouse: hold a cell, then drag over others.
- * Taps and plain drags stay with the browser, so the table still scrolls.
- */
 export function touchPaint(element: HTMLElement): () => void {
 	const keepCancelable = () => {};
 	let start: Touch | null = null;
@@ -21,7 +16,6 @@ export function touchPaint(element: HTMLElement): () => void {
 		cell.dispatchEvent(new MouseEvent(type, { bubbles: true }));
 	}
 
-	// A touch stays with the element it started on, even after painting removes that element.
 	function follow(target: EventTarget | null): void {
 		touched?.removeEventListener('touchmove', handleMove as EventListener);
 		touched?.removeEventListener('touchend', handleEnd as EventListener);
@@ -64,13 +58,11 @@ export function touchPaint(element: HTMLElement): () => void {
 	}
 
 	function handleEnd(event: TouchEvent): void {
-		// The browser would follow up with a click, which would paint the first cell again.
 		if (paintedCell && event.cancelable) event.preventDefault();
 		stop();
 	}
 
 	element.addEventListener('touchstart', handleStart, { passive: true });
-	// Safari decides when a touch starts whether a later move can stop the scrolling.
 	element.addEventListener('touchmove', keepCancelable, { passive: false });
 	return () => {
 		stop();

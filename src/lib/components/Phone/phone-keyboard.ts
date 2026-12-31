@@ -5,7 +5,6 @@ export interface PianoKey {
 	note: string;
 	label: string;
 	isBlack: boolean;
-	/** Position and size in percent of the keyboard width. */
 	left: number;
 	width: number;
 }

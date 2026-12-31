@@ -1,5 +1,6 @@
 export {
 	OPLL_CUSTOM_PATCH,
+	OPLL_DRUMS_PATCH,
 	OPLL_ROM_PATCHES,
 	normalizeOpllInstrument,
 	opllBytesFromVoice,

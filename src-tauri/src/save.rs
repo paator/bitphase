@@ -7,7 +7,6 @@ use tauri::{
 };
 use tauri_plugin_dialog::DialogExt;
 
-/// Asks where to save the request body and writes it there. Returns false if cancelled.
 #[tauri::command]
 pub async fn save_file(window: Window, request: Request<'_>) -> Result<bool, String> {
     let InvokeBody::Raw(contents) = request.body() else {

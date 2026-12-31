@@ -48,7 +48,10 @@ export function instrumentMacroUsesSquareSteps(field: InstrumentMacroField): boo
 }
 
 export function macroFieldRowHeight(field: InstrumentMacroField, isExpanded: boolean): number {
-	if (instrumentMacroUsesBarChart(field)) return isExpanded ? 168 : 140;
+	if (instrumentMacroUsesBarChart(field)) {
+		if (field.isCompact) return isExpanded ? 96 : 76;
+		return isExpanded ? 168 : 140;
+	}
 	if (instrumentMacroUsesSquareSteps(field)) return isExpanded ? 36 : 30;
 	if (field.kind === 'waveform') return isExpanded ? 48 : 38;
 	return isExpanded ? 28 : 22;

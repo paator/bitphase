@@ -46,7 +46,6 @@
 
 	let draft = $state<string | null>(null);
 
-	// The number pads of phones have no minus sign and no letters.
 	const needsFullKeyboard = $derived(asHex || min === undefined || min < 0);
 	const resolvedInputMode: InputMode = $derived(
 		inputmode ?? (needsFullKeyboard ? 'text' : allowDecimal ? 'decimal' : 'numeric')

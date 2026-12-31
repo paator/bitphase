@@ -11,18 +11,28 @@ import EffectAlgorithms from '../tracker/effect-algorithms.js';
 import { tuningValueAt } from '../tracker/tracker-notes.js';
 import {
 	OPLL_DRUM_MODE_FM_CHANNEL_COUNT,
+	OPLL_FM_CHANNEL_COUNT,
 	OPLL_LEVEL_MAX,
 	OPLL_MODULATOR_LEVEL_MAX
 } from './opll-constants.js';
-import { advanceOpllEffectTables, processOpllEffects } from './opll-effects.js';
-import { normalizeOpllInstrument, opllBytesFromVoice } from './opll-patch.js';
+import {
+	advanceOpllEffectTables,
+	advanceSharedOpllEffectTables,
+	opllDrumsSwitchedOff,
+	processOpllEffects
+} from './opll-effects.js';
+import {
+	normalizeOpllInstrument,
+	OPLL_DRUMS_PATCH,
+	opllBytesFromVoice,
+	opllDrumOfNote
+} from './opll-patch.js';
 import { opllTuningFrequency, writeOpllPitch } from './opll-pitch.js';
 import { opllDrumPitch } from './opll-register-writer.js';
-import { sampleOpllMacroRow } from './opll-worklet-macros.js';
+import { applyOpllVoiceMacros, sampleOpllMacroRow } from './opll-worklet-macros.js';
 
-const MODULATOR_MULTIPLIER_BYTE = 0;
 const MODULATOR_LEVEL_BYTE = 2;
-const FEEDBACK_BYTE = 3;
+const MODULATOR_LEVEL_MASK = 0x3f;
 
 /** @type {WeakMap<object, import('./opll-patch.js').OpllInstrument & { bytes: number[] }>} */
 const instrumentSettings = new WeakMap();
@@ -39,20 +49,6 @@ function settingsOf(instrument) {
 }
 
 /**
- * Writes a macro value into the low bits of a voice byte. Negative values keep the instrument's.
- *
- * @param {number[]} voice
- * @param {number} index
- * @param {number} mask
- * @param {number} value
- */
-function overrideVoiceBits(voice, index, mask, value) {
-	if (value >= 0) voice[index] = (voice[index] & ~mask) | value;
-}
-
-/**
- * Both volumes are in the chip's own 3 dB steps, so they add up as attenuation
- *
  * @param {number} patternVolume
  * @param {number} instrumentVolume
  */
@@ -69,6 +65,7 @@ function isPitchedNote(note) {
 class OpllAudioDriver {
 	constructor() {
 		this.drumMode = false;
+		this.drumsOff = false;
 		this.resolveHardwareChannel = null;
 		this.lastKeyId = 0;
 	}
@@ -86,11 +83,14 @@ class OpllAudioDriver {
 	/** @param {number} _channelCount */
 	resizeChannels(_channelCount) {}
 
-	/** @returns {number} 0 for the bass drum up to 4 for the hi-hat, or -1 for an FM channel */
+	_hardwareChannel(channelIndex) {
+		return this.resolveHardwareChannel?.(channelIndex) ?? channelIndex;
+	}
+
+	/** @returns {number} */
 	_drumIndex(channelIndex) {
-		if (!this.drumMode) return -1;
-		const hardware = this.resolveHardwareChannel?.(channelIndex) ?? channelIndex;
-		return Math.max(-1, hardware - OPLL_DRUM_MODE_FM_CHANNEL_COUNT);
+		if (!this.drumMode || this.drumsOff) return -1;
+		return Math.max(-1, this._hardwareChannel(channelIndex) - OPLL_DRUM_MODE_FM_CHANNEL_COUNT);
 	}
 
 	processPatternRow(state, pattern, rowIndex, _patternRow, registerState) {
@@ -111,6 +111,7 @@ class OpllAudioDriver {
 		}
 		if (isPitchedNote(row.note)) {
 			state.channelToneAccumulator[channelIndex] = 0;
+			state.channelAmplitudeSliding[channelIndex] = 0;
 			if (this._glides(row, registerState?.channels[channelIndex])) {
 				state.channelKeyOn[channelIndex] = false;
 			}
@@ -119,7 +120,6 @@ class OpllAudioDriver {
 		if (assigned.changed) state.channelToneAccumulator[channelIndex] = 0;
 	}
 
-	/** Portamento bends the note that sounds instead of starting a new one */
 	_glides(row, channel) {
 		return Boolean(
 			channel?.key &&
@@ -127,11 +127,28 @@ class OpllAudioDriver {
 		);
 	}
 
+	_writeDrumChoice(state, channelIndex, channel, settings, starts) {
+		const picksDrum =
+			settings.patch === OPLL_DRUMS_PATCH &&
+			!this.drumMode &&
+			this._hardwareChannel(channelIndex) >= OPLL_DRUM_MODE_FM_CHANNEL_COUNT;
+		if (!picksDrum) channel.drum = -1;
+		else if (starts || channel.drum < 0) {
+			channel.drum = opllDrumOfNote(state.channelCurrentNotes[channelIndex]);
+		}
+	}
+
 	_writeLevels(state, channelIndex, channel, settings, row) {
 		const halted = isChannelOnOffHalted(state, channelIndex);
 		channel.attenuation = halted
 			? OPLL_LEVEL_MAX
-			: opllAttenuation(state.channelPatternVolumes[channelIndex], row.volume);
+			: opllAttenuation(
+					state.channelPatternVolumes[channelIndex],
+					Math.min(
+						OPLL_LEVEL_MAX,
+						row.volume + state.channelAmplitudeSliding[channelIndex]
+					)
+				);
 		const sustain = state.channelSustainOverride[channelIndex];
 		channel.sustain = sustain >= 0 ? sustain === 1 : settings.sustain || row.sustain;
 		const patch = state.channelPatchOverride[channelIndex];
@@ -144,9 +161,17 @@ class OpllAudioDriver {
 			0,
 			Math.min(OPLL_MODULATOR_LEVEL_MAX, base - row.brightness)
 		);
-		overrideVoiceBits(channel.voice, MODULATOR_LEVEL_BYTE, 0x3f, modulatorLevel);
-		overrideVoiceBits(channel.voice, FEEDBACK_BYTE, 0x07, row.feedback);
-		overrideVoiceBits(channel.voice, MODULATOR_MULTIPLIER_BYTE, 0x0f, row.modulatorMultiplier);
+		channel.voice[MODULATOR_LEVEL_BYTE] =
+			(channel.voice[MODULATOR_LEVEL_BYTE] & ~MODULATOR_LEVEL_MASK) | modulatorLevel;
+		applyOpllVoiceMacros(channel.voice, row);
+	}
+
+	_slideAmplitude(state, channelIndex, row) {
+		const slide = state.channelAmplitudeSliding[channelIndex] + row.amplitudeSlide;
+		state.channelAmplitudeSliding[channelIndex] = Math.max(
+			-OPLL_LEVEL_MAX,
+			Math.min(OPLL_LEVEL_MAX, slide)
+		);
 	}
 
 	_toneOffset(state, channelIndex, row) {
@@ -161,7 +186,7 @@ class OpllAudioDriver {
 	}
 
 	_writePitch(state, channelIndex, channel, settings, row) {
-		const drum = this._drumIndex(channelIndex);
+		const drum = channel.drum >= 0 ? channel.drum : this._drumIndex(channelIndex);
 		const offset = this._toneOffset(state, channelIndex, row);
 		if (drum >= 0 && settings.drumPitch === 'fixed') {
 			const pitch = opllDrumPitch(drum);
@@ -174,7 +199,6 @@ class OpllAudioDriver {
 		writeOpllPitch(opllTuningFrequency(tuning + offset), state.clockRate, channel);
 	}
 
-	/** Sends edits of the instrument to a note that already sounds, without moving it along */
 	refreshSoundingRow(state, registerState) {
 		for (let channelIndex = 0; channelIndex < registerState.channelCount; channelIndex++) {
 			const channel = registerState.channels[channelIndex];
@@ -183,13 +207,19 @@ class OpllAudioDriver {
 			const position = Math.max(0, state.instrumentPositions[channelIndex] - 1);
 			const releaseTick = channelInstrumentReleaseTick(state, channelIndex);
 			const row = sampleOpllMacroRow(instrument, position, releaseTick);
-			this._writeLevels(state, channelIndex, channel, settingsOf(instrument), row);
+			const settings = settingsOf(instrument);
+			this._writeDrumChoice(state, channelIndex, channel, settings, false);
+			this._writeLevels(state, channelIndex, channel, settings, row);
 		}
 	}
 
 	_processChannel(state, channelIndex, channel) {
 		const { instrument } = getChannelInstrument(state, channelIndex);
 		const muted = state.channelMuted[channelIndex];
+		if (this._ignoresNotes(channelIndex)) {
+			state.channelSoundEnabled[channelIndex] = false;
+			state.channelKeyOn[channelIndex] = false;
+		}
 		const halted = isChannelOnOffHalted(state, channelIndex);
 		if (muted) channel.attenuation = OPLL_LEVEL_MAX;
 		if (muted || !instrument || !(state.channelSoundEnabled[channelIndex] || halted)) {
@@ -206,19 +236,43 @@ class OpllAudioDriver {
 		);
 		const starts = state.channelKeyOn[channelIndex] || !channel.key;
 		const retriggers = row.retrigger && position > 0;
-		if (!released && (starts || retriggers)) channel.keyId = ++this.lastKeyId;
+		const triggers = !released && (starts || retriggers);
+		if (triggers) channel.keyId = ++this.lastKeyId;
+		this._writeDrumChoice(state, channelIndex, channel, settings, triggers);
 		state.channelKeyOn[channelIndex] = false;
 		channel.key = !released;
+		if (!halted) this._slideAmplitude(state, channelIndex, row);
 		this._writeLevels(state, channelIndex, channel, settings, row);
 		this._writePitch(state, channelIndex, channel, settings, row);
 		if (!halted) state.instrumentPositions[channelIndex] = position + 1;
 	}
 
+	_switchDrums(state, registerState) {
+		const drumsOff = this.drumMode && opllDrumsSwitchedOff(state);
+		this.drumsOff = drumsOff;
+		if (registerState.drumsOff === drumsOff) return;
+		registerState.drumsOff = drumsOff;
+		for (let channelIndex = 0; channelIndex < registerState.channelCount; channelIndex++) {
+			if (this._hardwareChannel(channelIndex) < OPLL_DRUM_MODE_FM_CHANNEL_COUNT) continue;
+			if (!registerState.channels[channelIndex].key) continue;
+			if (drumsOff) state.channelKeyOn[channelIndex] = true;
+			else if (!state.channelKeyOn[channelIndex]) {
+				state.channelSoundEnabled[channelIndex] = false;
+			}
+		}
+	}
+
+	_ignoresNotes(channelIndex) {
+		return this.drumsOff && this._hardwareChannel(channelIndex) >= OPLL_FM_CHANNEL_COUNT;
+	}
+
 	processInstruments(state, registerState) {
+		this._switchDrums(state, registerState);
 		for (let channelIndex = 0; channelIndex < registerState.channelCount; channelIndex++) {
 			this._processChannel(state, channelIndex, registerState.channels[channelIndex]);
 			advanceOpllEffectTables(state, channelIndex);
 		}
+		advanceSharedOpllEffectTables(state);
 		processChannelOnOffCounters(state, registerState.channelCount);
 	}
 }

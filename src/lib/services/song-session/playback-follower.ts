@@ -3,11 +3,9 @@ import { PlaybackSeekScheduler } from '../audio/playback-seek-scheduler';
 import type { PlaybackFollow } from '../audio/song-transport';
 
 export interface PlaybackFollowerHost {
-	/** The position shown to the user, which the follower moves while the song plays. */
 	orderIndex: number;
 	row: number;
 	isPlaying(): boolean;
-	/** True while one pattern is looping, so only the row moves. */
 	isPatternOnly(): boolean;
 	restartPlayback(): void;
 }
@@ -18,7 +16,6 @@ interface PendingPosition {
 	timestamp: number;
 }
 
-/** Keeps the shown position in step with the audio thread, and restarts playback on a user jump. */
 export class PlaybackFollower implements PlaybackFollow {
 	private readonly gate = new PlaybackOrderIndexGate();
 	private readonly seek = new PlaybackSeekScheduler(() => {
@@ -82,7 +79,6 @@ export class PlaybackFollower implements PlaybackFollow {
 		this.gate.clear();
 	}
 
-	/** Call when the user picks an order position. Without `immediate`, quick picks are merged. */
 	jumpTo(orderIndex: number, immediate: boolean): void {
 		this.discardPending(orderIndex);
 		this.followedOrderIndex = orderIndex;
@@ -91,7 +87,6 @@ export class PlaybackFollower implements PlaybackFollow {
 		else this.seek.schedule();
 	}
 
-	/** Call when the shown order position or the playing state may have changed. */
 	orderIndexChanged(orderIndex: number, playing: boolean): void {
 		if (!playing) {
 			this.followedOrderIndex = orderIndex;

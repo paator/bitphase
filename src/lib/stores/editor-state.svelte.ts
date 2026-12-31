@@ -87,7 +87,6 @@ class EditorStateStore {
 		this.saveEditorState();
 	}
 
-	/** Covers every chip of the project, so that the octave stays when moving between them */
 	setOctaveRange(range: OctaveRange): void {
 		this.octaveRange = range;
 		if (nearestOctave(this.octave, range) !== this.octave) this.setOctave(this.octave);

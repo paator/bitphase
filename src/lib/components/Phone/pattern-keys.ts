@@ -2,7 +2,6 @@ import type { EffectStatusHint } from '../../chips/base/effect-status';
 import { HIGHEST_NOTE, LOWEST_NOTE } from '../../utils/note-utils';
 
 export interface PatternKey {
-	/** The character that the desktop keyboard would type. */
 	key: string;
 	label: string;
 	name?: string;
@@ -11,13 +10,9 @@ export interface PatternKey {
 export interface PatternKeyField {
 	type: string;
 	isEffect: boolean;
-	/** The character of the field under the cursor. */
 	charOffset: number;
-	/** Whether the effect takes its values from a table, as in `A1T3`. */
 	usesTable: boolean;
-	/** Whether effects can read a table at all. */
 	allowsTables?: boolean;
-	/** The highest item number that the field accepts, if it has a limit. */
 	slots?: number;
 }
 
@@ -47,13 +42,11 @@ function effectCommands(hints: EffectStatusHint[], excluded: readonly string[]):
 		if (excluded.includes(key)) continue;
 		const known = commands.get(key);
 		if (!known) commands.set(key, { key, label: key, name });
-		// One command letter can stand for several effects, such as E1 and E2.
 		else if (known.name !== name) known.name = undefined;
 	}
 	return [...commands.values()];
 }
 
-/** The keys that make sense at the cursor. A note field uses the piano instead. */
 export function patternKeys(
 	{ type, isEffect, charOffset, usesTable, allowsTables = true, slots }: PatternKeyField,
 	effects: EffectStatusHint[] = [],

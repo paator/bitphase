@@ -2,12 +2,7 @@ const CHIP_EFFECT = 'E'.charCodeAt(0);
 const FOLLOW_INSTRUMENT = -1;
 const NO_TABLE = -1;
 
-/**
- * Each command holds its value per channel until the next one, or steps through a table.
- * decode returns null when the instrument decides again.
- *
- * @type {Record<number, { value: string, table: string, position: string, decode: (parameter: number) => number | null }>}
- */
+/** @type {Record<number, { value: string, table: string, position: string, isShared?: boolean, decode: (parameter: number) => number | null }>} */
 const COMMANDS = {
 	1: {
 		value: 'channelPatchOverride',
@@ -26,9 +21,18 @@ const COMMANDS = {
 		table: 'channelLevelTable',
 		position: 'channelLevelTablePosition',
 		decode: (parameter) => (parameter >= 0 && parameter <= 63 ? parameter : null)
+	},
+	4: {
+		value: 'drumSwitch',
+		table: 'drumSwitchTable',
+		position: 'drumSwitchTablePosition',
+		isShared: true,
+		decode: (parameter) => (parameter === 0 || parameter === 1 ? parameter : null)
 	}
 };
 const COMMAND_LIST = Object.values(COMMANDS);
+const SHARED_COMMANDS = COMMAND_LIST.filter((command) => command.isShared);
+const CHANNEL_COMMANDS = COMMAND_LIST.filter((command) => !command.isShared);
 
 /** @type {Array<[string, number]>} */
 export const OPLL_EFFECT_ARRAY_SPECS = COMMAND_LIST.flatMap((command) => [
@@ -45,11 +49,16 @@ function tableRows(state, tableIndex) {
 	return state.getTable(tableIndex)?.rows ?? [];
 }
 
-export function processOpllEffects(state, channelIndex, row) {
+export function opllDrumsSwitchedOff(state) {
+	return state.drumSwitch[0] === 0;
+}
+
+export function processOpllEffects(state, rowChannel, row) {
 	for (const effect of row.effects ?? []) {
 		if (effect?.effect !== CHIP_EFFECT) continue;
 		const command = COMMANDS[effect.delay];
 		if (!command) continue;
+		const channelIndex = command.isShared ? 0 : rowChannel;
 		const usesTable = effect.tableIndex >= 0;
 		state[command.table][channelIndex] = usesTable ? effect.tableIndex : NO_TABLE;
 		state[command.position][channelIndex] = 0;
@@ -60,8 +69,16 @@ export function processOpllEffects(state, channelIndex, row) {
 	}
 }
 
+export function advanceSharedOpllEffectTables(state) {
+	advanceTables(state, 0, SHARED_COMMANDS);
+}
+
 export function advanceOpllEffectTables(state, channelIndex) {
-	for (const command of COMMAND_LIST) {
+	advanceTables(state, channelIndex, CHANNEL_COMMANDS);
+}
+
+function advanceTables(state, channelIndex, commands) {
+	for (const command of commands) {
 		const tableIndex = state[command.table][channelIndex];
 		if (tableIndex < 0) continue;
 		const rows = tableRows(state, tableIndex);

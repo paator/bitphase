@@ -257,7 +257,6 @@ export const settingsItems: SettingsItem[] = [
 	}
 ];
 
-/** Leaves out the settings, or tabs of settings, that the phone view has no use for. */
 export function settingsForView<T extends { fullEditorOnly?: boolean }>(
 	items: T[],
 	phoneView: boolean

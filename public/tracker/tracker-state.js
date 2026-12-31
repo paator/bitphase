@@ -56,7 +56,6 @@ class TrackerState {
 		this.currentPattern = null;
 		this.currentTuningTable = [];
 		this.tuningLimits = { lowest: 0, highest: 0 };
-		/** Octave of the first note in the tuning table */
 		this.lowestOctave = 1;
 		this.timeline = sharedTimeline ?? new SongTimeline();
 		this.repeatsZeroDelaySlides = false;

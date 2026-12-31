@@ -66,7 +66,6 @@ describe('drawChannelLevelStripOnOverlay', () => {
 describe('drawChannelLabels', () => {
 	const rowString = '00 .... .... .. --- 00.F 0000 --- 00.F 0000 --- 00.F 0000';
 
-	/** Returns the middle of each header, measured in characters of the row. */
 	function headerMiddles(schema: ChipSchema, row: string, labels: string[]) {
 		const middles: Record<string, number> = {};
 		const ctx = {

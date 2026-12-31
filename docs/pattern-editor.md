@@ -93,7 +93,7 @@ Work in progress. The **Channels** setting in the Details tab picks one of two l
 | 9 FM           | **FM 1** through **FM 9**                                               |
 | 6 FM + 5 drums | **FM 1** through **FM 6**, then **Bass drum**, **Snare**, **Tom**, **Cymbal**, and **Hi-hat** |
 
-Changing it keeps the notes of FM 1 to FM 6. When anything on the other channels would be lost, Bitphase asks first, and undo brings them back.
+To switch between them inside a song, pick **6 FM + 5 drums** and use [`E4`](/effects#e4-drum-mode). Changing the setting keeps the notes of FM 1 to FM 6. When anything on the other channels would be lost, Bitphase asks first, and undo brings them back.
 
 Each channel is:
 
@@ -102,6 +102,12 @@ Each channel is:
 `OFF` lets the note ring out with the release of its patch. Each volume step is 3 dB.
 
 A drum plays when its channel has a note. The sound of each drum is built into the chip. By default the note does not change its pitch, and **Drums follow the note** in the instrument turns that on. The snare and the hi-hat share one pitch, and so do the tom and the cymbal.
+
+With 9 FM channels, an instrument with the **Drums** patch plays the same drums on FM 7, FM 8, and FM 9. The note picks the drum in any octave: `C` bass drum, `C#` snare, `D` tom, `D#` cymbal, and `E` to `B` hi-hat. The three channels can play drums together, and each note sets the level and pitch of its own drum only.
+
+The chip makes its drums out of FM 7 to FM 9, so a drum cuts the notes on those channels. The drums stay on until another instrument plays a note on FM 7, FM 8, or FM 9, which cuts the drums that still ring. When both start on the same row, the channel further right wins. FM 1 to FM 6 play on undisturbed.
+
+On FM 1 to FM 6 the **Drums** patch plays no drums. As in Furnace, the note sounds with the custom voice that the chip holds at that moment, or not at all when no custom instrument has played yet.
 
 Notes go from octave -5 to 8. Negative octaves are written in lowercase with `_` or `+`: `c_1` is C and `c+1` is C# of octave -1. The lowest notes are meant for patches with a high **Multi**. The deeper they go, the coarser the chip's own pitch steps get, and from octave -4 down some neighbouring notes sound the same.
 

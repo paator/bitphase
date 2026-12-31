@@ -15,7 +15,6 @@ async function saveWithNativeDialog(blob: Blob, filename: string): Promise<boole
 	}
 }
 
-/** Resolves to false when the desktop save dialog is cancelled or the file cannot be written. */
 export async function downloadFile(blob: Blob, filename: string): Promise<boolean> {
 	if (isTauri()) return saveWithNativeDialog(blob, filename);
 	const url = URL.createObjectURL(blob);

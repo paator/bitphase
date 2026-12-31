@@ -1,9 +1,3 @@
-// YM2413 with one output per voice instead of the melody/rhythm pair, for
-// per-channel oscilloscopes and stems.
-//
-// Outputs 0-8 are the FM channels. In rhythm mode outputs 6-10 are bass drum,
-// snare drum, tom, cymbal and hi-hat instead.
-
 #pragma once
 
 #include "ymfm_opl.h"
