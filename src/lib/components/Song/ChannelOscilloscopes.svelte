@@ -231,7 +231,10 @@
 			lastDrawSignature = signature;
 			lastDrawTime = now;
 
-			const ch = waveformStore.channels;
+			const waveforms = scopeGroups.flatMap((group, chipIndex) => {
+				const chipWaveforms = waveformStore.getChannels(chipIndex);
+				return group.channels.map((_, channelIndex) => chipWaveforms[channelIndex]);
+			});
 
 			for (let index = 0; index < canvases.length; index++) {
 				const canvas = canvases[index];
@@ -249,8 +252,7 @@
 				}
 				const ctx = canvas.getContext('2d');
 				if (!ctx) continue;
-				const samples =
-					ch.length > 0 && index < ch.length && ch[index] ? ch[index] : ZERO_SAMPLES;
+				const samples = waveforms[index] ?? ZERO_SAMPLES;
 				const isMuted = mutedFlags[index] ?? false;
 				drawChannel(
 					ctx,

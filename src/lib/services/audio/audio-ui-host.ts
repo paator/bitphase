@@ -6,7 +6,6 @@ import type {
 export interface AudioUiHost {
 	setPlaying(playing: boolean): void;
 	clearWaveform(): void;
-	prepareWaveformLayout(channelCounts: number[]): void;
 	setWaveformChannels(chipIndex: number, channels: Float32Array[]): void;
 	setChannelLevels(chipIndex: number, levels: number[]): void;
 	setChipPlaybackDebug(chipIndex: number, state: ChipPlaybackDebugState): void;
@@ -18,7 +17,6 @@ export interface AudioUiHost {
 export const silentAudioUiHost: AudioUiHost = {
 	setPlaying() {},
 	clearWaveform() {},
-	prepareWaveformLayout() {},
 	setWaveformChannels() {},
 	setChannelLevels() {},
 	setChipPlaybackDebug() {},

@@ -12,9 +12,6 @@ const storeHost: AudioUiHost = {
 	clearWaveform() {
 		waveformStore.clear();
 	},
-	prepareWaveformLayout(channelCounts) {
-		waveformStore.prepareLayout(channelCounts);
-	},
 	setWaveformChannels(chipIndex, channels) {
 		waveformStore.setChannels(chipIndex, channels);
 	},

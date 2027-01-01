@@ -289,19 +289,8 @@ export class AudioService {
 	}
 
 	setPreviewActiveForChips(indices: number | number[] | null): void {
-		if (indices === null) {
-			this._previewChipIndices.clear();
-			if (!this._isPlaying) {
-				this.ui.clearWaveform();
-			}
-			return;
-		}
-		const arr = Array.isArray(indices) ? indices : [indices];
-		if (!this._isPlaying) {
-			const layout = this.chipProcessors.map((p) => p.chip.schema.channelLabels.length);
-			this.ui.prepareWaveformLayout(layout);
-		}
-		this._previewChipIndices = new Set(arr);
+		if (!this._isPlaying) this.ui.clearWaveform();
+		this._previewChipIndices = new Set(indices === null ? [] : [indices].flat());
 	}
 
 	play(initialSpeeds?: number[]) {

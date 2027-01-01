@@ -2,33 +2,26 @@ import { describe, expect, it } from 'vitest';
 import { waveformStore } from '@/lib/stores/waveform.svelte';
 
 describe('WaveformStore', () => {
-	it('keeps oscilloscope slot alignment when only a later chip sends preview data', () => {
-		waveformStore.clear();
-		waveformStore.prepareLayout([3, 5]);
-		waveformStore.setChannels(
-			1,
-			Array.from({ length: 5 }, () => new Float32Array(512))
-		);
-
-		expect(waveformStore.channels).toHaveLength(8);
-	});
-
-	it('collapses channel indices without a prepared layout', () => {
+	it('keeps waveforms with the chip that sent them when earlier chips are silent', () => {
 		waveformStore.clear();
 		waveformStore.setChannels(
 			1,
-			Array.from({ length: 5 }, () => new Float32Array(512))
+			Array.from({ length: 3 }, () => new Float32Array(512).fill(0.5))
 		);
 
-		expect(waveformStore.channels).toHaveLength(5);
+		expect(waveformStore.getChannels(0)).toEqual([]);
+		expect(waveformStore.getChannels(1)).toHaveLength(3);
+		expect(waveformStore.getChannels(1).every((channel) => channel.at(-1) === 0.5)).toBe(true);
 	});
 
-	it('returns zero-filled channels for chips without data after prepareLayout', () => {
+	it('returns samples from oldest to newest', () => {
 		waveformStore.clear();
-		waveformStore.prepareLayout([3, 2]);
+		for (const level of [1, 2, 3, 4]) {
+			waveformStore.setChannels(0, [new Float32Array(512).fill(level)]);
+		}
 
-		expect(waveformStore.channels).toHaveLength(5);
-		expect(waveformStore.channels.every((channel) => channel[0] === 0)).toBe(true);
+		const [channel] = waveformStore.getChannels(0);
+		expect([channel[0], channel[512], channel[1024]]).toEqual([2, 3, 4]);
 	});
 
 	it('stores editor channel levels independently of hardware waveform peaks', () => {
