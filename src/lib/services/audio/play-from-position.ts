@@ -108,6 +108,7 @@ function readStickyGroupsOnRow(
 		if (!command) continue;
 		const group = stickyChannelGroup(command, schema, channelIndex);
 		if (!group) continue;
+		found.delete(group);
 		found.set(group, command);
 	}
 	return found;
@@ -243,7 +244,7 @@ export function collectPlaybackCarry(
 					hardwareChannelIndex?.(ch) ?? ch
 				);
 				const rowKey = `${orderIndex}:${rowIndex}`;
-				for (const [group, command] of stickyOnRow) {
+				for (const [group, command] of [...stickyOnRow].reverse()) {
 					if (schema.stickyChannelEffectIsShared?.(group)) {
 						const existing = sharedSticky.get(group);
 						if (!existing || (existing.rowKey === rowKey && ch > existing.channel)) {
@@ -258,6 +259,7 @@ export function collectPlaybackCarry(
 			}
 		}
 	}
+	for (const commands of channelSticky) commands.reverse();
 	for (const { channel, command } of sharedSticky.values()) {
 		channelSticky[channel]?.push(command);
 	}

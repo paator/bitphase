@@ -535,4 +535,36 @@ describe('SAA playback carry', () => {
 		]);
 		expect(carry?.channelStickyEffects?.[4]).toEqual([]);
 	});
+
+	it('carries OPLL operator commands in the order they were written', () => {
+		const song = makeOpllSong(false, [], 4);
+		const pattern = song.patterns[0]!;
+		const rows = pattern.channels[0]!.rows;
+		rows[0]!.effects = [new Effect(CHIP_EFFECT, 6, 0x12), new Effect(CHIP_EFFECT, 6, 0x04)];
+		rows[1]!.effects = [new Effect(CHIP_EFFECT, 6, 0x23)];
+		rows[2]!.effects = [new Effect(CHIP_EFFECT, 6, 0x15)];
+
+		const carry = collectPlaybackCarry([0], () => pattern, 0, 3, OPLL_CHIP_SCHEMA);
+		expect(carry?.channelStickyEffects?.[0]).toEqual([
+			{ effect: CHIP_EFFECT, delay: 6, parameter: 0x04 },
+			{ effect: CHIP_EFFECT, delay: 6, parameter: 0x23 },
+			{ effect: CHIP_EFFECT, delay: 6, parameter: 0x15 }
+		]);
+	});
+
+	it('carries OPLL feedback and half sine separately', () => {
+		const song = makeOpllSong(false, [], 4);
+		const pattern = song.patterns[0]!;
+		const rows = pattern.channels[0]!.rows;
+		rows[0]!.effects = [new Effect(CHIP_EFFECT, 5, 0x07)];
+		rows[1]!.effects = [new Effect(CHIP_EFFECT, 5, 0x21)];
+		rows[2]!.effects = [new Effect(CHIP_EFFECT, 5, 0x30)];
+
+		const carry = collectPlaybackCarry([0], () => pattern, 0, 3, OPLL_CHIP_SCHEMA);
+		expect(carry?.channelStickyEffects?.[0]).toEqual([
+			{ effect: CHIP_EFFECT, delay: 5, parameter: 0x07 },
+			{ effect: CHIP_EFFECT, delay: 5, parameter: 0x21 },
+			{ effect: CHIP_EFFECT, delay: 5, parameter: 0x30 }
+		]);
+	});
 });

@@ -3,6 +3,7 @@ import { Pattern, Effect } from '@/lib/models/song';
 import { AY_CHIP_SCHEMA } from '@/lib/chips/ay/schema';
 import { describeAyEffect, listAyEffectStatusHints } from '@/lib/chips/ay/effects';
 import { describeNesEffect, listNesEffectStatusHints } from '@/lib/chips/nes/effects';
+import { describeOpllEffect, listOpllEffectStatusHints } from '@/lib/chips/opll/effects';
 import {
 	describeGeneralEffect,
 	describePatternEffect,
@@ -85,6 +86,19 @@ describe('effect status descriptions', () => {
 				{ describeEffect: describeAyEffect }
 			)
 		).toBe('VXYZ: Vibrato (X: step length; Y: speed; Z: depth)');
+	});
+
+	it('names the OPLL voice commands up to EF', () => {
+		expect(describeOpllEffect({ effect: 'E'.charCodeAt(0), delay: 5 })).toBe(
+			'E5XY: Feedback / Half Sine (X: 0 feedback, half sine 1 modulator, 2 carrier, 3 instrument, 4 both; Y: 0-7 feedback, 0 off, 1 on)'
+		);
+		expect(describeOpllEffect({ effect: 'E'.charCodeAt(0), delay: 15 })).toBe(
+			'EFXY: Vibrato (X: 0 both, 1 modulator, 2 carrier, 3 instrument; Y: 0 off, 1 on)'
+		);
+		expect(describeOpllEffect({ effect: 'E'.charCodeAt(0), delay: 10, tableIndex: 0 })).toBe(
+			'EATY: Release (Y: table)'
+		);
+		expect(listOpllEffectStatusHints()).toHaveLength(30);
 	});
 
 	it('lists the same one-line status-bar descriptions', () => {

@@ -18,6 +18,7 @@ import {
 import {
 	advanceOpllEffectTables,
 	advanceSharedOpllEffectTables,
+	applyOpllVoiceEffects,
 	opllDrumsSwitchedOff,
 	processOpllEffects
 } from './opll-effects.js';
@@ -164,6 +165,7 @@ class OpllAudioDriver {
 		channel.voice[MODULATOR_LEVEL_BYTE] =
 			(channel.voice[MODULATOR_LEVEL_BYTE] & ~MODULATOR_LEVEL_MASK) | modulatorLevel;
 		applyOpllVoiceMacros(channel.voice, row);
+		applyOpllVoiceEffects(state, channelIndex, channel.voice);
 	}
 
 	_slideAmplitude(state, channelIndex, row) {

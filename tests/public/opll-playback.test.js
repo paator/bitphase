@@ -55,6 +55,7 @@ function createPlayer(instruments, drumMode = false) {
 
 	return {
 		engine,
+		state,
 		play(rows, ticks) {
 			const channels = Array.from({ length: channelCount }, (_, channel) => ({
 				rows: [{ note: { name: 0, octave: 0 }, effects: [null], ...rows[channel] }]
@@ -172,6 +173,90 @@ describe('OPLL playback', () => {
 		]);
 		player.play([], 1);
 		expect(voice(player)).toEqual(voice(plain));
+	});
+
+	describe('custom voice effects', () => {
+		const withEffects = (...effects) => ({
+			effects: effects.map(([delay, parameter, tableIndex]) => ({
+				effect: CHIP_EFFECT,
+				delay,
+				parameter,
+				tableIndex
+			}))
+		});
+		const voice = (player) => player.engine.getRegisters().slice(0, 8);
+
+		it('sets feedback until E508', () => {
+			const player = createPlayer([{ ...SINE, voice: { ...SINE.voice, feedback: 2 } }]);
+			const seen = [5, 0, 8].map((parameter) => {
+				player.play([note(1, withEffects([5, parameter]))], 1);
+				return voice(player)[3] & 7;
+			});
+			expect(seen).toEqual([5, 0, 2]);
+		});
+
+		it.each([
+			['multiplier', 6, 5, 0, 0, 15],
+			['attack', 7, 9, 4, 4, 15],
+			['decay', 8, 3, 4, 0, 15],
+			['sustain level', 9, 12, 6, 4, 15],
+			['release', 10, 6, 6, 0, 15],
+			['hold', 11, 0, 0, 5, 1],
+			['key rate', 12, 1, 0, 4, 1],
+			['key scale', 13, 2, 2, 6, 3],
+			['tremolo', 14, 1, 0, 7, 1],
+			['vibrato', 15, 1, 0, 6, 1]
+		])('sets %s per operator on a held note', (_name, code, value, byte, shift, max) => {
+			const player = createPlayer([SINE]);
+			const read = () =>
+				[0, 1].map((operator) => (voice(player)[byte + operator] >> shift) & max);
+			player.play([note()], 1);
+			const plain = voice(player);
+			const [modulator, carrier] = read();
+			player.play([withEffects([code, 0x10 | value])], 1);
+			expect(read()).toEqual([value, carrier]);
+			player.play([withEffects([code, 0x30])], 1);
+			expect(voice(player)).toEqual(plain);
+			player.play([withEffects([code, 0x20 | value])], 1);
+			expect(read()).toEqual([modulator, value]);
+			player.play([withEffects([code, value])], 1);
+			expect(read()).toEqual([value, value]);
+			player.play([withEffects([code, 0x30])], 1);
+			expect(voice(player)).toEqual(plain);
+		});
+
+		it('switches half sine through E5 without touching feedback', () => {
+			const player = createPlayer([{ ...SINE, voice: { ...SINE.voice, feedback: 2 } }]);
+			player.play([note(1, withEffects([5, 0x05]))], 1);
+			const seen = [0x11, 0x21, 0x10, 0x30, 0x41, 0x40, 0x08].map((parameter) => {
+				player.play([withEffects([5, parameter])], 1);
+				return voice(player)[3];
+			});
+			expect(seen).toEqual([0x0d, 0x1d, 0x15, 0x05, 0x1d, 0x05, 0x02]);
+		});
+
+		it('wins over macros and steps a table', () => {
+			const macros = { modulatorMultiplier: { values: [4], loop: 0 } };
+			const player = createPlayer([{ ...SINE, macros }]);
+			player.state.setTables([{ id: 0, rows: [0x12, 0x23, 0x30], loop: 0 }]);
+			const seen = [[note(1, withEffects([6, 0, 0]))], [], []].map((rows) => {
+				player.play(rows, 1);
+				return voice(player)
+					.slice(0, 2)
+					.map((byte) => byte & 15);
+			});
+			expect(seen).toEqual([
+				[2, 1],
+				[2, 3],
+				[4, 1]
+			]);
+		});
+
+		it('leaves built-in patches alone', () => {
+			const player = createPlayer([{ patch: 3 }]);
+			player.play([note(1, withEffects([5, 7], [6, 5]))], 1);
+			expect(voice(player)).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+		});
 	});
 
 	it('slides the volume like the other chips, until the next note', () => {

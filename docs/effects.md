@@ -282,7 +282,7 @@ Uses this channel's note as the envelope clock for its group. A–C clock channe
 
 ## YM2413 (MSX-MUSIC/FM-PAC)
 
-YM2413 support is still work in progress. Chip commands are entered in the channel effect column and stay until the next command of the same kind. Each of them can step a table (`E1TX`), which replaces `XY` on each tick, starting with the first row. The sound of a drum ignores `E1` to `E3`.
+YM2413 support is still work in progress. Chip commands are entered in the channel effect column and stay until the next command of the same kind. Each of them can step a table (`E1TX`), which replaces `XY` on each tick, starting with the first row. The sound of a drum ignores all of them except `E4`.
 
 ### E1 - Patch
 
@@ -329,6 +329,54 @@ In a song with **6 FM + 5 drums**, switches between the drums and FM 7 to FM 9. 
 | **Example**    | `E400` FM 7 to FM 9; `E401` drums           |
 
 While the drums are off, the **Bass drum**, **Snare**, and **Tom** channels play as FM 7, FM 8, and FM 9, and **Cymbal** and **Hi-hat** stay silent. A drum note that is still held when they go off starts again as an FM note, so end it with `OFF` first if you don't want that. `E401` cuts the FM notes on those channels.
+
+### E5 - Feedback and half sine
+
+Sets how much the modulator of the custom voice feeds back into itself, or switches an operator to a half sine wave. The two keep separate values, so `E507` and `E521` work together.
+
+|                |                                                         |
+| -------------- | ------------------------------------------------------- |
+| **Format**     | `E5XY` or `E5TX`                                        |
+| **Parameter**  | See the table below                                     |
+| **With table** | `E5TX` - feedback or half sine from table `X` each tick |
+| **Example**    | `E507` harsh; `E521` carrier half sine; `E5T1` table 1  |
+
+| Parameter   | Effect                                             |
+| ----------- | -------------------------------------------------- |
+| `00` - `07` | Feedback, `00` none, `07` the most                 |
+| `08`        | Feedback follows the instrument                    |
+| `10` / `11` | Modulator half sine off / on                       |
+| `20` / `21` | Carrier half sine off / on                         |
+| `30`        | Half sine of both operators follows the instrument |
+| `40` / `41` | Half sine of both operators off / on               |
+
+### E6 to EF - Operators
+
+Each of these sets one value of the custom voice, for one operator or for both.
+
+|                |                                                                                           |
+| -------------- | ----------------------------------------------------------------------------------------- |
+| **Format**     | `E6XY` or `E6TX`, same for `E7` to `EF`                                                   |
+| **Parameter**  | `X` operator: `0` both, `1` modulator, `2` carrier, `3` follows the instrument. `Y` value |
+| **With table** | `E6TX` - operator and value from table `X` each tick                                      |
+| **Example**    | `E612` modulator at twice the note; `E630` instrument; `E6T1` table 1                     |
+
+| Code | Name          | `Y`                                                                             |
+| ---- | ------------- | ------------------------------------------------------------------------------- |
+| `E6` | Multiplier    | `0`-`F`, pitch as a multiple of the note. `0` is half the note                  |
+| `E7` | Attack        | `0` never sounds, `F` the fastest                                               |
+| `E8` | Decay         | `0` stays at the peak, `F` the fastest                                          |
+| `E9` | Sustain level | `0` the loudest, `F` the quietest, in steps of 3 dB                             |
+| `EA` | Release       | `0`-`F`, `F` the fastest                                                        |
+| `EB` | Hold          | `1` stays at the sustain level until key off, `0` off                           |
+| `EC` | Key rate      | `1` runs higher notes through the envelope faster, `0` off                      |
+| `ED` | Key scale     | Higher notes are quieter by `0` none, `1` 1.5 dB, `2` 3 dB, `3` 6 dB per octave |
+| `EE` | Tremolo       | `1` wobbles the level at 3.7 Hz, `0` off                                        |
+| `EF` | Vibrato       | `1` wobbles the pitch at 6.4 Hz, `0` off                                        |
+
+The two operators keep separate values, so `E612` and `E621` work together. A table runs for the whole command, so the next command of the same kind stops it, also for the other operator. In `E5` that covers feedback and half sine.
+
+`E5` to `EF` win over the instrument and its macros while a note is held. Built-in patches ignore them. The chip holds one custom voice, and the channel that started it last sets it for all channels that play it.
 
 ## 2A03 / 2A07 (NES)
 
