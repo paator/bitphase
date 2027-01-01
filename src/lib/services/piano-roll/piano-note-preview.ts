@@ -38,7 +38,7 @@ export class PianoNotePreview {
 			request.row,
 			request.schema,
 			request.converter,
-			{ previewFullRow: request.previewFullRow, isGlobalField: false }
+			{ previewFullRow: request.previewFullRow }
 		);
 		if (played !== undefined) {
 			this.channel = played;

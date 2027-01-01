@@ -62,33 +62,36 @@ describe('PreviewService', () => {
 		expect(previewPattern.channels[2].rows[0].note.name).toBe(NoteName.None);
 	});
 
-	it('previews SAA noise and envelope columns and AY global columns', () => {
-		expect(fieldEditPreviews(schema, { fieldKey: 'envelopeValue', channelIndex: -1 })).toBe(true);
-		expect(fieldEditPreviews(schema, { fieldKey: 'envelopeEffect', channelIndex: -1 })).toBe(
-			true
-		);
-		expect(fieldEditPreviews(schema, { fieldKey: 'noiseValue', channelIndex: -1 })).toBe(true);
-		expect(fieldEditPreviews(schema, { fieldKey: 'note', channelIndex: 1 })).toBe(true);
-		expect(fieldEditPreviews(SAA_CHIP_SCHEMA, { fieldKey: 'noise0', channelIndex: -1 })).toBe(
-			true
-		);
-		expect(fieldEditPreviews(SAA_CHIP_SCHEMA, { fieldKey: 'noise1', channelIndex: -1 })).toBe(
-			true
-		);
-		expect(fieldEditPreviews(SAA_CHIP_SCHEMA, { fieldKey: 'env0', channelIndex: -1 })).toBe(true);
-		expect(fieldEditPreviews(SAA_CHIP_SCHEMA, { fieldKey: 'env1', channelIndex: -1 })).toBe(true);
-		expect(fieldEditPreviews(SAA_CHIP_SCHEMA, null)).toBe(false);
-	});
+	const globalFieldCases = [
+		{ chipSchema: schema, fieldKey: 'envelopeValue' },
+		{ chipSchema: schema, fieldKey: 'envelopeEffect' },
+		{ chipSchema: schema, fieldKey: 'noiseValue' },
+		{ chipSchema: SAA_CHIP_SCHEMA, fieldKey: 'noise0' },
+		{ chipSchema: SAA_CHIP_SCHEMA, fieldKey: 'noise1' },
+		{ chipSchema: SAA_CHIP_SCHEMA, fieldKey: 'env0' },
+		{ chipSchema: SAA_CHIP_SCHEMA, fieldKey: 'env1' }
+	];
 
-	it('previews the full row for global fields even when previewFullRow is disabled', () => {
-		const pattern = createPatternWithNotes();
+	it.each(globalFieldCases)(
+		'previews $chipSchema.chipType $fieldKey edits only when previewFullRow is enabled',
+		({ chipSchema, fieldKey }) => {
+			const field = { fieldKey, channelIndex: -1 };
 
-		const result = previewService.playFromContext(processor, pattern, 0, 0, schema, converter, {
-			previewFullRow: false,
-			isGlobalField: true
-		});
+			expect(fieldEditPreviews(chipSchema, field, true)).toBe(true);
+			expect(fieldEditPreviews(chipSchema, field, false)).toBe(false);
+		}
+	);
 
-		expect(result).toBe(-1);
-		expect(processor.playPreviewRow).toHaveBeenCalledWith(pattern, 0, undefined, undefined);
+	it.each([true, false])(
+		'previews channel field edits when previewFullRow is %s',
+		(previewFullRow) => {
+			const field = { fieldKey: 'note', channelIndex: 1 };
+
+			expect(fieldEditPreviews(schema, field, previewFullRow)).toBe(true);
+		}
+	);
+
+	it('does not preview when no field is edited', () => {
+		expect(fieldEditPreviews(SAA_CHIP_SCHEMA, null, true)).toBe(false);
 	});
 });

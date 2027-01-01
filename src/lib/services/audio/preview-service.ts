@@ -7,16 +7,16 @@ import type { GenericRow } from '../../models/song/generic';
 
 export interface PreviewFromContextOptions {
 	previewFullRow: boolean;
-	isGlobalField?: boolean;
 }
 
 export function fieldEditPreviews(
 	schema: ChipSchema,
-	field: { fieldKey: string; channelIndex: number } | null | undefined
+	field: { fieldKey: string; channelIndex: number } | null | undefined,
+	previewFullRow: boolean
 ): boolean {
 	if (!field) return false;
 	if (field.channelIndex >= 0) return true;
-	return schema.globalFields?.[field.fieldKey]?.previewOnEdit === true;
+	return previewFullRow && schema.globalFields?.[field.fieldKey]?.previewOnEdit === true;
 }
 
 export function previewChannelForFieldEdit(field: { channelIndex: number }): number {
@@ -33,8 +33,7 @@ export class PreviewService {
 		converter: PatternConverter,
 		options: PreviewFromContextOptions
 	): number | undefined {
-		const useFullRow =
-			options.previewFullRow || options.isGlobalField === true || channelIndex < 0;
+		const useFullRow = options.previewFullRow || channelIndex < 0;
 		const previewPattern = useFullRow
 			? pattern
 			: this.isolateChannelPattern(pattern, channelIndex, schema, converter);

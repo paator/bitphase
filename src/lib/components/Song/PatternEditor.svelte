@@ -1792,7 +1792,11 @@
 			moveColumn(1);
 		}
 
-		const shouldPreviewField = fieldEditPreviews(schema, fieldInfoBeforeEdit);
+		const shouldPreviewField = fieldEditPreviews(
+			schema,
+			fieldInfoBeforeEdit,
+			settingsStore.previewFullRow
+		);
 		const previewChannel = fieldInfoBeforeEdit
 			? previewChannelForFieldEdit(fieldInfoBeforeEdit)
 			: -1;
@@ -1816,10 +1820,7 @@
 				selectedRow,
 				schema,
 				converter,
-				{
-					previewFullRow: settingsStore.previewFullRow,
-					isGlobalField: fieldInfoBeforeEdit?.isGlobal ?? false
-				}
+				{ previewFullRow: settingsStore.previewFullRow }
 			);
 			if (previewChannelResult !== undefined) {
 				pressedKeyChannels.set(previewKey, previewChannelResult);
@@ -3314,7 +3315,7 @@
 			const shouldPreview =
 				keyForPreview === undefined &&
 				!playbackStore.isPlaying &&
-				fieldEditPreviews(schema, fieldInfo);
+				fieldEditPreviews(schema, fieldInfo, settingsStore.previewFullRow);
 			if (shouldPreview && chipProcessor) {
 				const previewChipIndex = getChipIndex();
 				if (previewChipIndex >= 0) {
@@ -3327,10 +3328,7 @@
 					selectedRow,
 					schema,
 					converter,
-					{
-						previewFullRow: settingsStore.previewFullRow,
-						isGlobalField: fieldInfo.isGlobal ?? false
-					}
+					{ previewFullRow: settingsStore.previewFullRow }
 				);
 			}
 		}

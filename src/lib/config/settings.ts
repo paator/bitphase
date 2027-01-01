@@ -114,7 +114,7 @@ export const settingsItems: SettingsItem[] = [
 	{
 		label: 'Preview Full Row',
 		description:
-			'When enabled, pattern input previews every channel on the current row. When disabled, only the edited channel is previewed',
+			'When enabled, pattern input previews every channel on the current row. When disabled, only the edited channel is previewed, and shared columns such as envelope and noise stay silent',
 		type: 'toggle',
 		defaultValue: true,
 		setting: 'previewFullRow',
