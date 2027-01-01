@@ -54,6 +54,13 @@ const RESAMPLING_PROGRESS = 91;
 const ENCODING_PROGRESS = 92;
 const DOWNLOAD_PROGRESS = 99;
 const COMPLETE_PROGRESS = 100;
+const STRING_TERMINATOR_SIZE = 1;
+
+const textEncoder = new TextEncoder();
+
+function padToEven(size: number): number {
+	return size + (size % 2);
+}
 
 function writeString(view: DataView, offset: number, string: string) {
 	for (let i = 0; i < string.length; i++) {
@@ -100,14 +107,15 @@ function createMetadataChunk(settings: WavExportSettings): ArrayBuffer | null {
 	const fieldBuffers: ArrayBuffer[] = [];
 
 	for (const field of fields) {
-		const valueLength = field.value.length + (field.value.length % 2);
-		const fieldSize = 8 + valueLength;
+		const value = textEncoder.encode(field.value);
+		const valueSize = value.length + STRING_TERMINATOR_SIZE;
+		const fieldSize = 8 + padToEven(valueSize);
 		const buffer = new ArrayBuffer(fieldSize);
 		const view = new DataView(buffer);
 
 		writeString(view, 0, field.tag);
-		view.setUint32(4, field.value.length, true);
-		writeString(view, 8, field.value);
+		view.setUint32(4, valueSize, true);
+		new Uint8Array(buffer, 8).set(value);
 
 		fieldBuffers.push(buffer);
 		totalSize += fieldSize;
@@ -147,7 +155,8 @@ function encodeWAV(
 	const metadataSize = metadataChunk ? metadataChunk.byteLength : 0;
 
 	const headerSize = 44;
-	const totalSize = headerSize + dataSize + metadataSize;
+	const metadataOffset = headerSize + padToEven(dataSize);
+	const totalSize = metadataOffset + metadataSize;
 	const buffer = new ArrayBuffer(totalSize);
 	const view = new DataView(buffer);
 
@@ -174,7 +183,6 @@ function encodeWAV(
 				output[i * numChannels + channel] = Math.max(-1, Math.min(1, samples[channel][i]));
 			}
 		}
-		offset += output.byteLength;
 	} else if (bitDepth === 24) {
 		for (let i = 0; i < length; i++) {
 			for (let channel = 0; channel < numChannels; channel++) {
@@ -193,11 +201,10 @@ function encodeWAV(
 				output[i * numChannels + channel] = s < 0 ? s * 0x8000 : s * 0x7fff;
 			}
 		}
-		offset += output.byteLength;
 	}
 
 	if (metadataChunk) {
-		new Uint8Array(buffer, offset).set(new Uint8Array(metadataChunk));
+		new Uint8Array(buffer, metadataOffset).set(new Uint8Array(metadataChunk));
 	}
 
 	return buffer;

@@ -26,6 +26,28 @@ vi.mock(
 
 import { renderMixedChipSharedTimelineSlots } from '../../../../../src/lib/services/file/wav/mixed-chip-shared-timeline-export';
 
+function readInfoFields(wav: ArrayBuffer): Record<string, string> {
+	const view = new DataView(wav);
+	const readText = (offset: number, length: number) =>
+		new TextDecoder().decode(new Uint8Array(wav, offset, length));
+	const nextChunk = (offset: number) => {
+		const size = view.getUint32(offset + 4, true);
+		return offset + 8 + size + (size % 2);
+	};
+
+	let listOffset = 12;
+	while (readText(listOffset, 4) !== 'LIST') {
+		listOffset = nextChunk(listOffset);
+	}
+
+	const fields: Record<string, string> = {};
+	const listEnd = nextChunk(listOffset);
+	for (let offset = listOffset + 12; offset < listEnd; offset = nextChunk(offset)) {
+		fields[readText(offset, 4)] = readText(offset + 8, view.getUint32(offset + 4, true));
+	}
+	return fields;
+}
+
 describe('wav export loop behavior', () => {
 	beforeEach(() => {
 		vi.mocked(renderMixedChipSharedTimelineSlots).mockClear();
@@ -328,6 +350,61 @@ describe('wav export loop behavior', () => {
 			expect(plain.length).toBe(dataEnd);
 			expect(tagged.slice(44, dataEnd)).toEqual(plain.slice(44));
 			expect(new TextDecoder().decode(tagged.slice(dataEnd, dataEnd + 4))).toBe('LIST');
+		}
+	);
+
+	it.each([
+		{ bitDepth: 16 as const, stereo: true },
+		{ bitDepth: 24 as const, stereo: false }
+	])(
+		'writes null-terminated UTF-8 metadata fields in $bitDepth-bit files (stereo: $stereo)',
+		async ({ bitDepth, stereo }) => {
+			const song = new Song();
+			song.chipType = 'fake-chip';
+			song.patterns = [new Pattern(0, 1)];
+			const fakeChip = {
+				type: 'fake-chip',
+				name: 'Fake',
+				audioSlotKind: 'fake',
+				schema: {} as Chip['schema'],
+				createRenderer: () => ({
+					render: async () => [new Float32Array([0.5]), new Float32Array([0.5])]
+				})
+			} as unknown as Chip;
+
+			let wav = new ArrayBuffer(0);
+			await exportToWAV(
+				new Project('Test', '', [song], 0, [0]),
+				{
+					sampleRate: 44100,
+					bitDepth,
+					loops: 1,
+					channelMode: 'mixed',
+					stereo,
+					title: 'LEASE',
+					artist: 'Zażółć gęślą',
+					album: 'Bitphase',
+					year: '2026',
+					comment: 'Odd'
+				},
+				undefined,
+				undefined,
+				{
+					onOutput: async (buffer) => {
+						wav = buffer as ArrayBuffer;
+					},
+					getChip: () => fakeChip
+				}
+			);
+
+			expect(readInfoFields(wav)).toEqual({
+				INAM: 'LEASE\0',
+				IART: 'Zażółć gęślą\0',
+				IPRD: 'Bitphase\0',
+				ICRD: '2026\0',
+				ICMT: 'Odd\0'
+			});
+			expect(new DataView(wav).getUint32(4, true)).toBe(wav.byteLength - 8);
 		}
 	);
 });
