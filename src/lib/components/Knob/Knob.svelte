@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { CommitNumericInput } from '../CommitNumericInput';
+
 	const START_ANGLE = -135;
 	const SWEEP = 270;
 	const RADIUS = 15;
@@ -12,7 +14,7 @@
 		max,
 		label,
 		title = label,
-		display,
+		asHex = false,
 		color = 'var(--color-app-secondary)',
 		inverted = false,
 		disabled = false,
@@ -23,18 +25,18 @@
 		max: number;
 		label: string;
 		title?: string;
-		display?: string;
+		asHex?: boolean;
 		color?: string;
 		inverted?: boolean;
 		disabled?: boolean;
 		onChange: (value: number) => void;
 	} = $props();
 
-	const valueText = $derived(display ?? String(value));
 	const travel = $derived(max - min);
 	const position = $derived(inverted ? max - value : value - min);
 	const angle = $derived(START_ANGLE + (position / travel) * SWEEP);
 
+	let valueInput: CommitNumericInput;
 	let drag: { y: number; position: number } | null = null;
 
 	function pointAt(degrees: number, radius: number): string {
@@ -69,6 +71,11 @@
 		moveTo(drag.position + (drag.y - event.clientY) / stepPx);
 	}
 
+	function handleContextMenu(event: MouseEvent): void {
+		event.preventDefault();
+		if (!disabled) valueInput.focus();
+	}
+
 	function handleKeyDown(event: KeyboardEvent): void {
 		if (disabled) return;
 		const target = {
@@ -95,7 +102,6 @@
 		aria-valuemin={min}
 		aria-valuemax={max}
 		aria-valuenow={value}
-		aria-valuetext={valueText}
 		aria-disabled={disabled}
 		class="touch-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-app-primary)] {disabled
 			? 'opacity-40'
@@ -104,6 +110,7 @@
 		onpointermove={handlePointerMove}
 		onpointerup={() => (drag = null)}
 		onpointercancel={() => (drag = null)}
+		oncontextmenu={handleContextMenu}
 		onkeydown={handleKeyDown}>
 		<svg viewBox="0 0 40 40" class="block h-9 w-9" aria-hidden="true">
 			<path
@@ -128,5 +135,15 @@
 				stroke-linecap="round" />
 		</svg>
 	</div>
-	<span class="font-mono text-[11px] text-[var(--color-app-text-secondary)]">{valueText}</span>
+	<CommitNumericInput
+		bind:this={valueInput}
+		ariaLabel="{label} value"
+		{value}
+		{min}
+		{max}
+		{asHex}
+		{disabled}
+		live={false}
+		class="w-12 max-w-full rounded border border-transparent bg-transparent text-center font-mono text-[11px] text-[var(--color-app-text-secondary)] select-text hover:border-[var(--color-app-border)] focus:border-[var(--color-app-primary)] focus:bg-[var(--color-app-surface)] focus:outline-none"
+		onValueChange={onChange} />
 </div>

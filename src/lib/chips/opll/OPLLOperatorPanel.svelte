@@ -28,7 +28,7 @@
 		subtitle,
 		color,
 		operator,
-		formatValue,
+		asHex,
 		onChange,
 		children
 	}: {
@@ -36,7 +36,7 @@
 		subtitle: string;
 		color: string;
 		operator: OpllOperator;
-		formatValue: (value: number) => string;
+		asHex: boolean;
 		onChange: (change: Partial<OpllOperator>) => void;
 		children?: Snippet;
 	} = $props();
@@ -80,7 +80,7 @@
 			title="Attack rate. 15 is the fastest and 0 never sounds."
 			value={operator.ar}
 			max={15}
-			display={formatValue(operator.ar)}
+			{asHex}
 			{color}
 			onChange={(ar) => onChange({ ar })} />
 		<Knob
@@ -88,7 +88,7 @@
 			title="Decay rate. 15 is the fastest and 0 stays at the peak."
 			value={operator.dr}
 			max={15}
-			display={formatValue(operator.dr)}
+			{asHex}
 			{color}
 			onChange={(dr) => onChange({ dr })} />
 		<Knob
@@ -97,7 +97,7 @@
 			value={operator.sl}
 			max={15}
 			inverted
-			display={formatValue(operator.sl)}
+			{asHex}
 			{color}
 			onChange={(sl) => onChange({ sl })} />
 		<Knob
@@ -105,23 +105,25 @@
 			title="Release rate. 15 is the fastest."
 			value={operator.rr}
 			max={15}
-			display={formatValue(operator.rr)}
+			{asHex}
 			{color}
 			onChange={(rr) => onChange({ rr })} />
 		<Knob
 			label="Multi"
-			title="Pitch of this operator as a multiple of the note"
+			title="Pitch of this operator as a multiple of the note. Now {opllMultiplierLabel(
+				operator.mult
+			)}."
 			value={operator.mult}
 			max={15}
-			display={opllMultiplierLabel(operator.mult)}
+			{asHex}
 			{color}
 			onChange={(mult) => onChange({ mult })} />
 		<Knob
 			label="Scale"
-			title="Makes higher notes quieter, in dB per octave"
+			title="Makes higher notes quieter. Now {KEY_SCALE_DB[operator.ksl]} dB per octave."
 			value={operator.ksl}
 			max={3}
-			display="{KEY_SCALE_DB[operator.ksl]} dB"
+			{asHex}
 			{color}
 			onChange={(ksl) => onChange({ ksl })} />
 		{@render children?.()}

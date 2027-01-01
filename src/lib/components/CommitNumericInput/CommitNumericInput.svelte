@@ -45,6 +45,11 @@
 	} = $props();
 
 	let draft = $state<string | null>(null);
+	let input: HTMLInputElement;
+
+	export function focus(): void {
+		input.focus();
+	}
 
 	const needsFullKeyboard = $derived(asHex || min === undefined || min < 0);
 	const resolvedInputMode: InputMode = $derived(
@@ -122,6 +127,7 @@
 </script>
 
 <input
+	bind:this={input}
 	type="text"
 	{id}
 	{title}

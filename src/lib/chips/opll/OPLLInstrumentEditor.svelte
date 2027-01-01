@@ -109,10 +109,6 @@
 		const count = PATCH_OPTIONS.length;
 		commit(selectOpllPatch(opll, (opll.patch + step + count) % count));
 	}
-
-	function formatValue(value: number): string {
-		return asHex ? value.toString(16).toUpperCase() : String(value);
-	}
 </script>
 
 <div
@@ -237,19 +233,18 @@
 						subtitle="Shapes the tone"
 						color={MODULATOR_COLOR}
 						operator={voice.modulator}
-						{formatValue}
+						{asHex}
 						onChange={(change) => commit(editOpllOperator(opll, 'modulator', change))}>
 						<Knob
 							label="Level"
-							title="Modulation depth. Louder is brighter. Register value {formatValue(
-								voice.level
-							)}, 0 is the loudest."
+							title="Modulation depth. Louder is brighter. 0 is the loudest. Now {voice.level ===
+							0
+								? ''
+								: '-'}{voice.level * LEVEL_STEP_DB} dB."
 							value={voice.level}
 							max={OPLL_MODULATOR_LEVEL_MAX}
 							inverted
-							display="{voice.level === 0 ? '' : '-'}{Math.round(
-								voice.level * LEVEL_STEP_DB
-							)} dB"
+							{asHex}
 							color={MODULATOR_COLOR}
 							onChange={(level) => commit(editOpllVoice(opll, { level }))} />
 						<Knob
@@ -257,6 +252,7 @@
 							title="Feeds the modulator back into itself, up to a noisy edge"
 							value={voice.feedback}
 							max={7}
+							{asHex}
 							color={MODULATOR_COLOR}
 							onChange={(feedback) => commit(editOpllVoice(opll, { feedback }))} />
 					</OPLLOperatorPanel>
@@ -270,7 +266,7 @@
 						subtitle="What you hear"
 						color={CARRIER_COLOR}
 						operator={voice.carrier}
-						{formatValue}
+						{asHex}
 						onChange={(change) => commit(editOpllOperator(opll, 'carrier', change))} />
 				</div>
 
