@@ -117,20 +117,29 @@ describe('OPLL voice graphs', () => {
 		}
 	});
 
-	it('draws a sine when nothing modulates the carrier', () => {
+	it('stays at the top when a decay of 0 never reaches the sustain level', () => {
+		const shapeOf = (dr: number, sl: number) =>
+			envelopeShape({ ar: 15, dr, sl, rr: 15 }, OPLL_RATE_MAX, 0.5, 220, 64);
+		const held = shapeOf(0, 15);
+		expect(held.decay.y).toBe(0);
+		expect(held.keyOff.y).toBe(0);
+		expect(shapeOf(1, 15).decay.y).toBe(64);
+		expect(shapeOf(0, 0).keyOff.y).toBeGreaterThan(0);
+	});
+
+	it('draws nearly a sine when the modulator is at its weakest', () => {
 		const voice = opllRomVoice(ORGAN);
 		const wave = opllWaveform(
 			{
 				...voice,
 				level: 63,
 				feedback: 0,
-				modulator: { ...voice.modulator, sl: 15 },
 				carrier: { ...voice.carrier, mult: 1, halfSine: false }
 			},
 			400
 		);
 		wave.forEach((value, index) =>
-			expect(value).toBeCloseTo(Math.sin((index / 400) * 4 * Math.PI), 2)
+			expect(Math.abs(value - Math.sin((index / 400) * 4 * Math.PI))).toBeLessThan(0.12)
 		);
 	});
 });

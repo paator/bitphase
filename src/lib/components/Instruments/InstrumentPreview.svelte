@@ -58,7 +58,7 @@
 	{#key chip.type}
 		{#await rowRequest then module}
 			{@const PreviewRow = module.default}
-			<div class="flex flex-col gap-2 bg-[var(--color-app-surface)] px-2 py-3">
+			<div class="@container flex flex-col gap-2 bg-[var(--color-app-surface)] px-2 py-3">
 				<PreviewRow
 					{chip}
 					{instrumentId}

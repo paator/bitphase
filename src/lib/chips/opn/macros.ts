@@ -75,8 +75,8 @@ const ENVELOPE_MACROS: OperatorMacro[] = [
 	},
 	{
 		id: 'SustainRate',
-		label: 'Fade',
-		title: 'How fast the held note fades after the decay. 0 holds it.',
+		label: 'Decay 2',
+		title: 'Second decay rate, how fast the held note fades after the first. 0 holds it.',
 		max: 31
 	},
 	{ id: 'Release', label: 'Release', title: 'Release rate. 15 is the fastest.', max: 15 },
@@ -113,7 +113,7 @@ const TONE_MACROS: OperatorMacro[] = [
 	},
 	{
 		id: 'KeyScale',
-		label: 'Key scale',
+		label: 'Key rate',
 		title: 'Higher notes run through the envelope faster, 0-3.',
 		max: 3
 	}

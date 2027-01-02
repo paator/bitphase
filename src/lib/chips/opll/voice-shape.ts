@@ -17,7 +17,7 @@ export function opllWaveform(voice: OpllVoice, sampleCount: number): number[] {
 			operators: [
 				{
 					multiplier: OPLL_MULTIPLIERS[modulator.mult]!,
-					gain: fmOperatorGain(voice.level, modulator.sl),
+					gain: fmOperatorGain(voice.level),
 					modulators: [],
 					halfSine: modulator.halfSine
 				},

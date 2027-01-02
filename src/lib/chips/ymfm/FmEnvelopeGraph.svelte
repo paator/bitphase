@@ -54,10 +54,8 @@
 		if (corner === 'attack') return { ar: rateFromSpan(x, rateMax.ar, WIDTH) };
 		if (corner === 'release')
 			return { rr: rateFromSpan(x - shape.keyOff.x, rateMax.rr, WIDTH) };
-		return {
-			dr: rateFromSpan(x - shape.attack.x, rateMax.dr, WIDTH),
-			sl: sustainFromY(y, HEIGHT)
-		};
+		const dr = rateFromSpan(x - shape.attack.x, rateMax.dr, WIDTH);
+		return dr === 0 ? { dr } : { dr, sl: sustainFromY(y, HEIGHT) };
 	}
 
 	function drag(event: PointerEvent): void {

@@ -132,7 +132,7 @@
 	}
 </script>
 
-<div class="flex flex-col gap-2">
+<div class="flex flex-col gap-2 @min-[48rem]:flex-row @min-[48rem]:items-end @min-[48rem]:gap-4">
 	<div
 		class="flex items-center gap-1.5 text-xs text-[var(--color-app-text-muted)]"
 		role="group"
@@ -155,7 +155,7 @@
 		<div class="flex flex-col gap-0.5">
 			<span class="text-[var(--color-app-text-muted)]">Inst</span>
 			<div
-				class="flex h-7 pointer-coarse:h-9 w-8 items-center rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 uppercase"
+				class="flex h-7 w-8 items-center rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 uppercase pointer-coarse:h-9"
 				title="Current instrument (select in Instruments panel)">
 				{instrumentIdLabel(instrumentId, projectStore.pt3Mode)}
 			</div>
@@ -165,7 +165,7 @@
 			{#if canEnvelopeAsNote}
 				<div
 					bind:this={envelopeInputEl}
-					class="flex h-7 pointer-coarse:h-9 w-14 items-center rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 font-mono uppercase focus:border-[var(--color-app-primary)] focus:outline-none {playground.isDisabled
+					class="flex h-7 w-14 items-center rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 font-mono uppercase focus:border-[var(--color-app-primary)] focus:outline-none pointer-coarse:h-9 {playground.isDisabled
 						? 'pointer-events-none cursor-not-allowed opacity-50'
 						: ''}"
 					role="textbox"
@@ -180,7 +180,7 @@
 			{:else}
 				<input
 					type="text"
-					class="h-7 pointer-coarse:h-9 w-14 rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 font-mono uppercase disabled:cursor-not-allowed disabled:opacity-50"
+					class="h-7 w-14 rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 font-mono uppercase disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-9"
 					maxlength={4}
 					placeholder="0000"
 					disabled={playground.isDisabled}
@@ -205,7 +205,7 @@
 			<span class="text-[var(--color-app-text-muted)]">Shape</span>
 			<input
 				type="text"
-				class="h-7 pointer-coarse:h-9 w-8 rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 uppercase disabled:cursor-not-allowed disabled:opacity-50"
+				class="h-7 w-8 rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 uppercase disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-9"
 				maxlength={1}
 				placeholder="0"
 				disabled={playground.isDisabled}
@@ -219,7 +219,7 @@
 			<span class="text-[var(--color-app-text-muted)]">Noise</span>
 			<input
 				type="text"
-				class="h-7 pointer-coarse:h-9 w-10 rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 uppercase disabled:cursor-not-allowed disabled:opacity-50"
+				class="h-7 w-10 rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 uppercase disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-9"
 				maxlength={2}
 				placeholder="00"
 				disabled={playground.isDisabled}
@@ -234,7 +234,7 @@
 				>{tableTerm(projectStore.pt3Mode)}</span>
 			<input
 				type="text"
-				class="h-7 pointer-coarse:h-9 w-8 rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 uppercase disabled:cursor-not-allowed disabled:opacity-50"
+				class="h-7 w-8 rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 uppercase disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-9"
 				maxlength={1}
 				placeholder="0"
 				disabled={playground.isDisabled}
@@ -246,7 +246,7 @@
 			<span class="text-[var(--color-app-text-muted)]">Volume</span>
 			<input
 				type="text"
-				class="h-7 pointer-coarse:h-9 w-8 rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 uppercase disabled:cursor-not-allowed disabled:opacity-50"
+				class="h-7 w-8 rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 uppercase disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-9"
 				maxlength={1}
 				placeholder="F"
 				disabled={playground.isDisabled}
@@ -258,7 +258,7 @@
 			<span class="text-[var(--color-app-text-muted)]">Note</span>
 			<div
 				bind:this={playground.noteInputEl}
-				class="flex h-7 pointer-coarse:h-9 max-w-[10rem] min-w-14 items-center rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 focus:border-[var(--color-app-primary)] focus:outline-none {playground.isDisabled
+				class="flex h-7 max-w-[10rem] min-w-14 items-center rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 focus:border-[var(--color-app-primary)] focus:outline-none pointer-coarse:h-9 {playground.isDisabled
 					? 'pointer-events-none cursor-not-allowed opacity-50'
 					: ''}"
 				role="textbox"

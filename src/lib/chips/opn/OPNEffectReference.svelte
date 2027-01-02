@@ -101,7 +101,7 @@
 		rateCommand('EA', 'Decay', 'Sets the decay rate.', 'EA0C all operators at 0C'),
 		rateCommand(
 			'EB',
-			'Sustain Rate',
+			'Decay 2',
 			'Sets how fast a held note fades after the decay.',
 			'EB00 hold all operators'
 		),
@@ -121,7 +121,7 @@
 		),
 		operatorCommand(
 			'EE',
-			'Key Scale',
+			'Key Rate',
 			'Runs higher notes through the envelope faster.',
 			'0-3, 3 the strongest',
 			'EE02 all operators at 2'

@@ -1,7 +1,6 @@
 export const FM_WAVE_SAMPLES = 460;
 
 const LEVEL_STEP_DB = 0.75;
-const SUSTAIN_STEP_DB = 3;
 const MODULATION_CYCLES = 4;
 const FEEDBACK_CYCLES = 2;
 const FEEDBACK_MAX = 7;
@@ -20,8 +19,8 @@ export type FmWaveVoice = {
 	feedback: number;
 };
 
-export function fmOperatorGain(level: number, sustain: number): number {
-	return 10 ** (-(level * LEVEL_STEP_DB + sustain * SUSTAIN_STEP_DB) / 20);
+export function fmOperatorGain(level: number): number {
+	return 10 ** (-(level * LEVEL_STEP_DB) / 20);
 }
 
 function operatorWave(cycles: number, halfSine = false): number {

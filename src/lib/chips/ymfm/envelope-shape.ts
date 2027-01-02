@@ -14,6 +14,10 @@ export type EnvelopeShape = {
 	release: Point;
 };
 
+function neverReachesSustain({ dr, sl }: FmEnvelope): boolean {
+	return dr === 0 && sl > 0;
+}
+
 export function envelopeShape(
 	envelope: FmEnvelope,
 	rateMax: FmEnvelopeRates,
@@ -24,12 +28,13 @@ export function envelopeShape(
 	const segment = envelopeSegmentWidth(width);
 	const span = (speed: number) => (1 - speed) * segment;
 	const attack = { x: span(envelope.ar / rateMax.ar), y: 0 };
-	const sustainY = (envelope.sl / SUSTAIN_MAX) * height;
+	const held = neverReachesSustain(envelope);
+	const sustainY = held ? 0 : (envelope.sl / SUSTAIN_MAX) * height;
 	const decay = { x: attack.x + span(envelope.dr / rateMax.dr), y: sustainY };
 	const hold = width * HOLD_SHARE;
 	const holdEnd = decay.x + hold;
 	const release = { x: holdEnd + span(envelope.rr / rateMax.rr), y: height };
-	const faded = fade === null ? 0 : ((height - sustainY) * hold) / (hold + span(fade));
+	const faded = held || fade === null ? 0 : ((height - sustainY) * hold) / (hold + span(fade));
 	return { attack, decay, keyOff: { x: holdEnd, y: sustainY + faded }, release };
 }
 

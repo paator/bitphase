@@ -14,9 +14,9 @@ export function opnWaveform(
 ): number[] {
 	return fmWaveform(
 		{
-			operators: operators.map(({ enabled, mult, level, sl }, operator) => ({
+			operators: operators.map(({ enabled, mult, level }, operator) => ({
 				multiplier: mult === 0 ? 0.5 : mult,
-				gain: enabled ? fmOperatorGain(level, sl) : 0,
+				gain: enabled ? fmOperatorGain(level) : 0,
 				modulators: opnModulators(algorithm, operator)
 			})),
 			carriers: opnCarriers(algorithm),

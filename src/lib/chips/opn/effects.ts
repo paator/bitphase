@@ -33,9 +33,9 @@ export const OPN_EFFECT_HINTS = new YmfmEffectHints({
 	8: operatorCommand(8, 'opn-detune', 'Operator Detune', '0-6, 3 none'),
 	9: rateCommand(9, 'opn-attack', 'Attack'),
 	10: rateCommand(10, 'opn-decay', 'Decay'),
-	11: rateCommand(11, 'opn-sustain-rate', 'Sustain Rate'),
+	11: rateCommand(11, 'opn-sustain-rate', 'Decay 2'),
 	12: operatorCommand(12, 'opn-sustain-level', 'Sustain Level', '0 loud - F quiet'),
 	13: operatorCommand(13, 'opn-release', 'Release', '0-F'),
-	14: operatorCommand(14, 'opn-key-scale', 'Key Scale', '0-3'),
+	14: operatorCommand(14, 'opn-key-scale', 'Key Rate', '0-3'),
 	15: operatorCommand(15, 'opn-ssg-eg', 'SSG-EG', '0 off, 1-8 shape')
 });

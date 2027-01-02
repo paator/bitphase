@@ -69,8 +69,8 @@
 				{color}
 				onChange={(level) => onChange({ level })} />
 			<Knob
-				label="Fade"
-				title="How fast the held note fades after the decay. 0 holds it."
+				label="Decay 2"
+				title="Second decay rate, how fast the held note fades after the first. 0 holds it."
 				value={operator.sr}
 				max={OPN_RATE_MAX.sr}
 				{asHex}
@@ -95,7 +95,7 @@
 				{color}
 				onChange={(detune) => onChange({ detune })} />
 			<Knob
-				label="Key scale"
+				label="Key rate"
 				title="Higher notes run through the envelope faster"
 				value={operator.keyScale}
 				max={3}

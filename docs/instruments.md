@@ -262,6 +262,8 @@ The chip holds only one custom voice at a time. When two channels play different
 | Hold                   | On, off              | Stays at the sustain level until the note ends                        |
 | Key rate               | On, off              | Runs higher notes through the envelope faster                         |
 
+With a decay of `0` the operator stays at full level and never reaches the sustain level. The waveform above the operators shows the start of the note.
+
 **Long release** lets notes ring longer after `OFF`. **Drums follow the note** lets the note change the pitch of the drums. The [pattern editor](./pattern-editor.md#ym2413-opll) page explains the drum channels.
 
 ### Macros
@@ -307,21 +309,23 @@ Compare **0** with **7** first. In **0** you hear operator 4 at the end of a cha
 
 **Feedback**, `0` to `7`, feeds operator 1 back into itself.
 
+The waveform shows the start of the note. With the panel expanded (`Mod+\`), all four operators appear at once.
+
 Each operator has:
 
-| Control   | Values          | What it does                                                                              |
-| --------- | --------------- | ----------------------------------------------------------------------------------------- |
-| On        | On, off         | Turn it off to take the operator out of the voice                                         |
-| Level     | `0` to `127`    | `0` is the loudest, in steps of 0.75 dB. Loudness on a carrier, brightness on a modulator |
-| Attack    | `0` to `31`     | How fast the sound starts. `31` is the fastest                                            |
-| Decay     | `0` to `31`     | How fast it falls to the sustain level                                                    |
-| Sustain   | `0` to `15`     | The level after the decay, in steps of 3 dB. `0` is the loudest                           |
-| Fade      | `0` to `31`     | How fast a held note fades after that. `0` holds it                                       |
-| Release   | `0` to `15`     | How fast it ends after `OFF`                                                              |
-| Multi     | `0` to `15`     | Pitch as a multiple of the note. `0` is half the note                                     |
-| Detune    | `-3` to `3`     | Moves the operator slightly out of tune, for a wider sound                                |
-| Key scale | `0` to `3`      | Runs higher notes through the envelope faster                                             |
-| SSG-EG    | Off, `1` to `8` | Repeats or turns around the envelope                                                      |
+| Control  | Values          | What it does                                                                              |
+| -------- | --------------- | ----------------------------------------------------------------------------------------- |
+| On       | On, off         | Turn it off to take the operator out of the voice                                         |
+| Level    | `0` to `127`    | `0` is the loudest, in steps of 0.75 dB. Loudness on a carrier, brightness on a modulator |
+| Attack   | `0` to `31`     | How fast the sound starts. `31` is the fastest                                            |
+| Decay    | `0` to `31`     | How fast it falls to the sustain level. `0` stays at full level                           |
+| Sustain  | `0` to `15`     | The level after the decay, in steps of 3 dB. `0` is the loudest                           |
+| Decay 2  | `0` to `31`     | How fast a held note fades after that. `0` holds it. Also called sustain rate or D2R      |
+| Release  | `0` to `15`     | How fast it ends after `OFF`                                                              |
+| Multi    | `0` to `15`     | Pitch as a multiple of the note. `0` is half the note                                     |
+| Detune   | `-3` to `3`     | Moves the operator slightly out of tune, for a wider sound                                |
+| Key rate | `0` to `3`      | Runs higher notes through the envelope faster                                             |
+| SSG-EG   | Off, `1` to `8` | Repeats or turns around the envelope                                                      |
 
 Every FM channel has its own voice, so three channels can play three different instruments.
 
@@ -336,7 +340,7 @@ Every FM channel has its own voice, so three channels can play three different i
 | `3`   | Down and up     | `7`   | Up and down   |
 | `4`   | Down, then loud | `8`   | Up once       |
 
-The speed comes from the decay and fade of the operator. Use it with attack `31`.
+The speed comes from **Decay** and **Decay 2** of the operator. Use it with attack `31`.
 
 ### Macros
 

@@ -567,7 +567,7 @@ Sets how much operator 1 feeds back into itself.
 | `E8` | Operator detune | `0`-`6`, `3` in tune                                           |
 | `EC` | Sustain level   | `0` the loudest, `F` the quietest                              |
 | `ED` | Release         | `0`-`F`, `F` the fastest                                       |
-| `EE` | Key scale       | `0`-`3`, runs higher notes through the envelope faster         |
+| `EE` | Key rate        | `0`-`3`, runs higher notes through the envelope faster         |
 | `EF` | SSG-EG          | `0` off, `1`-`8` [envelope shapes](./instruments.md#ssg-eg)    |
 
 ### E9 to EB - Rates
@@ -581,10 +581,10 @@ Rates go from `00` to `1F`, so the operator is added to the value.
 | **With table** | `E9TY` - operator and rate from table `Y` each tick                                                               |
 | **Example**    | `E91F` fastest attack; `E92A` operator 1 at `0A`; `E9A0` instrument                                               |
 
-| Code | Name         | Value                                                                                   |
-| ---- | ------------ | --------------------------------------------------------------------------------------- |
-| `E9` | Attack       | `00` never sounds, `1F` the fastest                                                     |
-| `EA` | Decay        | `00` stays at the peak, `1F` the fastest                                                |
-| `EB` | Sustain rate | How fast the held note fades after the decay. `00` holds it. **Fade** in the instrument |
+| Code | Name    | Value                                                       |
+| ---- | ------- | ----------------------------------------------------------- |
+| `E9` | Attack  | `00` never sounds, `1F` the fastest                         |
+| `EA` | Decay   | `00` stays at the peak, `1F` the fastest                    |
+| `EB` | Decay 2 | How fast the held note fades after the decay. `00` holds it |
 
 The operators keep separate values, so `E712` and `E721` work together. Commands win over the instrument and its macros while a note is held.

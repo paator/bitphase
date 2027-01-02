@@ -57,6 +57,7 @@
 	let activeMacroTab = $state(GENERAL_TAB.id);
 
 	const voice = $derived(readOpnInstrument(instrument));
+	const isVoiceWide = $derived(isExpanded && activeTab === 'voice');
 	const macroTab = $derived(
 		OPN_MACRO_TABS.find(({ id }) => id === activeMacroTab) ?? GENERAL_TAB
 	);
@@ -71,70 +72,98 @@
 </script>
 
 <div
-	class="w-full max-w-full min-w-0 overflow-x-auto outline-none focus:outline-none"
+	class="@container w-full max-w-full min-w-0 overflow-x-auto outline-none focus:outline-none"
 	tabindex="-1">
-	<InstrumentEditorIdentity {instrument} {onInstrumentChange} />
+	<div
+		class={isVoiceWide
+			? '@min-[60rem]:grid @min-[60rem]:grid-cols-[17rem_minmax(0,1fr)] @min-[60rem]:grid-rows-[auto_1fr] @min-[60rem]:gap-x-3'
+			: ''}>
+		<div
+			class={isExpanded
+				? '@min-[60rem]:flex @min-[60rem]:flex-wrap @min-[60rem]:items-center @min-[60rem]:gap-x-2'
+				: ''}>
+			<div
+				class={isExpanded
+					? '@min-[60rem]:order-last @min-[60rem]:min-w-56 @min-[60rem]:flex-1'
+					: ''}>
+				<InstrumentEditorIdentity {instrument} {onInstrumentChange} />
+			</div>
+			<PillTabs
+				class="mt-3 ml-2 shrink-0 {isExpanded ? '@min-[60rem]:mt-2' : ''}"
+				bind:activeTabId={activeTab}
+				tabs={TABS} />
+		</div>
 
-	<PillTabs class="mt-3 ml-2 shrink-0" bind:activeTabId={activeTab} tabs={TABS} />
-
-	{#if activeTab === 'macros'}
-		<PillTabs
-			class="mt-2 ml-2 shrink-0"
-			size="sm"
-			bind:activeTabId={activeMacroTab}
-			tabs={MACRO_TABS} />
-		<InstrumentMacrosEditor
-			{instrument}
-			fields={macroTab.fields}
-			showFieldLabels={macroTab !== GENERAL_TAB}
-			{asHex}
-			{isExpanded}
-			icons={MACRO_ICONS}
-			onInstrumentChange={commitMacrosOfTab} />
-	{:else}
-		<div class="mx-2 mt-3 flex max-w-xl flex-col gap-2 pb-2">
-			<div class="flex items-center gap-3">
+		{#if activeTab === 'macros'}
+			<PillTabs
+				class="mt-2 ml-2 shrink-0"
+				size="sm"
+				bind:activeTabId={activeMacroTab}
+				tabs={MACRO_TABS} />
+			<InstrumentMacrosEditor
+				{instrument}
+				fields={macroTab.fields}
+				showFieldLabels={macroTab !== GENERAL_TAB}
+				{asHex}
+				{isExpanded}
+				icons={MACRO_ICONS}
+				onInstrumentChange={commitMacrosOfTab} />
+		{:else}
+			<div
+				class="mx-2 mt-3 flex max-w-xl flex-col gap-2 pb-2 {isVoiceWide
+					? '@min-[60rem]:contents'
+					: ''}">
 				<div
-					class="grid min-w-0 flex-1 grid-cols-4 gap-1"
-					role="group"
-					aria-label="Algorithm">
-					{#each OPN_ALGORITHM_NUMBERS as algorithm (algorithm)}
-						<button
-							type="button"
-							title="Algorithm {algorithm}"
-							aria-label="Algorithm {algorithm}"
-							aria-pressed={voice.algorithm === algorithm}
-							class="h-14 cursor-pointer rounded border p-1 hover:bg-[var(--color-app-surface-hover)] {voice.algorithm ===
-							algorithm
-								? 'border-[var(--color-app-primary)] bg-[var(--color-app-surface-hover)]'
-								: 'border-[var(--color-app-border)] opacity-60'}"
-							onclick={() => commit({ ...voice, algorithm })}>
-							<OPNAlgorithmDiagram {algorithm} />
-						</button>
+					class="flex flex-col gap-2 {isVoiceWide
+						? '@min-[60rem]:mt-2 @min-[60rem]:ml-2'
+						: ''}">
+					<div class="flex items-center gap-3">
+						<div
+							class="grid min-w-0 flex-1 grid-cols-4 gap-1"
+							role="group"
+							aria-label="Algorithm">
+							{#each OPN_ALGORITHM_NUMBERS as algorithm (algorithm)}
+								<button
+									type="button"
+									title="Algorithm {algorithm}"
+									aria-label="Algorithm {algorithm}"
+									aria-pressed={voice.algorithm === algorithm}
+									class="h-14 cursor-pointer rounded border p-1 hover:bg-[var(--color-app-surface-hover)] {voice.algorithm ===
+									algorithm
+										? 'border-[var(--color-app-primary)] bg-[var(--color-app-surface-hover)]'
+										: 'border-[var(--color-app-border)] opacity-60'}"
+									onclick={() => commit({ ...voice, algorithm })}>
+									<OPNAlgorithmDiagram {algorithm} />
+								</button>
+							{/each}
+						</div>
+						<Knob
+							label="Feedback"
+							title="Feeds operator 1 back into itself, up to a noisy edge"
+							value={voice.feedback}
+							max={7}
+							{asHex}
+							color={OPN_MODULATOR_COLOR}
+							onChange={(feedback) => commit({ ...voice, feedback })} />
+					</div>
+
+					<FmWaveform wave={opnWaveform(voice, FM_WAVE_SAMPLES)} />
+				</div>
+
+				<div
+					class="grid grid-cols-2 gap-2 {isVoiceWide
+						? '@min-[60rem]:col-start-2 @min-[60rem]:row-span-2 @min-[60rem]:row-start-1 @min-[60rem]:mt-2 @min-[60rem]:self-start'
+						: ''}">
+					{#each voice.operators as operator, index (index)}
+						<OPNOperatorPanel
+							number={index + 1}
+							isCarrier={isOpnCarrier(voice.algorithm, index)}
+							{operator}
+							{asHex}
+							onChange={(change) => commit(editOpnOperator(voice, index, change))} />
 					{/each}
 				</div>
-				<Knob
-					label="Feedback"
-					title="Feeds operator 1 back into itself, up to a noisy edge"
-					value={voice.feedback}
-					max={7}
-					{asHex}
-					color={OPN_MODULATOR_COLOR}
-					onChange={(feedback) => commit({ ...voice, feedback })} />
 			</div>
-
-			<FmWaveform wave={opnWaveform(voice, FM_WAVE_SAMPLES)} />
-
-			<div class="grid grid-cols-2 gap-2">
-				{#each voice.operators as operator, index (index)}
-					<OPNOperatorPanel
-						number={index + 1}
-						isCarrier={isOpnCarrier(voice.algorithm, index)}
-						{operator}
-						{asHex}
-						onChange={(change) => commit(editOpnOperator(voice, index, change))} />
-				{/each}
-			</div>
-		</div>
-	{/if}
+		{/if}
+	</div>
 </div>

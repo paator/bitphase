@@ -67,6 +67,20 @@ describe('OPN voices', () => {
 		);
 	});
 
+	it('draws a carrier at full size even when its sustain level is silent', () => {
+		const voice = normalizeOpnInstrument({ algorithm: 7, feedback: 0 });
+		const drawnWith = (sl: number) =>
+			opnWaveform(
+				{
+					...voice,
+					operators: voice.operators.map((operator) => ({ ...operator, level: 0, sl }))
+				},
+				400
+			);
+		expect(drawnWith(15)).toEqual(drawnWith(0));
+		expect(Math.max(...drawnWith(15))).toBeGreaterThan(0.5);
+	});
+
 	it('reads back five-bit rates from the envelope graph', () => {
 		for (let rate = 0; rate <= 31; rate++) {
 			const envelope = { ar: rate, dr: rate, sl: 0, rr: rate >> 1 };

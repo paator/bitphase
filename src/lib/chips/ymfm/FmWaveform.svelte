@@ -14,8 +14,8 @@
 	preserveAspectRatio="none"
 	class="block h-16 w-full rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface-secondary)]"
 	role="img"
-	aria-label="Waveform at the sustain level">
-	<title>Waveform at the sustain level</title>
+	aria-label="Waveform at the start of the note">
+	<title>Waveform at the start of the note</title>
 	<line
 		x1="0"
 		x2={WAVE_WIDTH}
