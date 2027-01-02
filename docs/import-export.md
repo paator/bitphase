@@ -1,6 +1,8 @@
 # Import & export
 
-Bitphase can open projects, import modules from other trackers, and export audio or files for real hardware and emulators. What you see under **File → Export** depends on which chips are in the project - for example PSG / SNDH only appear for AY chips.
+Bitphase can open projects, import modules from other trackers, and export audio or files for real hardware and emulators. What you see under **File → Export** depends on which chips are in the project - for example PSG and SNDH need an AY chip or the SSG part of a YM2203.
+
+See [Choosing an export](./hardware.md) for what each format keeps.
 
 ## Projects (`.btp`)
 
@@ -18,6 +20,8 @@ In the browser, Save always downloads a file named from the project title (brows
 Starting a new project, or opening, importing, or loading a demo over one, asks first when the current project has changes that are not saved to a file.
 
 If Bitphase could not restore your last session and you started a new project instead, **File → Recover Previous Session** opens the backup it kept.
+
+See [Saving and recovery](./recovery.md) for the startup options and local backup.
 
 ## Import modules
 
@@ -87,7 +91,7 @@ Opens **WAV Export Settings**, then renders the song to audio.
 
 **Separate channels** packs the WAVs into a ZIP (handy for oscilloscope or DAW stems).
 
-From the command line you can also run `pnpm btp-to-wav` on a `.btp` file (see the project README).
+From the command line you can also run `pnpm btp-to-wav` on a `.btp` file (see [command-line export](./building.md#command-line-export)).
 
 ### PT3
 
@@ -169,7 +173,7 @@ Same register-level format as the [TAYM import](#taym). Timer effects are includ
 - **One AY chip** → `{project}.taym`
 - **Several AY chips** → **TAYM (ZIP)** with one `.taym` per AY chip
 
-From the command line you can also run `pnpm btp-to-taym` on a `.btp` file (see the project README).
+From the command line you can also run `pnpm btp-to-taym` on a `.btp` file (see [command-line export](./building.md#command-line-export)).
 
 ### SNDH
 

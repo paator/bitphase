@@ -1,73 +1,8 @@
 # Getting started
 
-## Running / Building
-
-Bitphase can be accessed via [bitphase.app](https://bitphase.app/), which always contains the freshest codebase build. Alternatively you can make your own, self hosted build:
-
-### Prerequisites
-
-- **Node.js** (v18 or higher; v20 recommended)
-- **pnpm** (v10.11.0 or higher)
-- **Emscripten SDK** - required for building WebAssembly modules (AY, NES, SAA, YM2203, and YM2413/OPLL)
-- **Git submodules** - the Ayumi emulator lives in `external/ayumi`. NES APU sources ship in `external/nsfplug`. SAA1099 sources ship in `external/saasound`. YM2203 and YM2413/OPLL sources ship in `external/ymfm`
-
-### Installing Emscripten
-
-1. Download and install Emscripten from [emscripten.org](https://emscripten.org/docs/getting_started/downloads.html)
-2. Set the `EMSDK` environment variable to point to your Emscripten installation
-3. Ensure `emcc` is available in your PATH
-
-### Getting Started
-
-1. **Clone the repository**
-
-    ```bash
-    git clone --recurse-submodules https://github.com/paator/bitphase.git
-    cd bitphase
-    ```
-
-    If you already cloned without submodules:
-
-    ```bash
-    git submodule update --init --recursive
-    ```
-
-2. **Install dependencies**
-
-    ```bash
-    pnpm install
-    ```
-
-3. **Start the development server**
-
-    ```bash
-    pnpm dev
-    ```
-
-    This builds the WASM modules (Ayumi, NES, SAA, and ymfm) and starts Vite. You can also run `pnpm build:wasm` on its own when the C sources change.
-
-4. **Open your browser**
-
-    Navigate to `http://localhost:5173` (or the port shown in the terminal)
-
-### Available Scripts
-
-- `pnpm dev` - build WASM and start the development server with hot module replacement
-- `pnpm build` - build WASM, the tracker production bundle, and the docs site into `dist/`
-- `pnpm build:wasm` - build only the WebAssembly modules (`public/ay/ayumi.wasm`, `public/nes/*.wasm`, `public/saa/saasound.wasm`, `public/ymfm/ymfm.wasm`)
-- `pnpm docs:dev` - run the VitePress docs site locally
-- `pnpm docs:build` - build docs into `dist/docs`
-- `pnpm preview` - preview the production tracker build locally
-- `pnpm check` - run TypeScript and Svelte type checking
-- `pnpm test` - run tests in watch mode
-- `pnpm test:run` - run tests once
-- `pnpm btp-to-wav` - export a `.btp` project to WAV from the command line
-- `pnpm btp-to-psg` - export a `.btp` project to PSG from the command line
-- `pnpm btp-to-taym` - export a `.btp` project to TAYM from the command line
-
 ## Open the tracker
 
-Go to [bitphase.app](https://bitphase.app/). Bitphase runs in the browser, so there is nothing to download.
+Go to [bitphase.app](https://bitphase.app/). Bitphase runs in the browser, so there is nothing to download. To explore a finished project, choose **Help → Demo songs**.
 
 ### Install from the browser
 
@@ -84,23 +19,13 @@ There is also a desktop app for macOS, Windows, and Linux (AppImage). Get it fro
 
 ### Phone view
 
-On a phone, Bitphase opens a touch layout with one screen each for the pattern, the instruments, the tables, and the details. Switch with **View → Phone view** and **View → Full editor**. **Help → Touch controls** lists the gestures:
+On a phone, Bitphase opens a touch layout for patterns, instruments, tables and project details. Tap a cell to choose its keyboard. Hold a channel name for solo and virtual channels. See [Editing on a phone](./phone.md) for arranging, editing and playback, or open **Help → Touch controls** in the app.
 
-| Where       | Gesture                                                                                                    |
-| ----------- | ---------------------------------------------------------------------------------------------------------- |
-| Pattern     | Tap a cell to open its keyboard. Swipe to move through rows and channels. Hold, then drag to select        |
-| Channels    | Tap a channel name to mute it. Hold it for solo, unmute all, and virtual channels                          |
-| Order       | Swipe the number strip to browse. Tap a position to jump there. Hold and drag to move it                   |
-| Player      | Tap **Player** beside the order strip to hide the keyboard, and **Edit** to bring it back                  |
-| Instruments | Hold and drag to paint values. In the classic AY editor, tap a row number to set the loop, trim, or delete |
-
-The [piano roll](./piano-roll.md) and some settings are only in the full editor.
-
-![The pattern, instruments, and details screens of the phone view](./images/phone.webp)
+Switch between **View → Phone view** and **View → Full editor**. The [piano roll](./piano-roll.md) and some settings are only in the full editor.
 
 ## Main areas
 
-Whether you built Bitphase yourself or opened bitphase.app, you see the following:
+In the full editor, the pattern sits beside the order list and the instrument panel.
 
 ![The full editor with a demo song open](./images/overview.webp)
 

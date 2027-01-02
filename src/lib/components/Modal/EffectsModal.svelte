@@ -35,13 +35,26 @@
 		{
 			code: 'V',
 			name: 'Vibrato',
-			description: 'Modulates pitch up and down.',
+			description:
+				'Modulates pitch up and down. Repeating it on a held note carries the wave on.',
 			format: 'VXYZ',
 			formatWithTable: 'VXTY',
 			stepLength: 'X - ticks per vibrato step (0-F)',
 			parameter: 'Y speed, Z depth (0-F)',
 			tableDescription: 'speed/depth from table each tick',
 			example: 'V158 - step length 1, speed 5, depth 8'
+		},
+		{
+			code: 'W',
+			name: 'Sine Vibrato',
+			description:
+				'Modulates pitch up and down in a smooth sine wave, with finer speeds than V. Repeating it on a held note carries the wave on.',
+			format: 'WXYZ',
+			formatWithTable: 'WXTY',
+			stepLength: 'X - ticks per vibrato step (0-F)',
+			parameter: 'Y speed (0 fastest, F slowest), Z depth (0-F). W000 (or any depth 0) stops it',
+			tableDescription: 'speed/depth from table each tick',
+			example: 'W16C - step length 1, speed 6, depth C'
 		},
 		{
 			code: '1',

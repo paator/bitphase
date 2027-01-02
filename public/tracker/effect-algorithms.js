@@ -1,3 +1,5 @@
+import { SINE_WAVE, TRIANGLE_WAVE } from './vibrato-waves.js';
+
 class EffectAlgorithms {
 	static ARPEGGIO = 'A'.charCodeAt(0);
 	static SLIDE_UP = 1;
@@ -6,6 +8,7 @@ class EffectAlgorithms {
 	static SAMPLE_POSITION = 4;
 	static ORNAMENT_POSITION = 5;
 	static VIBRATO = 'V'.charCodeAt(0);
+	static SINE_VIBRATO = 'W'.charCodeAt(0);
 	static ON_OFF = 6;
 	static NOTE_DELAY = 7;
 	static VOLUME_SLIDE = 8;
@@ -23,6 +26,20 @@ class EffectAlgorithms {
 			effectType === EffectAlgorithms.SLIDE_DOWN ||
 			effectType === EffectAlgorithms.PORTAMENTO
 		);
+	}
+
+	static isVibratoEffect(effectType) {
+		return (
+			effectType === EffectAlgorithms.VIBRATO || effectType === EffectAlgorithms.SINE_VIBRATO
+		);
+	}
+
+	static stopsSineVibrato(effectType, depth) {
+		return effectType === EffectAlgorithms.SINE_VIBRATO && depth === 0;
+	}
+
+	static vibratoWave(effectType) {
+		return effectType === EffectAlgorithms.SINE_VIBRATO ? SINE_WAVE : TRIANGLE_WAVE;
 	}
 
 	static getEffectActivationResets(newEffectType) {
@@ -239,19 +256,19 @@ class EffectAlgorithms {
 		return 0;
 	}
 
-	static parseVibratoParameter(parameter) {
-		const rawSpeed = (parameter >> 4) & 15;
+	static parseVibratoParameter(parameter, effectType = EffectAlgorithms.VIBRATO) {
 		return {
-			speed: rawSpeed === 0 ? 1 : rawSpeed,
+			speed: EffectAlgorithms.vibratoWave(effectType).speedOf((parameter >> 4) & 15),
 			depth: parameter & 15
 		};
 	}
 
-	static initVibrato(parameter, delay) {
-		const { speed, depth } = EffectAlgorithms.parseVibratoParameter(parameter);
+	static initVibrato(parameter, delay, effectType = EffectAlgorithms.VIBRATO) {
+		const { speed, depth } = EffectAlgorithms.parseVibratoParameter(parameter, effectType);
 		const normalizedDelay = delay || 0;
 		const initialCounter = normalizedDelay === 0 ? 1 : normalizedDelay;
 		return {
+			effectType,
 			speed,
 			depth,
 			delay: normalizedDelay,
@@ -260,18 +277,39 @@ class EffectAlgorithms {
 		};
 	}
 
+	static startVibrato(running, parameter, delay, effectType) {
+		const started = EffectAlgorithms.initVibrato(parameter, delay, effectType);
+		const carriesOn =
+			running.effectType === effectType && running.counter > 0 && running.depth > 0;
+		if (!carriesOn) return started;
+		return {
+			...started,
+			counter: Math.min(running.counter, started.counter),
+			position: EffectAlgorithms.vibratoWave(effectType).carryPosition(
+				running.position,
+				running.speed,
+				started.speed
+			)
+		};
+	}
+
 	static getPortamentoStepSign(delta, currentSliding) {
 		return delta - currentSliding < 0 ? -1 : 1;
 	}
 
-	static processVibratoCounter(counter, delay, speed, position) {
+	static processVibratoCounter(
+		counter,
+		delay,
+		speed,
+		position,
+		effectType = EffectAlgorithms.VIBRATO
+	) {
 		if (counter > 0) {
 			const newCounter = counter - 1;
 			if (newCounter === 0) {
-				const newPosition = (position + 1) % (speed * 4);
 				return {
 					counter: delay === 0 ? 1 : delay,
-					position: newPosition
+					position: EffectAlgorithms.vibratoWave(effectType).advance(position, speed)
 				};
 			}
 			return {
@@ -282,23 +320,8 @@ class EffectAlgorithms {
 		return { counter, position };
 	}
 
-	static getVibratoOffset(position, speed, depth) {
-		if (depth === 0) return 0;
-		const cycle = speed * 4;
-		const phase = position % cycle;
-		const quarterCycle = speed;
-		const halfCycle = speed * 2;
-		const threeQuarterCycle = speed * 3;
-
-		if (phase < quarterCycle) {
-			return Math.floor((phase / quarterCycle) * depth);
-		} else if (phase < halfCycle) {
-			return depth - Math.floor(((phase - quarterCycle) / quarterCycle) * depth);
-		} else if (phase < threeQuarterCycle) {
-			return -Math.floor(((phase - halfCycle) / quarterCycle) * depth);
-		} else {
-			return -depth + Math.floor(((phase - threeQuarterCycle) / quarterCycle) * depth);
-		}
+	static getVibratoOffset(position, speed, depth, effectType = EffectAlgorithms.VIBRATO) {
+		return EffectAlgorithms.vibratoWave(effectType).offset(position, speed, depth);
 	}
 }
 

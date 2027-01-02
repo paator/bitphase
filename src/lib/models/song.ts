@@ -56,6 +56,7 @@ enum EffectType {
 	SongEnd = 'Q'.charCodeAt(0),
 	PatternJump = 'J'.charCodeAt(0),
 	Vibrato = 'V'.charCodeAt(0),
+	SineVibrato = 'W'.charCodeAt(0),
 	ChipSpecific = 'E'.charCodeAt(0),
 	Detune = 'D'.charCodeAt(0)
 }

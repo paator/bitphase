@@ -1,3 +1,7 @@
+<script setup>
+import Listen from "./.vitepress/theme/Listen.vue"
+</script>
+
 # Chip settings
 
 The **Details** tab holds the settings that are saved with the project: its name and speed, and the clock, tuning, and sound of each chip.
@@ -51,6 +55,10 @@ The first five tuning tables are the ones of ProTracker 3, for songs that should
 Turn on **Envelope pitch dithering** to play fractional envelope periods. All AY chips in the project share the switch. Each chip tracks its own rounding error.
 
 A period of 10.25 plays as 10, 10, 10, 11 over four ticks. At 200 Hz, each tick lasts 5 ms. At lower interrupt rates you may hear the individual pitch changes.
+
+<Listen title="Compare AY envelope periods" :clips="{ 'ay-rounded': 'Rounded to 10', 'ay-50': '10.25 at 50 Hz', 'ay-200': '10.25 at 200 Hz' }" />
+
+Start with **Rounded to 10** to hear a steady pitch. At **50 Hz** the pitch dips every fourth tick, giving the note a slight flutter. At **200 Hz** the dips are shorter and closer together. All three clips use a rising and falling envelope (shape `E`) at the Amstrad CPC clock (1 MHz).
 
 With dithering on, the envelope column gains one hex digit after the dot. Move the cursor to that digit in hex or note view and type `0`-`F`. The cursor skips the dot. Each step adds 1/16 to the whole period. For example, `000A.4` means 10.25 and `000A.C` means 10.75. Delete on the fractional digit clears just that part.
 

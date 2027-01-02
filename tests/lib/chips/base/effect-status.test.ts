@@ -38,6 +38,9 @@ describe('effect status descriptions', () => {
 				tableIndex: 0
 			})
 		).toBe('VXTY: Vibrato (X: step length; Y: table)');
+		expect(
+			describeGeneralEffect({ effect: 'W'.charCodeAt(0), delay: 1, parameter: 0x6c })
+		).toBe('WXYZ: Sine Vibrato (X: step length; Y: speed, F slowest; Z: depth)');
 		expect(describeGeneralEffect({ effect: 0, delay: 0, parameter: 0 })).toBeNull();
 	});
 

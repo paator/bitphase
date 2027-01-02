@@ -22,8 +22,9 @@ export default defineConfig({
 				text: 'Start',
 				items: [
 					{ text: 'Introduction', link: '/' },
-					{ text: 'Glossary', link: '/glossary' },
-					{ text: 'Getting started', link: '/getting-started' }
+					{ text: 'Getting started', link: '/getting-started' },
+					{ text: 'Editing on a phone', link: '/phone' },
+					{ text: 'Glossary', link: '/glossary' }
 				]
 			},
 			{
@@ -38,18 +39,27 @@ export default defineConfig({
 				]
 			},
 			{
-				text: 'Making sounds',
+				text: 'Instruments and chips',
 				items: [
 					{ text: 'Instruments', link: '/instruments' },
-					{ text: 'Tables', link: '/tables' }
+					{ text: 'Tables', link: '/tables' },
+					{ text: 'Chip settings', link: '/chip-settings' },
+					{ text: 'Chip limits', link: '/chip-limits' }
 				]
 			},
 			{
-				text: 'Project and app',
+				text: 'Project files',
 				items: [
-					{ text: 'Chip settings', link: '/chip-settings' },
+					{ text: 'Saving and recovery', link: '/recovery' },
 					{ text: 'Import & export', link: '/import-export' },
-					{ text: 'Settings', link: '/settings' }
+					{ text: 'Choosing an export', link: '/hardware' }
+				]
+			},
+			{
+				text: 'App',
+				items: [
+					{ text: 'Settings', link: '/settings' },
+					{ text: 'Building from source', link: '/building' }
 				]
 			}
 		],

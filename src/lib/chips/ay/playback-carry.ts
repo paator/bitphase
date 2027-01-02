@@ -6,6 +6,7 @@ import { firstEnvelopeSlideChannel } from './pt3-effect-commands';
 const ARPEGGIO = 'A'.charCodeAt(0);
 const DETUNE = 'D'.charCodeAt(0);
 const VIBRATO = 'V'.charCodeAt(0);
+const SINE_VIBRATO = 'W'.charCodeAt(0);
 const SLIDE_UP = 1;
 const SLIDE_DOWN = 2;
 const PORTAMENTO = 'P'.charCodeAt(0);
@@ -27,7 +28,7 @@ function envelopeValueOf(patternRow: Record<string, unknown>): number | null {
 export function ayEnvelopeStickyEffectGroup(effect: StickyEffectCommand): string | null {
 	if (effect.effect === DETUNE) return 'detune';
 	if (effect.effect === ARPEGGIO) return 'envelope-arpeggio';
-	if (effect.effect === VIBRATO) return 'envelope-vibrato';
+	if (effect.effect === VIBRATO || effect.effect === SINE_VIBRATO) return 'envelope-vibrato';
 	if (
 		effect.effect === SLIDE_UP ||
 		effect.effect === SLIDE_DOWN ||

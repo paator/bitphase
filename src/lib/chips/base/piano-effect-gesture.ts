@@ -15,10 +15,16 @@ const NOTE_DELAY = 7;
 const VOLUME_SLIDE = 8;
 const ARPEGGIO = 'A'.charCodeAt(0);
 const VIBRATO = 'V'.charCodeAt(0);
+const SINE_VIBRATO = 'W'.charCodeAt(0);
 const PORTAMENTO = 'P'.charCodeAt(0);
 
 function usesTable(effect: EffectLike): boolean {
 	return effect.tableIndex !== undefined && effect.tableIndex >= 0;
+}
+
+function vibratoDepth(parameter: number, table: boolean): number {
+	const depth = parameter & 0xf;
+	return table || depth === 0 ? 0.55 : Math.max(0.25, depth / 15);
 }
 
 function slideAmount(parameter: number, table: boolean): number {
@@ -41,8 +47,14 @@ export function generalPianoEffectGesture(effect: EffectLike): PianoEffectGestur
 				kind: 'vibrato',
 				speed:
 					table || ((parameter >> 4) & 0xf) === 0 ? 0.45 : ((parameter >> 4) & 0xf) / 15,
-				depth:
-					table || (parameter & 0xf) === 0 ? 0.55 : Math.max(0.25, (parameter & 0xf) / 15)
+				depth: vibratoDepth(parameter, table)
+			};
+		case SINE_VIBRATO:
+			if (!table && (parameter & 0xf) === 0) return null;
+			return {
+				kind: 'vibrato',
+				speed: table ? 0.45 : (16 - ((parameter >> 4) & 0xf)) / 16,
+				depth: vibratoDepth(parameter, table)
 			};
 		case ARPEGGIO: {
 			const steps = [(parameter >> 4) & 0xf, parameter & 0xf].filter((step) => step > 0);

@@ -24,6 +24,11 @@ const GENERAL_EFFECT_HINTS: Record<number, EffectStatusHint> = {
 		name: 'Vibrato',
 		params: 'X: step length; Y: speed; Z: depth'
 	},
+	['W'.charCodeAt(0)]: {
+		format: 'WXYZ',
+		name: 'Sine Vibrato',
+		params: 'X: step length; Y: speed, F slowest; Z: depth'
+	},
 	1: { format: '1XYZ', name: 'Slide Down', params: 'X: step length; YZ: step size' },
 	2: { format: '2XYZ', name: 'Slide Up', params: 'X: step length; YZ: step size' },
 	['P'.charCodeAt(0)]: {
@@ -53,6 +58,11 @@ const GENERAL_TABLE_HINTS: Record<number, EffectStatusHint> = {
 		name: 'Vibrato',
 		params: 'X: step length; Y: table'
 	},
+	['W'.charCodeAt(0)]: {
+		format: 'WXTY',
+		name: 'Sine Vibrato',
+		params: 'X: step length; Y: table'
+	},
 	1: { format: '1XTY', name: 'Slide Down', params: 'X: step length; Y: table' },
 	2: { format: '2XTY', name: 'Slide Up', params: 'X: step length; Y: table' },
 	['P'.charCodeAt(0)]: {
@@ -69,6 +79,7 @@ const GENERAL_TABLE_HINTS: Record<number, EffectStatusHint> = {
 const GENERAL_EFFECT_CODE_ORDER = [
 	'A'.charCodeAt(0),
 	'V'.charCodeAt(0),
+	'W'.charCodeAt(0),
 	1,
 	2,
 	'P'.charCodeAt(0),

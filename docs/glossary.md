@@ -18,3 +18,19 @@
 - `Tick` - the smallest step of playback. Macros, tables, and most effects move once per tick.
 - `Interrupt rate` - the number of ticks per second, usually 50 or 60.
 - `Speed` - the number of ticks in one row. A higher speed plays slower.
+
+## Sound and synthesis
+
+- **PSG** — programmable sound generator. Also the name of a [register dump format](./import-export.md#psg).
+- **SSG** — the AY-style sound generator inside a YM2203. Its three channels sit beside the three FM channels.
+- **PWM** — pulse-width modulation. The fraction of each cycle spent high changes over time.
+- **FM** — frequency modulation. One oscillator changes the pitch of another fast enough to change its tone.
+- **Operator** — an oscillator with its own envelope. Its position in an FM algorithm determines its job.
+- **Carrier** — an operator you hear directly. Its level changes the loudness of its part of the sound.
+- **Modulator** — an operator that shapes another operator’s sound. Its level changes how strongly it does that.
+- **Algorithm** — the connections between operators. [Listen to the eight YM2203 algorithms](./instruments.md#ym2203).
+- **Feedback** — feeding an operator’s output back into itself.
+- **Attenuation** — how much a signal is turned down. A higher attenuation value means a quieter signal.
+- **ADSR** — attack, decay, sustain and release. A note rises, falls toward a held level, then dies away when released.
+- **SSG-EG** — a mode that makes an FM operator’s envelope repeat or change direction. See [the eight shapes](./instruments.md#ssg-eg).
+- **CSM** — Composite Sine-wave Modeling. A timer repeatedly restarts the operators on [YM2203 FM channel 3](./pattern-editor.md#csm).

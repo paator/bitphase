@@ -52,4 +52,12 @@ describe('piano effect gestures', () => {
 			pianoEffectGestureFor({ effect: 'V'.charCodeAt(0), delay: 0, parameter: 0x48 }, chip)
 		).toEqual({ kind: 'vibrato', speed: 4 / 15, depth: 8 / 15 });
 	});
+
+	it('draws more waves for a faster sine vibrato and none for a stopped one', () => {
+		const sine = (parameter: number) =>
+			generalPianoEffectGesture({ effect: 'W'.charCodeAt(0), delay: 1, parameter });
+		expect(sine(0x0c)).toEqual({ kind: 'vibrato', speed: 1, depth: 12 / 15 });
+		expect(sine(0xcc)).toEqual({ kind: 'vibrato', speed: 0.25, depth: 12 / 15 });
+		expect(sine(0)).toBeNull();
+	});
 });

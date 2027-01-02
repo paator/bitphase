@@ -224,6 +224,8 @@ In AY, paste can also convert between a **note** and the **Env** period when tho
 
 **Virtual channels** let several editor tracks share one hardware voice - for example `A1` and `A2` both feed hardware channel A. That is useful for dense writing without inventing extra chip channels. Add or remove them from the channel header menu. The leftmost virtual channel takes priority over what's playing - if silent, it enables virtual channels on the right. A hardware channel can have up to three of them, and **FM 3** of a YM2203 up to six.
 
+If a note disappears when another channel starts, check [which voices and controls the chip shares](./chip-limits.md).
+
 ### Timer notes
 
 On an AY, a virtual channel can set the pitch of the [timer effects](./instruments.md#timer-effects) of its hardware channel, apart from the note you hear. Right-click its header and pick **Use A2 for timer notes**. The header shows **Timer**. A SID voice then runs at the pitch of that column, which gives detuned and two-note sounds on one channel.

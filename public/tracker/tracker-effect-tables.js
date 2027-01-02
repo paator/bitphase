@@ -1,5 +1,12 @@
 import EffectAlgorithms from './effect-algorithms.js';
 
+const SLIDE_GROUP = [
+	EffectAlgorithms.SLIDE_UP,
+	EffectAlgorithms.SLIDE_DOWN,
+	EffectAlgorithms.PORTAMENTO
+];
+const VIBRATO_GROUP = [EffectAlgorithms.VIBRATO, EffectAlgorithms.SINE_VIBRATO];
+
 export function createChannelEffectTableSlots(channelCount) {
 	return Array.from({ length: channelCount }, () => ({}));
 }
@@ -35,18 +42,22 @@ export function clearEffectTableSlotsExcept(slots, channelIndex, keepTypes) {
 	}
 }
 
-export function clearOtherSlideGroupTables(slots, channelIndex, keepType) {
+function clearOtherGroupTables(slots, channelIndex, group, keepType) {
 	const current = slots[channelIndex];
 	if (!current) return;
-	for (const type of [
-		EffectAlgorithms.SLIDE_UP,
-		EffectAlgorithms.SLIDE_DOWN,
-		EffectAlgorithms.PORTAMENTO
-	]) {
+	for (const type of group) {
 		if (type !== keepType) {
 			delete current[type];
 		}
 	}
+}
+
+export function clearOtherSlideGroupTables(slots, channelIndex, keepType) {
+	clearOtherGroupTables(slots, channelIndex, SLIDE_GROUP, keepType);
+}
+
+export function clearOtherVibratoTables(slots, channelIndex, keepType) {
+	clearOtherGroupTables(slots, channelIndex, VIBRATO_GROUP, keepType);
 }
 
 export function initEffectTableSlot(slots, channelIndex, effect) {

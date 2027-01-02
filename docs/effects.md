@@ -12,9 +12,37 @@ Commands that can run together on the same row can each use their own table (`V1
 
 Effect parameters are hexadecimal (`0`-`9`, `A`-`F`). Table ids in `T` syntax use `0`-`9` and `A`-`Z` (for example `S.TZ`).
 
+## Quick lookup
+
+These are the general commands outside [PT3 mode](./import-export.md#effects-in-pt3-mode). The same `E` command can mean different things on different chips. Jump to [AY](#ay-3-8910-ym2149f), [NES](#_2a03-2a07-nes), [SAA1099](#saa1099), [OPLL](#ym2413-opll) or [YM2203 FM](#ym2203-fm).
+
+| Purpose           | Commands                                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------ |
+| Pitch             | [A arpeggio](#a-arpeggio), [V vibrato](#v-vibrato), [W sine vibrato](#w-sine-vibrato), [D detune](#d-detune) |
+| Slide             | [1 down](#_1-slide-down), [2 up](#_2-slide-up), [P portamento](#p-portamento)                                |
+| Position          | [4 instrument](#_4-instrument-position), [5 table](#_5-table-position)                                       |
+| Rhythm and volume | [6 on/off](#_6-on-off), [7 note delay](#_7-note-delay), [8 volume slide](#_8-volume-slide)                   |
+| Song              | [S speed](#s-speed), [J next pattern](#j-pattern-jump), [Q end](#q-song-end)                                 |
+
+## Combining effects
+
+An empty effect cell gives no new command. Whether the old effect keeps running depends on the command. Try these rows on a sustained AY instrument with two effect columns, starting at full volume.
+
+| Row  | Note  | Effect 1 | Effect 2 | What to listen for                                                                            |
+| ---- | ----- | -------- | -------- | --------------------------------------------------------------------------------------------- |
+| `00` | `C-4` | `V158`   | `8401`   | Vibrato starts and the volume drops one step every four ticks.                                |
+| `04` | `E-4` | `....`   | `....`   | The new note starts without vibrato. The volume slide keeps going.                            |
+| `08` | `---` | `....`   | `8000`   | The slide stops at the current volume. Set the volume column to `F` to return to full volume. |
+
+Three rules help when an effect seems to disappear or won’t stop.
+
+- **Pitch slides replace each other.** Starting portamento cancels a running up or down slide and vice versa. Vibrato and arpeggio can run alongside portamento.
+- **Column position matters.** A `6` command replaces a tone slide in the same column. Put them in separate columns for both to run.
+- **A new note won’t clear everything.** Detune survives until you change it. Write `D.80` for normal tuning. Use `A000` to explicitly stop an arpeggio.
+
 ## Step length
 
-In `A`, `V`, `1`, `2`, `P`, and `8`, the first digit (`X`) is the step length: how many ticks each step takes. With `1` the effect moves every tick, with `2` every second tick, and so on up to `F`.
+In `A`, `V`, `W`, `1`, `2`, `P`, and `8`, the first digit (`X`) is the step length: how many ticks each step takes. With `1` the effect moves every tick, with `2` every second tick, and so on up to `F`.
 
 The **Commands delay style** setting decides what `0` (or `.`) means:
 
@@ -53,6 +81,36 @@ Modulates pitch up and down.
 | **Parameter**   | `Y` speed, `Z` depth (`0`-`F`)            |
 | **With table**  | `VXTY` - speed/depth from table each tick |
 | **Example**     | `V158` - step length 1, speed 5, depth 8  |
+
+Another `V` on a held note changes the speed and depth and carries the wave on. A new note, or a `V` after depth `0`, starts it from the beginning. `W` works the same way.
+
+### W - Sine vibrato
+
+Modulates pitch up and down in a smooth sine wave, with finer speeds than `V`.
+
+|                 |                                                                    |
+| --------------- | ------------------------------------------------------------------ |
+| **Format**      | `WXYZ`                                                             |
+| **Step length** | `X` - ticks per vibrato step (`0`-`F`)                             |
+| **Parameter**   | `Y` speed (`0` fastest, `F` slowest), `Z` depth (`0`-`F`)          |
+| **With table**  | `WXTY` - speed/depth from table each tick                          |
+| **Stop**        | `W000` (or any depth `0`) stops it and returns to the note’s pitch |
+| **Example**     | `W16C` - step length 1, speed 6, depth C                           |
+
+With step length 1, one full wave takes 64 / (16 - `Y`) ticks. A longer step length multiplies that.
+
+| `Y`   | `0` | `4` | `6` | `8` | `A`  | `C` | `E` | `F` |
+| ----- | --- | --- | --- | --- | ---- | --- | --- | --- |
+| Ticks | 4   | 5.3 | 6.4 | 8   | 10.7 | 16  | 32  | 64  |
+
+`W` differs from `V` in a few ways:
+
+- `V` moves in a triangle, and its wave always takes a multiple of 4 ticks.
+- `W` starts by raising the pitch, and `V` by lowering it.
+
+Depth uses the same units as in `V`. A channel runs one vibrato at a time, so `W` replaces `V` and the other way round.
+
+In Furnace, `04xy` is the same wave: `Y` is 16 minus `x`, so `04AC` becomes `W16C`. On FM channels the depth matches too.
 
 ### 1 - Slide down
 

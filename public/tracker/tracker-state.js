@@ -38,6 +38,7 @@ const COMMON_CHANNEL_ARRAY_SPECS = [
 	['channelArpeggioDelay', 0],
 	['channelArpeggioCounter', 0],
 	['channelArpeggioPosition', 0],
+	['channelVibratoType', 0],
 	['channelVibratoSpeed', 0],
 	['channelVibratoDepth', 0],
 	['channelVibratoDelay', 0],

@@ -748,6 +748,7 @@ class AYAudioDriver {
 				this._initEnvelopeArpeggio(state, effect, hasTableIndex);
 				break;
 			case EffectAlgorithms.VIBRATO:
+			case EffectAlgorithms.SINE_VIBRATO:
 				this._initEnvelopeVibrato(state, effect, hasTableIndex);
 				break;
 			case EffectAlgorithms.SLIDE_UP:
@@ -802,12 +803,27 @@ class AYAudioDriver {
 
 	_initEnvelopeVibrato(state, effect, hasTableIndex) {
 		const param = hasTableIndex ? this._getEnvelopeEffectTableValue(state) : effect.parameter;
-		const vibratoState = EffectAlgorithms.initVibrato(param, effect.delay);
+		const vibratoState = EffectAlgorithms.startVibrato(
+			{
+				effectType: state.envelopeVibratoType,
+				speed: state.envelopeVibratoSpeed,
+				depth: state.envelopeVibratoDepth,
+				counter: state.envelopeVibratoCounter,
+				position: state.envelopeVibratoPosition
+			},
+			param,
+			effect.delay,
+			effect.effect
+		);
+		state.envelopeVibratoType = vibratoState.effectType;
 		state.envelopeVibratoSpeed = vibratoState.speed;
 		state.envelopeVibratoDepth = vibratoState.depth;
 		state.envelopeVibratoDelay = vibratoState.delay;
 		state.envelopeVibratoCounter = vibratoState.counter;
 		state.envelopeVibratoPosition = vibratoState.position;
+		if (EffectAlgorithms.stopsSineVibrato(effect.effect, vibratoState.depth)) {
+			state.envelopeVibratoSliding = 0;
+		}
 	}
 
 	_initEnvelopeSlide(state, effect, hasTableIndex, direction) {
@@ -917,8 +933,9 @@ class AYAudioDriver {
 		const param = this._getEnvelopeEffectTableValue(state);
 
 		switch (effectType) {
-			case EffectAlgorithms.VIBRATO: {
-				const { speed, depth } = EffectAlgorithms.parseVibratoParameter(param);
+			case EffectAlgorithms.VIBRATO:
+			case EffectAlgorithms.SINE_VIBRATO: {
+				const { speed, depth } = EffectAlgorithms.parseVibratoParameter(param, effectType);
 				state.envelopeVibratoSpeed = speed;
 				state.envelopeVibratoDepth = depth;
 				break;
@@ -1580,14 +1597,16 @@ class AYAudioDriver {
 			state.envelopeVibratoCounter,
 			state.envelopeVibratoDelay,
 			state.envelopeVibratoSpeed,
-			state.envelopeVibratoPosition
+			state.envelopeVibratoPosition,
+			state.envelopeVibratoType
 		);
 		state.envelopeVibratoCounter = result.counter;
 		state.envelopeVibratoPosition = result.position;
 		state.envelopeVibratoSliding = EffectAlgorithms.getVibratoOffset(
 			state.envelopeVibratoPosition,
 			state.envelopeVibratoSpeed,
-			state.envelopeVibratoDepth
+			state.envelopeVibratoDepth,
+			state.envelopeVibratoType
 		);
 	}
 

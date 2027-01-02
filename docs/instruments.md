@@ -1,3 +1,7 @@
+<script setup>
+import Listen from "./.vitepress/theme/Listen.vue"
+</script>
+
 # Instruments
 
 An instrument decides how a note sounds on a chip. You write its number next to a note in the [pattern editor](./pattern-editor.md), and the same note can sound like a bass, a bell, or a drum.
@@ -293,6 +297,13 @@ Each FM voice has four operators. The **algorithm** says how they are connected.
 | `5`       | 1 → 2, 3, and 4                  | 2, 3, 4    | Brass, organs                 |
 | `6`       | 1 → 2, with 3 and 4 on their own | 2, 3, 4    | Organs, mallets, drums        |
 | `7`       | All four on their own            | 1, 2, 3, 4 | Organs, chords                |
+
+<Listen title="Compare YM2203 algorithms" :clips="{
+  'fm-0': '0', 'fm-1': '1', 'fm-2': '2', 'fm-3': '3',
+  'fm-4': '4', 'fm-5': '5', 'fm-6': '6', 'fm-7': '7'
+}" />
+
+Compare **0** with **7** first. In **0** you hear operator 4 at the end of a chain. In **7** you hear all four operators directly. Then try **4** to hear two shorter chains. Each clip plays the same 220 Hz note with the default operator settings and feedback. The clips have matching peak levels so you can focus on the tone.
 
 **Feedback**, `0` to `7`, feeds operator 1 back into itself.
 

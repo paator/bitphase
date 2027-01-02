@@ -12,6 +12,7 @@ import {
 	clearEffectTableSlot,
 	clearEffectTableSlotsExcept,
 	clearOtherSlideGroupTables,
+	clearOtherVibratoTables,
 	getEffectTableSlot,
 	initEffectTableSlot
 } from './tracker-effect-tables.js';
@@ -366,9 +367,10 @@ class TrackerPatternProcessor {
 		if (!hasEffectOfType(EffectAlgorithms.ARPEGGIO)) {
 			this.state.channelArpeggioCounter[channelIndex] = 0;
 		}
-		if (!hasEffectOfType(EffectAlgorithms.VIBRATO)) {
+		if (!effects.some((e) => e && EffectAlgorithms.isVibratoEffect(e.effect))) {
 			this.state.channelVibratoCounter[channelIndex] = 0;
 		}
+		this.state.channelVibratoType[channelIndex] = 0;
 		this._resetChannelVibratoOffset(channelIndex);
 		if (!hasEffectOfType(EffectAlgorithms.ON_OFF)) {
 			this.state.channelOnOffCounter[channelIndex] = 0;
@@ -502,6 +504,14 @@ class TrackerPatternProcessor {
 			);
 		}
 
+		if (EffectAlgorithms.isVibratoEffect(effect.effect)) {
+			clearOtherVibratoTables(
+				this.state.channelEffectTableSlots,
+				channelIndex,
+				effect.effect
+			);
+		}
+
 		this._replaceColumnEffect(channelIndex, row, effect, column);
 
 		const resets = EffectAlgorithms.getEffectActivationResets(effect.effect);
@@ -518,6 +528,7 @@ class TrackerPatternProcessor {
 				this._initChannelArpeggio(channelIndex, effect, hasTableIndex);
 				break;
 			case EffectAlgorithms.VIBRATO:
+			case EffectAlgorithms.SINE_VIBRATO:
 				this._initChannelVibrato(channelIndex, effect, hasTableIndex);
 				break;
 			case EffectAlgorithms.SPEED:
@@ -588,12 +599,27 @@ class TrackerPatternProcessor {
 		const param = hasTableIndex
 			? this._getEffectTableValue(channelIndex, effect.effect)
 			: effect.parameter;
-		const vibratoState = EffectAlgorithms.initVibrato(param, effect.delay);
+		const vibratoState = EffectAlgorithms.startVibrato(
+			{
+				effectType: this.state.channelVibratoType[channelIndex],
+				speed: this.state.channelVibratoSpeed[channelIndex],
+				depth: this.state.channelVibratoDepth[channelIndex],
+				counter: this.state.channelVibratoCounter[channelIndex],
+				position: this.state.channelVibratoPosition[channelIndex]
+			},
+			param,
+			effect.delay,
+			effect.effect
+		);
+		this.state.channelVibratoType[channelIndex] = vibratoState.effectType;
 		this.state.channelVibratoSpeed[channelIndex] = vibratoState.speed;
 		this.state.channelVibratoDepth[channelIndex] = vibratoState.depth;
 		this.state.channelVibratoDelay[channelIndex] = vibratoState.delay;
 		this.state.channelVibratoCounter[channelIndex] = vibratoState.counter;
 		this.state.channelVibratoPosition[channelIndex] = vibratoState.position;
+		if (EffectAlgorithms.stopsSineVibrato(effect.effect, vibratoState.depth)) {
+			this._resetChannelVibratoOffset(channelIndex);
+		}
 	}
 
 	_initSpeed(effect, hasTableIndex) {
@@ -897,8 +923,9 @@ class TrackerPatternProcessor {
 		const param = this._getEffectTableValue(channelIndex, effectType);
 
 		switch (effectType) {
-			case EffectAlgorithms.VIBRATO: {
-				const { speed, depth } = EffectAlgorithms.parseVibratoParameter(param);
+			case EffectAlgorithms.VIBRATO:
+			case EffectAlgorithms.SINE_VIBRATO: {
+				const { speed, depth } = EffectAlgorithms.parseVibratoParameter(param, effectType);
 				this.state.channelVibratoSpeed[channelIndex] = speed;
 				this.state.channelVibratoDepth[channelIndex] = depth;
 				break;
@@ -1067,7 +1094,8 @@ class TrackerPatternProcessor {
 					this.state.channelVibratoCounter[channelIndex],
 					this.state.channelVibratoDelay[channelIndex],
 					this.state.channelVibratoSpeed[channelIndex],
-					this.state.channelVibratoPosition[channelIndex]
+					this.state.channelVibratoPosition[channelIndex],
+					this.state.channelVibratoType[channelIndex]
 				);
 				this.state.channelVibratoCounter[channelIndex] = result.counter;
 				this.state.channelVibratoPosition[channelIndex] = result.position;
@@ -1075,7 +1103,8 @@ class TrackerPatternProcessor {
 				const offset = EffectAlgorithms.getVibratoOffset(
 					result.position,
 					this.state.channelVibratoSpeed[channelIndex],
-					this.state.channelVibratoDepth[channelIndex]
+					this.state.channelVibratoDepth[channelIndex],
+					this.state.channelVibratoType[channelIndex]
 				);
 
 				if (!this.state.channelVibratoSliding) {

@@ -12,7 +12,7 @@ export type EffectLikeObject = {
 };
 
 const PT3_EDITOR_SPEED = 0xb;
-const LETTER_EFFECTS = new Set([...'AVSQPEDJ'].map((letter) => letter.charCodeAt(0)));
+const LETTER_EFFECTS = new Set([...'AVWSQPEDJ'].map((letter) => letter.charCodeAt(0)));
 
 export class PatternEffectHandling {
 	static effectIgnoresDelay(effect: number): boolean {
