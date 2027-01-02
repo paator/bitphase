@@ -93,7 +93,7 @@ describe('vgm-shared-capture validation', () => {
 			name: 'test',
 			patternOrder: [0],
 			loopPointId: 0,
-			songs: [songStub(), songStub({ chipType: 'sid' })],
+			songs: [songStub(), songStub({ chipType: 'sid', settingsScope: 'sid' })],
 			instruments: [],
 			tables: []
 		} as unknown as Project;
@@ -113,6 +113,6 @@ describe('vgm-shared-capture validation', () => {
 
 		await expect(
 			captureVgmProject(project, [{ codec: AY_VGM_CODEC, songIndices: [] }])
-		).rejects.toThrow(/No songs with a VGM-compatible chip/);
+		).rejects.toThrow(/No VGM-compatible chips/);
 	});
 });

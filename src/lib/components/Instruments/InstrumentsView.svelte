@@ -97,6 +97,7 @@
 		});
 	});
 	let lastSyncedEditorIndex = $state(-1);
+	let lastSyncedChipType = $state<string | undefined>();
 	const chip = $derived.by(() => {
 		const chipType =
 			selectedChipType || chipTypeTabs[0]?.id || syncChipType || DEFAULT_CHIP_TYPE;
@@ -120,7 +121,7 @@
 
 	const instrumentGridRows = $derived.by(() =>
 		computeGridRows(
-			chipInstruments?.length ?? 0,
+			chipInstruments,
 			instrumentListResize.listHeight,
 			ITEM_ROW_HEIGHT,
 			ITEM_BUTTON_BAR_HEIGHT
@@ -152,12 +153,13 @@
 
 	$effect(() => {
 		const editorIndex = activeEditorIndex;
-		if (!shouldSyncSelectedChipToActiveEditor(lastSyncedEditorIndex, editorIndex)) {
-			lastSyncedEditorIndex = editorIndex;
-			return;
-		}
+		const chipAtCursorChanged = !!lastSyncedChipType && lastSyncedChipType !== syncChipType;
+		const shouldSync =
+			chipAtCursorChanged ||
+			shouldSyncSelectedChipToActiveEditor(lastSyncedEditorIndex, editorIndex);
 		lastSyncedEditorIndex = editorIndex;
-		if (syncChipType) {
+		lastSyncedChipType = syncChipType;
+		if (shouldSync && syncChipType) {
 			selectedChipType = syncChipType;
 		}
 	});
@@ -582,62 +584,59 @@
 				<div
 					class="flex min-h-0 flex-1 flex-col overflow-x-auto overflow-y-hidden"
 					bind:this={instrumentListScrollRef}>
-					{#each instrumentGridRows as rowIndices, rowIndex (rowIndex)}
+					{#each instrumentGridRows as cells, rowIndex (rowIndex)}
 						<div
 							class="flex min-w-max shrink-0 items-stretch border-b border-[var(--color-app-border)]"
 							style="height: {ITEM_ROW_HEIGHT}px">
-							{#each rowIndices as index (index)}
-								{@const instrument = chipInstruments[index]}
-								{#if instrument}
-									{@const isSelected = selectedInstrumentIndex === index}
-									<ItemGridCell
-										dataIndexKind="instrument"
-										dataValue={index}
-										{isSelected}
-										isUsed={isInstrumentUsed(instrument)}
-										isEditing={editingInstrumentId === index}
-										accentColor={instrument.color}
-										idLabel={instrumentIdLabel(
-											instrument.id,
-											projectStore.pt3Mode
-										)}
-										nameLabel={instrument.name}
-										copyTitle="Copy instrument"
-										removeTitle="Remove instrument"
-										showCopy={hasSongs}
-										showRemove={hasSongs && chipInstruments.length > 1}
-										onSelect={() => (selectedInstrumentIndex = index)}
-										onDoubleClick={() => {
-											if (hasSongs) startEditingInstrumentId(index);
-										}}
-										onCopy={(e) => {
-											e.stopPropagation();
-											copyInstrument(index);
-										}}
-										onRemove={(e) => {
-											e.stopPropagation();
-											removeInstrument(index);
-										}}>
-										{#snippet edit()}
-											<EditableIdField
-												bind:value={editingInstrumentIdValue}
-												error={editingInstrumentIdValue
-													? getInstrumentIdError(
-															index,
-															editingInstrumentIdValue
-														)
-													: null}
-												onCommit={finishEditingInstrumentId}
-												onCancel={cancelEditingInstrumentId}
-												maxLength={projectStore.pt3Mode ? 1 : 2}
-												inputFilter={(v) =>
-													v
-														.toUpperCase()
-														.slice(0, projectStore.pt3Mode ? 1 : 2)
-														.replace(/[^0-9A-Z]/g, '')} />
-										{/snippet}
-									</ItemGridCell>
-								{/if}
+							{#each cells as { item: instrument, index } (index)}
+								{@const isSelected = selectedInstrumentIndex === index}
+								<ItemGridCell
+									dataIndexKind="instrument"
+									dataValue={index}
+									{isSelected}
+									isUsed={isInstrumentUsed(instrument)}
+									isEditing={editingInstrumentId === index}
+									accentColor={instrument.color}
+									idLabel={instrumentIdLabel(
+										instrument.id,
+										projectStore.pt3Mode
+									)}
+									nameLabel={instrument.name}
+									copyTitle="Copy instrument"
+									removeTitle="Remove instrument"
+									showCopy={hasSongs}
+									showRemove={hasSongs && chipInstruments.length > 1}
+									onSelect={() => (selectedInstrumentIndex = index)}
+									onDoubleClick={() => {
+										if (hasSongs) startEditingInstrumentId(index);
+									}}
+									onCopy={(e) => {
+										e.stopPropagation();
+										copyInstrument(index);
+									}}
+									onRemove={(e) => {
+										e.stopPropagation();
+										removeInstrument(index);
+									}}>
+									{#snippet edit()}
+										<EditableIdField
+											bind:value={editingInstrumentIdValue}
+											error={editingInstrumentIdValue
+												? getInstrumentIdError(
+														index,
+														editingInstrumentIdValue
+													)
+												: null}
+											onCommit={finishEditingInstrumentId}
+											onCancel={cancelEditingInstrumentId}
+											maxLength={projectStore.pt3Mode ? 1 : 2}
+											inputFilter={(v) =>
+												v
+													.toUpperCase()
+													.slice(0, projectStore.pt3Mode ? 1 : 2)
+													.replace(/[^0-9A-Z]/g, '')} />
+									{/snippet}
+								</ItemGridCell>
 							{/each}
 						</div>
 					{/each}
@@ -650,7 +649,7 @@
 						onclick={addInstrument}
 						disabled={!hasSongs || allInstruments.length >= maxInstruments}
 						title={!hasSongs
-							? 'Add a song before creating instruments'
+							? 'Add a chip before creating instruments'
 							: allInstruments.length >= maxInstruments
 								? projectStore.pt3Mode
 									? 'Maximum 31 instruments per AY (1–V)'

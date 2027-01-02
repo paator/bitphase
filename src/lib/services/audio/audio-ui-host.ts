@@ -6,10 +6,10 @@ import type {
 export interface AudioUiHost {
 	setPlaying(playing: boolean): void;
 	clearWaveform(): void;
-	setWaveformChannels(chipIndex: number, channels: Float32Array[]): void;
-	setChannelLevels(chipIndex: number, levels: number[]): void;
-	setChipPlaybackDebug(chipIndex: number, state: ChipPlaybackDebugState): void;
-	updateChipPlaybackDebug(chipIndex: number, update: ChipPlaybackDebugUpdate): void;
+	setWaveformChannels(slotIndex: number, channels: Float32Array[]): void;
+	setChannelLevels(slotIndex: number, levels: number[]): void;
+	setChipPlaybackDebug(slotIndex: number, state: ChipPlaybackDebugState): void;
+	updateChipPlaybackDebug(slotIndex: number, update: ChipPlaybackDebugUpdate): void;
 	clearPlaybackDebug(): void;
 	getAllMuteStates(): Map<number, boolean[]>;
 }

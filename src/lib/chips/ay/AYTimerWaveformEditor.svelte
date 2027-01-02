@@ -10,6 +10,7 @@
 	import { ayEnvelopeSyncbuzzerTooltip } from './envelope';
 	import { getContext } from 'svelte';
 	import type { AudioService } from '../../services/audio/audio-service';
+	import { projectStore } from '../../stores/project.svelte';
 	import { getAyTimerEffectsContext } from './ay-timer-effects-context';
 	import {
 		amplitudeToNearestSidStep,
@@ -68,8 +69,10 @@
 
 	let chipVariant = $state(resolveAyChipVariant(undefined));
 
+	const settingsScope = $derived(projectStore.setupForChip('ay')?.settingsScope ?? 'ay');
+
 	$effect(() => {
-		const chipSettings = containerContext.audioService.chipSettings.forChip('ay');
+		const chipSettings = containerContext.audioService.chipSettings.forScope(settingsScope);
 		chipVariant = resolveAyChipVariant(chipSettings.get('chipVariant'));
 		return chipSettings.subscribe('chipVariant', (value) => {
 			chipVariant = resolveAyChipVariant(value);

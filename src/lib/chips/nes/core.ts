@@ -12,8 +12,8 @@ import type { Chip } from '../types';
 
 export const NES_CHIP: Chip = {
 	type: 'nes',
-	name: '2A03 / 2A07',
-	newSong: { label: '2A03 / 2A07', examples: 'NES, Famicom' },
+	name: '2A03/2A07',
+	newSong: { label: '2A03/2A07', examples: 'NES, Famicom' },
 	wasmUrl: 'nes/nes_apu.wasm',
 	audioSlotKind: NES_AUDIO_SLOT_KIND,
 	processorMap: (chip) => new NESProcessor(chip),

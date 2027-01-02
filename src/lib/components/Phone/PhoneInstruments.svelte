@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { resolveInstrumentPreviewChip } from '../../services/instrument/instrument-filter';
+	import {
+		getProjectChips,
+		resolveInstrumentPreviewChip
+	} from '../../services/instrument/instrument-filter';
 	import { InstrumentsView } from '../Instruments';
 	import PhoneSound from './PhoneSound.svelte';
 	import type { PhoneScreenProps } from './types';
@@ -8,10 +11,12 @@
 
 	let selectedChipType = $state('');
 
-	const activeChip = $derived(session.chipProcessors[session.activeSongIndex]?.chip);
+	const activeChip = $derived(
+		session.chipProcessors[session.activeSongIndex]?.slots[0]?.processor.chip
+	);
 	const previewChip = $derived(
 		resolveInstrumentPreviewChip(
-			session.chipProcessors.map((processor) => processor.chip),
+			getProjectChips(session.chipProcessors),
 			selectedChipType,
 			activeChip
 		)

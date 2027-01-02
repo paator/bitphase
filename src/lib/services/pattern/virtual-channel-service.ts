@@ -3,12 +3,12 @@ import { Pattern, Channel, type Song } from '../../models/song';
 import { PatternService } from './pattern-service';
 import type { ChipSchema } from '../../chips/base/schema';
 import {
-	clampVirtualChannelCount,
 	cloneVirtualChannelRoles,
 	computeEffectiveChannelLabels,
 	formatVirtualChannelLabel,
-	MAX_VIRTUAL_CHANNELS_PER_HARDWARE_CHANNEL,
 	shiftVirtualChannelRolesForRemoval,
+	virtualChannelCount,
+	virtualChannelLimit,
 	type VirtualChannelRoleMap
 } from '../../models/virtual-channels';
 
@@ -25,8 +25,10 @@ export class VirtualChannelService {
 		const schema = song.getSchema();
 		const hwLabels = schema?.channelLabels ?? schemaForChip(song.chipType).channelLabels;
 		const currentMap = { ...song.virtualChannelMap };
-		const currentCount = clampVirtualChannelCount(currentMap[hwChannelIndex]);
-		if (currentCount >= MAX_VIRTUAL_CHANNELS_PER_HARDWARE_CHANNEL) return null;
+		const currentCount = virtualChannelCount(currentMap[hwChannelIndex]);
+		if (currentCount >= virtualChannelLimit(schema?.virtualChannelRoles, hwChannelIndex)) {
+			return null;
+		}
 		currentMap[hwChannelIndex] = currentCount + 1;
 
 		const insertIndex = this.getGroupEndIndex(hwChannelIndex, song.virtualChannelMap) + 1;
@@ -78,7 +80,7 @@ export class VirtualChannelService {
 		const schema = song.getSchema();
 		const hwLabels = schema?.channelLabels ?? schemaForChip(song.chipType).channelLabels;
 		const currentMap = { ...song.virtualChannelMap };
-		const currentCount = clampVirtualChannelCount(currentMap[hwChannelIndex]);
+		const currentCount = virtualChannelCount(currentMap[hwChannelIndex]);
 
 		if (currentCount <= 1) return null;
 
@@ -151,7 +153,7 @@ export class VirtualChannelService {
 	): number {
 		let offset = 0;
 		for (let i = 0; i < hwChannelIndex; i++) {
-			offset += clampVirtualChannelCount(virtualChannelMap[i]);
+			offset += virtualChannelCount(virtualChannelMap[i]);
 		}
 		return offset;
 	}
@@ -162,7 +164,7 @@ export class VirtualChannelService {
 	): number {
 		return (
 			this.getGroupStartIndex(hwChannelIndex, virtualChannelMap) +
-			clampVirtualChannelCount(virtualChannelMap[hwChannelIndex]) -
+			virtualChannelCount(virtualChannelMap[hwChannelIndex]) -
 			1
 		);
 	}

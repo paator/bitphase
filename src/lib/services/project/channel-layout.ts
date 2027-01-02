@@ -1,4 +1,5 @@
 import { resolveSchemaForSettings, type ChipSchema } from '../../chips/base/schema';
+import type { ChipSetup } from '../../models/chip-setup';
 import { Channel, NoteName, Pattern, type Row, type Song } from '../../models/song';
 import {
 	computeEffectiveChannelLabels,
@@ -16,12 +17,12 @@ export type ChannelLayoutChange = {
 
 export function settingChangesChannels(
 	schema: ChipSchema,
-	song: Song,
+	setup: ChipSetup,
 	key: string,
 	value: unknown
 ): boolean {
-	const current = song.getSchema() ?? schema;
-	const next = resolveSchemaForSettings(schema, { ...song.settingValues(), [key]: value });
+	const current = setup.getSchema() ?? schema;
+	const next = resolveSchemaForSettings(schema, { ...setup.settingValues(), [key]: value });
 	return next.channelLabels !== current.channelLabels;
 }
 

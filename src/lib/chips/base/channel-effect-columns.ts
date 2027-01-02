@@ -1,6 +1,6 @@
 import { Effect } from '../../models/song';
 import { getHardwareChannelIndex } from '../../models/virtual-channels';
-import type { ChipField, ChipSchema } from './schema';
+import { channelSchema, type ChipField, type ChipSchema } from './schema';
 import type { GenericChannel, GenericRow } from '../../models/song/generic';
 import { isEffectLike } from '../../utils/type-guards';
 import { PatternEffectHandling } from '../../services/pattern/editing/pattern-effect-handling';
@@ -164,6 +164,18 @@ export function patternHardwareChannelIndex(
 	return getHardwareChannelIndex(patternChannelIndex, labels, virtualChannelMap);
 }
 
+export function patternChannelSchema(
+	schema: ChipSchema,
+	patternChannelIndex: number,
+	virtualChannelMap?: Record<number, number>
+): ChipSchema {
+	if (!schema.parts || patternChannelIndex < 0) return schema;
+	return channelSchema(
+		schema,
+		patternHardwareChannelIndex(schema, patternChannelIndex, virtualChannelMap)
+	);
+}
+
 export function resolveChannelTemplate(schema: ChipSchema, hardwareChannelIndex?: number): string {
 	if (hardwareChannelIndex === undefined) return schema.template;
 	return schema.channelTemplates?.[hardwareChannelIndex] ?? schema.template;
@@ -222,7 +234,10 @@ export function getChannelLayout(
 		: MIN_CHANNEL_EFFECT_COLUMNS;
 	return {
 		template: expandChannelTemplate(template, count),
-		fields: getExpandedChannelFields(schema.fields, count)
+		fields: getExpandedChannelFields(
+			channelSchema(schema, hardwareChannelIndex).fields,
+			count
+		)
 	};
 }
 

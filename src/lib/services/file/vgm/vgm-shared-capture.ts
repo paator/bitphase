@@ -10,11 +10,12 @@ import {
 	resolveInterruptFrequency,
 	type VgmSongTimeline
 } from './vgm-capture-lane';
-import type {
-	AnyVgmChipCodec,
-	VgmCapturedChip,
-	VgmCaptureSlot,
-	VgmChipCodec
+import {
+	vgmCodecScope,
+	type AnyVgmChipCodec,
+	type VgmCapturedChip,
+	type VgmCaptureSlot,
+	type VgmChipCodec
 } from './vgm-chip-codec';
 import { sortPlaySlotsForQuantum } from '../../../../../public/tracker/shared-playback-orchestrator.js';
 
@@ -54,7 +55,9 @@ export function capturesFor<TCapture extends VgmCapturedChip>(
 	captured: VgmProjectCapture,
 	codec: VgmChipCodec<any, TCapture>
 ): TCapture[] {
-	const chip = captured.chips.find((entry) => entry.codec.chipType === codec.chipType);
+	const chip = captured.chips.find(
+		(entry) => vgmCodecScope(entry.codec) === vgmCodecScope(codec)
+	);
 	return (chip?.captures ?? []) as TCapture[];
 }
 
@@ -76,7 +79,7 @@ function assertCompatibleInterruptFrequencies(project: Project, songIndices: num
 	const songs = songIndices.map((index) => {
 		const song = project.songs[index];
 		if (!song || song.patterns.length === 0) {
-			throw new Error(`Song ${index + 1} is empty`);
+			throw new Error(`Chip ${index + 1} is empty`);
 		}
 		return song;
 	});
@@ -84,7 +87,7 @@ function assertCompatibleInterruptFrequencies(project: Project, songIndices: num
 	const interruptFrequency = resolveInterruptFrequency(songs[0]!);
 	for (const song of songs) {
 		if (resolveInterruptFrequency(song) !== interruptFrequency) {
-			throw new Error('Shared export requires all songs to use the same interrupt frequency');
+			throw new Error('Shared export requires all chips to use the same interrupt frequency');
 		}
 	}
 
@@ -169,7 +172,7 @@ export async function captureVgmProject(
 ): Promise<VgmProjectCapture> {
 	const active = selections.filter((selection) => selection.songIndices.length > 0);
 	if (active.length === 0) {
-		throw new Error('No songs with a VGM-compatible chip to export');
+		throw new Error('No VGM-compatible chips to export');
 	}
 
 	const interruptFrequency = assertCompatibleExportSongs(project, active);

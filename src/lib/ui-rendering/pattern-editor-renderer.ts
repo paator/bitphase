@@ -1,6 +1,7 @@
 import { segmentKey } from './pattern-grid-rows';
 import type { PatternEditorTextParser, FieldSegment } from './pattern-editor-text-parser';
 import type { Chip } from '../chips/types';
+import { partLanes } from '../chips/composite/part-lanes';
 import { BaseCanvasRenderer, type BaseRenderOptions } from './base-canvas-renderer';
 import { PatternTemplateParser } from '../services/pattern/editing/pattern-template-parsing';
 import type { getColors } from '../utils/colors';
@@ -20,6 +21,7 @@ import { MonospaceTextRun } from './monospace-text-run';
 
 export const CHANNEL_LEVEL_STRIP_HEIGHT = 6;
 
+const SEPARATOR_MARGIN = 4;
 const HEADER_ARROW_LENGTH = 7;
 const HEADER_BUS_LANE_PITCH = 12;
 const HEADER_ARROW_BAR_GAP = 8;
@@ -103,6 +105,12 @@ interface RowLayoutPixels {
 	anchorSeparatorXs: number[];
 }
 
+export interface PartSpan {
+	label: string;
+	x: number;
+	width: number;
+}
+
 export interface ChannelLabelData {
 	rowString: string;
 	channelLabels: string[];
@@ -114,13 +122,13 @@ export interface ChannelLabelData {
 	headerRoutes?: ChannelHeaderRoute[];
 }
 
-export interface RoleDriveLink {
-	sourceIndex: number;
-	voiceIndex: number;
+export interface RoleDrive {
+	sourceIndices: number[];
+	voiceIndices: number[];
 }
 
 interface HeaderBus {
-	fromIndex: number;
+	fromIndices: number[];
 	toIndices: number[];
 	lane: number;
 	arrow: boolean;
@@ -128,25 +136,18 @@ interface HeaderBus {
 	label?: string;
 }
 
-export function roleDriveLinks(
-	groups: readonly { virtualChannelIndices: readonly number[] }[] | undefined,
-	marks: readonly (string | null)[] | undefined
-): RoleDriveLink[] {
-	if (!groups || !marks) return [];
-	const links: RoleDriveLink[] = [];
-	for (const group of groups) {
-		const indices = group.virtualChannelIndices;
-		if (indices.length < 2) continue;
-		const sources = indices.filter((index) => Boolean(marks[index]));
-		const voices = indices.filter((index) => !marks[index]);
-		if (sources.length === 0 || voices.length === 0) continue;
-		for (const sourceIndex of sources) {
-			for (const voiceIndex of voices) {
-				links.push({ sourceIndex, voiceIndex });
-			}
-		}
-	}
-	return links;
+export function roleDrives(
+	groups: readonly { virtualChannelIndices: readonly number[] }[] = [],
+	marks: readonly (string | null)[] = []
+): RoleDrive[] {
+	return groups
+		.map(({ virtualChannelIndices }) => ({
+			sourceIndices: virtualChannelIndices.filter((index) => marks[index]),
+			voiceIndices: virtualChannelIndices.filter((index) => !marks[index])
+		}))
+		.filter(
+			({ sourceIndices, voiceIndices }) => sourceIndices.length > 0 && voiceIndices.length > 0
+		);
 }
 
 export type ChannelEffectColumnControlAction = 'add' | 'remove';
@@ -690,6 +691,22 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 		this.restore();
 	}
 
+	partSpans(rowString: string): PartSpan[] {
+		const { parts } = this.schema;
+		if (!parts) return [];
+		const { channelPositions, globalColumns } = this.getRowLayout(rowString);
+		const starts = partLanes(this.schema, this.virtualChannelMap).map(({ start }) => {
+			const previousChannelX = channelPositions[start - 1] ?? 0;
+			const columnXs = globalColumns.map(({ x }) => x).filter((x) => x > previousChannelX);
+			return Math.min(channelPositions[start] ?? this.canvasWidth, ...columnXs);
+		});
+		return parts.map(({ role }, index) => ({
+			label: role.toUpperCase(),
+			x: starts[index]! - SEPARATOR_MARGIN,
+			width: (starts[index + 1] ?? this.canvasWidth + SEPARATOR_MARGIN) - starts[index]!
+		}));
+	}
+
 	hitTestEffectColumnControl(
 		x: number,
 		y: number,
@@ -811,19 +828,27 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 
 		this.save();
 
-		const margin = 4;
+		const margin = SEPARATOR_MARGIN;
 		const startY = this.lineHeight;
 
 		const separatorXs = [
 			...channelPositions,
 			...this.anchorSeparatorXs.filter((anchorX) => !channelPositions.includes(anchorX))
 		];
+		const partStartXs = this.partSpans(rowString)
+			.slice(1)
+			.map(({ x }) => x + margin);
 		for (let i = 0; i < separatorXs.length; i++) {
 			const x = Math.floor(separatorXs[i] - margin) + 0.5;
 			const channelIndex = channelPositions.indexOf(separatorXs[i]);
 			const isGroupBoundary = channelIndex >= 0 && groupBoundaryIndices.has(channelIndex);
 
-			if (hasVirtualGroups && !isGroupBoundary) {
+			if (partStartXs.includes(separatorXs[i])) {
+				this.ctx.strokeStyle =
+					this.patternColors.patternRowNum || this.patternColors.patternText;
+				this.ctx.lineWidth = this.channelSeparatorWidth + 1;
+				this.ctx.setLineDash([]);
+			} else if (hasVirtualGroups && !isGroupBoundary) {
 				this.ctx.strokeStyle =
 					this.patternColors.patternChannelSeparator || this.patternColors.patternEmpty;
 				this.ctx.lineWidth = Math.max(1, this.channelSeparatorWidth - 1);
@@ -873,7 +898,7 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 		for (const route of data.headerRoutes ?? []) {
 			const indices = [...new Set([route.fromIndex, ...route.toIndices])];
 			buses.push({
-				fromIndex: route.fromIndex,
+				fromIndices: [route.fromIndex],
 				toIndices: route.toIndices,
 				lane: route.lane,
 				arrow: route.arrow,
@@ -885,24 +910,19 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 			});
 			laneOffset = Math.max(laneOffset, route.lane + 1);
 		}
-		for (const group of data.virtualChannelGroups ?? []) {
-			const voicesBySource = new Map<number, number[]>();
-			for (const link of roleDriveLinks([group], data.channelRoleMarks)) {
-				const voices = voicesBySource.get(link.sourceIndex) ?? [];
-				voices.push(link.voiceIndex);
-				voicesBySource.set(link.sourceIndex, voices);
-			}
-			let lane = 0;
-			for (const [sourceIndex, voiceIndices] of voicesBySource) {
-				buses.push({
-					fromIndex: sourceIndex,
-					toIndices: voiceIndices,
-					lane: laneOffset + lane,
-					arrow: true,
-					color: this.roleSignalColor(data.channelMuted[sourceIndex] ?? false)
-				});
-				lane += 1;
-			}
+		for (const { sourceIndices, voiceIndices } of roleDrives(
+			data.virtualChannelGroups,
+			data.channelRoleMarks
+		)) {
+			buses.push({
+				fromIndices: sourceIndices,
+				toIndices: voiceIndices,
+				lane: laneOffset,
+				arrow: true,
+				color: this.roleSignalColor(
+					sourceIndices.every((index) => data.channelMuted[index])
+				)
+			});
 		}
 		return buses;
 	}
@@ -932,11 +952,7 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 		separatorMargin: number
 	): void {
 		const buttons = new Map<number, { x: number; width: number }>();
-		const from = this.channelHeaderButton(bus.fromIndex, channelPositions, separatorMargin);
-		if (!from) return;
-		buttons.set(bus.fromIndex, from);
-		for (const index of bus.toIndices) {
-			if (buttons.has(index)) continue;
+		for (const index of new Set([...bus.fromIndices, ...bus.toIndices])) {
 			const button = this.channelHeaderButton(index, channelPositions, separatorMargin);
 			if (!button) return;
 			buttons.set(index, button);
@@ -960,7 +976,7 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 		}
 		const arrowXs = bus.arrow
 			? bus.toIndices
-					.filter((index) => index !== bus.fromIndex)
+					.filter((index) => !bus.fromIndices.includes(index))
 					.map((index) => docks.get(index))
 					.filter((x): x is number => x !== undefined)
 			: [];
@@ -1088,10 +1104,9 @@ export class PatternEditorRenderer extends BaseCanvasRenderer {
 			}
 		}
 
-		const firstChannelX = channelPositions[0] ?? Number.POSITIVE_INFINITY;
-		const anchorSeparatorXs = globalColumns
-			.filter((column) => column.x >= firstChannelX)
-			.map((column) => column.x);
+		const anchorSeparatorXs = marks.flatMap(({ kind, pos }, index) =>
+			kind === 'global' && marks[index - 1]?.kind === 'channel' ? [xAt[pos] ?? 10] : []
+		);
 		const channelTextEnds = channelPositions.map(
 			(x, index) => xAt[channelTextEndPositions[index]] ?? x
 		);

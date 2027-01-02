@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { CHIP_TYPES } from '../../../src/lib/chips/chip-registration';
 import { getAllChips, getChipByType } from '../../../src/lib/chips/registry';
+import { chipParts } from '../../../src/lib/chips/composite/chip';
 import { getCoreChipByType } from '../../../src/lib/chips/registry-core';
 
 describe('chip registry', () => {
@@ -13,7 +14,7 @@ describe('chip registry', () => {
 	});
 
 	it('full registry can load an effect reference for every chip', () => {
-		for (const chip of getAllChips()) {
+		for (const chip of getAllChips().flatMap(chipParts)) {
 			expect(typeof chip.loadEffectReference).toBe('function');
 		}
 	});

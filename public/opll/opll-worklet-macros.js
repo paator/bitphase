@@ -1,9 +1,6 @@
-import {
-	INSTRUMENT_MACRO_NO_RELEASE,
-	resolveStoredMacros,
-	sampleStoredMacroRow
-} from '../tracker/tracker-instrument-macros.js';
-import { OPLL_VOICE_FIELDS, overrideOpllVoiceField } from './opll-voice-fields.js';
+import { YmfmMacroSampler } from '../ymfm/ymfm-macro-sampler.js';
+import { ymfmVoiceMacroFields } from '../ymfm/ymfm-voice-fields.js';
+import { OPLL_VOICE_FIELDS } from './opll-voice-fields.js';
 
 /** @type {import('../tracker/tracker-instrument-macros.js').WorkletMacroField[]} */
 export const OPLL_MACRO_FIELDS = [
@@ -15,37 +12,7 @@ export const OPLL_MACRO_FIELDS = [
 	{ id: 'brightness', kind: 'integer', min: -63, max: 63, defaultValue: 0 },
 	{ id: 'sustain', kind: 'boolean', defaultValue: false },
 	{ id: 'retrigger', kind: 'boolean', defaultValue: false },
-	...OPLL_VOICE_FIELDS.map(({ id, max }) => ({
-		id,
-		kind: /** @type {const} */ ('integer'),
-		min: -1,
-		max,
-		defaultValue: -1
-	}))
+	...ymfmVoiceMacroFields(OPLL_VOICE_FIELDS)
 ];
 
-/**
- * @param {number[]} voice
- * @param {Record<string, any>} row
- */
-export function applyOpllVoiceMacros(voice, row) {
-	for (const field of OPLL_VOICE_FIELDS) overrideOpllVoiceField(voice, field, row[field.id]);
-}
-
-/** @type {WeakMap<object, ReturnType<typeof resolveStoredMacros>>} */
-const resolvedMacros = new WeakMap();
-
-/**
- * @param {{ macros?: unknown }} instrument
- * @param {number} tick
- * @param {number} [releaseTick]
- * @returns {Record<string, any>}
- */
-export function sampleOpllMacroRow(instrument, tick, releaseTick = INSTRUMENT_MACRO_NO_RELEASE) {
-	let macros = resolvedMacros.get(instrument);
-	if (!macros) {
-		macros = resolveStoredMacros(instrument.macros, OPLL_MACRO_FIELDS);
-		resolvedMacros.set(instrument, macros);
-	}
-	return sampleStoredMacroRow(macros, tick, OPLL_MACRO_FIELDS, releaseTick);
-}
+export const OPLL_MACROS = new YmfmMacroSampler(OPLL_MACRO_FIELDS);

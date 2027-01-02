@@ -72,8 +72,8 @@ describe('piano roll schema lanes', () => {
 			{ getEffectiveChannelLabels: () => ['A', 'B', 'C', 'D', 'E', 'F'] }
 		];
 		const channels = listPianoRollChannels(songs, [
-			{ name: 'AY-3-8910 / YM2149F', type: 'ay' },
-			{ name: 'AY-3-8910 / YM2149F', type: 'ay' },
+			{ name: 'AY-3-8910/YM2149F', type: 'ay' },
+			{ name: 'AY-3-8910/YM2149F', type: 'ay' },
 			{ name: 'SAA1099', type: 'saa' }
 		]);
 		expect(channels).toHaveLength(12);

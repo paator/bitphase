@@ -44,17 +44,9 @@ export interface PlaybackMonitorSupport {
 	setChannelDebugUpdateCallback(callback: (update: ChipPlaybackDebugUpdate) => void): void;
 }
 
-export interface ChipProcessor
-	extends SettingsSubscriber,
-		TuningTableSupport,
-		InstrumentSupport,
-		PreviewNoteSupport,
-		VirtualChannelSupport,
-		PlaybackMonitorSupport {
+export interface ChipProcessor extends PreviewNoteSupport, VirtualChannelSupport {
 	readonly chip: Chip;
-	bindChipIndex(index: number): void;
-	acceptWorkletPayload(data: unknown): void;
-	initialize(wasmBuffer: ArrayBuffer, audioNode: AudioWorkletNode): void;
+	readonly slots: readonly ProcessorSlot[];
 	play(initialSpeed?: number): void;
 	playFromRow(
 		row: number,
@@ -82,4 +74,20 @@ export interface ChipProcessor
 		pattern?: Pattern,
 		speed?: number | null
 	): void;
+}
+
+export interface SlotProcessor
+	extends ChipProcessor,
+		TuningTableSupport,
+		InstrumentSupport,
+		SettingsSubscriber,
+		PlaybackMonitorSupport {
+	bindChipIndex(index: number): void;
+	acceptWorkletPayload(data: unknown): void;
+	initialize(wasmBuffer: ArrayBuffer, audioNode: AudioWorkletNode): void;
+}
+
+export interface ProcessorSlot {
+	processor: SlotProcessor;
+	settingsScope: string;
 }

@@ -1,3 +1,4 @@
+import { SPECTRUM_INTERRUPT_OPTIONS } from '../base/interrupt-options';
 import type { ChipSchema } from '../base/schema';
 import { PT3TuneTables, generate12TETTuningTable } from '../../models/pt3/tuning-tables';
 import {
@@ -53,7 +54,7 @@ export const AY_CHIP_SCHEMA: ChipSchema = {
 		}
 	},
 	channelLabels: ['A', 'B', 'C'],
-	virtualChannelRoles: [{ id: 'timer', label: 'Timer notes', headerMark: 'Timer' }],
+	virtualChannelRoles: [{ id: 'timer', label: 'timer notes', headerMark: 'Timer' }],
 	globalColumnLabels: {
 		envelopeValue: 'Env',
 		envelopeEffect: 'Efx',
@@ -156,11 +157,7 @@ export const AY_CHIP_SCHEMA: ChipSchema = {
 			key: 'interruptFrequency',
 			label: 'Interrupt Frequency',
 			type: 'select',
-			options: [
-				{ label: 'Pentagon (48.828 Hz)', value: 48.828 },
-				{ label: 'PAL (50 Hz)', value: 50 },
-				{ label: 'NTSC (60 Hz)', value: 60 }
-			],
+			options: SPECTRUM_INTERRUPT_OPTIONS,
 			defaultValue: 50,
 			min: 1,
 			max: 1000,

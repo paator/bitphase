@@ -165,6 +165,6 @@ describe('PT3 with three AYs', () => {
 		expect([projectStore.loopPointId, projectStore.getInitialSpeed()]).toEqual([1, 7]);
 		expect(projectStore.instruments).toHaveLength(31);
 		expect((await load(encodePt3(projectStore.getCurrentProject()))).songs).toHaveLength(1);
-		expect(projectStore.canAddSong('ay')).toBe(true);
+		expect(projectStore.canAddSong({ chipType: 'ay' })).toBe(true);
 	});
 });

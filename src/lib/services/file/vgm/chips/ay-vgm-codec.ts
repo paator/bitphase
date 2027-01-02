@@ -89,11 +89,13 @@ function advanceAyDigiSamples(
 	}
 }
 
+type AyRegisterAppend = (commands: number[], register: number, value: number) => void;
+
 function applyAyRegisterDiffs(
 	commands: number[],
 	previous: number[],
 	registers: number[],
-	chipIndex: VgmChipIndex,
+	append: AyRegisterAppend,
 	skipRegisters: Set<number>
 ): void {
 	const length = Math.min(previous.length, registers.length);
@@ -102,7 +104,7 @@ function applyAyRegisterDiffs(
 			continue;
 		}
 		if (previous[i] !== registers[i]) {
-			appendAyWrite(commands, i, registers[i]!, chipIndex);
+			append(commands, i, registers[i]!);
 			previous[i] = registers[i]!;
 		}
 	}
@@ -112,12 +114,12 @@ function applyAyTimedWrite(
 	commands: number[],
 	previous: number[],
 	write: AyTimedWrite,
-	chipIndex: VgmChipIndex
+	append: AyRegisterAppend
 ): void {
 	if (previous[write.register] === write.value) {
 		return;
 	}
-	appendAyWrite(commands, write.register, write.value, chipIndex);
+	append(commands, write.register, write.value);
 	previous[write.register] = write.value;
 }
 
@@ -125,7 +127,10 @@ class AyVgmStream implements VgmChipStream {
 	private readonly previous: number[][];
 	private readonly timers: AyTimerRuntime[];
 
-	constructor(private readonly captures: readonly SongCaptureResult[]) {
+	constructor(
+		private readonly captures: readonly SongCaptureResult[],
+		private readonly appends: readonly AyRegisterAppend[]
+	) {
 		this.previous = captures.map(() => new Array(AY_VGM_REGISTER_COUNT).fill(-1));
 		this.timers = captures.map(() => createAyTimerRuntime());
 	}
@@ -135,14 +140,14 @@ class AyVgmStream implements VgmChipStream {
 		this.captures.forEach((capture, index) => {
 			const frame = capture.frames[frameIndex];
 			if (!frame) return;
-			const chip = toVgmChipIndex(index);
+			const append = this.appends[index]!;
 			const previous = this.previous[index]!;
 			const skipRegisters = collectOwnedAyRegisters(frame);
 			events.push({
 				sample: frameStart,
 				priority: VGM_FRAME_PRIORITY,
 				write: (commands) =>
-					applyAyRegisterDiffs(commands, previous, frame.registers, chip, skipRegisters)
+					applyAyRegisterDiffs(commands, previous, frame.registers, append, skipRegisters)
 			});
 			const timedWrites = [
 				...expandAyFrameTimerWrites(
@@ -165,7 +170,7 @@ class AyVgmStream implements VgmChipStream {
 				events.push({
 					sample: timed.sample,
 					priority: VGM_TIMED_PRIORITY,
-					write: (commands) => applyAyTimedWrite(commands, previous, timed, chip)
+					write: (commands) => applyAyTimedWrite(commands, previous, timed, append)
 				});
 			}
 		});
@@ -179,7 +184,7 @@ export class AyVgmCodec extends PatternFollowingVgmCodec<
 	AyCaptureState
 > {
 	readonly chipType = 'ay';
-	readonly systemName = 'AY-3-8910';
+	readonly systemName: string = 'AY-3-8910';
 
 	protected hardwareChannelCount(): number {
 		return TONE_CHANNELS;
@@ -312,10 +317,27 @@ export class AyVgmCodec extends PatternFollowingVgmCodec<
 	}
 
 	createStream(captures: readonly SongCaptureResult[]): VgmChipStream {
-		return new AyVgmStream(captures);
+		const appends = captures.map((_, index): AyRegisterAppend => {
+			const chipIndex = toVgmChipIndex(index);
+			return (commands, register, value) =>
+				this.appendWrite(commands, register, value, chipIndex);
+		});
+		return new AyVgmStream(captures, appends);
 	}
 
-	headerChip(captures: readonly SongCaptureResult[], songs: readonly Song[]): VgmHeaderChip {
+	protected appendWrite(
+		commands: number[],
+		register: number,
+		value: number,
+		chipIndex: VgmChipIndex
+	): void {
+		appendAyWrite(commands, register, value, chipIndex);
+	}
+
+	headerChip(
+		captures: readonly SongCaptureResult[],
+		songs: readonly Song[]
+	): VgmHeaderChip | null {
 		const firstSong = songs[0];
 		return {
 			clockOffset: VGM_HEADER_AY8910_CLOCK,

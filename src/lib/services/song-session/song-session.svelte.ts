@@ -6,7 +6,7 @@ import type { Pattern } from '../../models/song';
 import { editorStateStore } from '../../stores/editor-state.svelte';
 import { playbackStore } from '../../stores/playback.svelte';
 import { projectStore } from '../../stores/project.svelte';
-import { combinedOctaveRange } from '../../utils/note-utils';
+import { combinedOctaveRange } from '../../utils/octave-range';
 import { itemsForSong } from '../../utils/song-bank';
 import type { AudioService } from '../audio/audio-service';
 import { findLastSpeedCommand } from '../audio/playback-speed';
@@ -29,6 +29,7 @@ import {
 	alignSequencePosition,
 	type SequencePosition
 } from '../playback/sequence-clock';
+import { sendSoundSetup } from './sound-setup';
 import { hardwareChannelLabels } from './hardware-channels';
 import { PlaybackFollower } from './playback-follower';
 
@@ -100,7 +101,7 @@ export class SongSession {
 
 		$effect(() => {
 			const songs = this.chipProcessors.map((_, index) => projectStore.songs[index]);
-			for (const song of songs) void song?.tuningTable;
+			for (const song of songs) void song?.setups.map(({ tuningTable }) => tuningTable);
 			untrack(() => {
 				if (this.audio.playing) return;
 				this.chipProcessors.forEach((processor, index) => {
@@ -375,11 +376,7 @@ export class SongSession {
 			hardwareChannelLabels(this.chipProcessors, songIndex).length,
 			song.virtualChannelRoles ?? {}
 		);
-		processor.sendInitTables(itemsForSong(projectStore.tables, songIndex));
-		processor.sendInitTuningTable(song.tuningTable);
-		processor.sendInitInstruments(
-			filterInstrumentsForChip(projectStore.instruments, processor.chip.type, songIndex)
-		);
+		sendSoundSetup(processor, songIndex);
 	}
 
 	private prepareChips(patternOnly: boolean): void {

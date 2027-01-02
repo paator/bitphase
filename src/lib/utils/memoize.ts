@@ -44,3 +44,8 @@ export class Cache<K, V> {
 		}
 	}
 }
+
+export function lazy<T extends object>(create: () => T): () => T {
+	let value: T | undefined;
+	return () => (value ??= create());
+}

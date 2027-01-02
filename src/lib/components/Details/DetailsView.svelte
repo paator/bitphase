@@ -1,18 +1,23 @@
 <script lang="ts">
 	import SettingSwitch from './SettingSwitch.svelte';
-	import type { ChipProcessor } from '../../chips/base/processor';
-	import type { ChipSetting } from '../../chips/base/schema';
+	import type {
+		ChipSchema,
+		ChipSetting,
+		ChipSettingSideEffect
+	} from '../../chips/base/schema';
 	import {
 		buildChipSettingsContext,
 		collectSettingSideEffects,
 		resolveChipSettingDisplayValue,
 		settingConditionMet
 	} from '../../chips/base/chip-settings';
+	import { linkedSettingUpdates } from '../../chips/composite/linked-settings';
 	import { PT3_MODE_SETTING } from '../../chips/ay/song-settings';
+	import { groupBySettingsScope, type SettingsGroup } from '../../models/settings-scope';
 	import type { Song } from '../../models/song';
 	import { PROJECT_FIELDS } from '../../models/project-fields';
 	import { normalizeInitialSpeed } from '../../models/project';
-	import { getChipByType } from '../../chips/registry';
+	import { getChipByScope } from '../../chips/registry';
 	import Card from '../Card/Card.svelte';
 	import CardElement from '../Card/CardElement.svelte';
 	import AdvancedModuleSettingsModal from '../Modal/AdvancedModuleSettingsModal.svelte';
@@ -37,10 +42,8 @@
 	import { findZeroDelaySlides } from '../../services/pattern/zero-delay-slides';
 
 	let {
-		chipProcessors,
 		onChipSettingsApplied
 	}: {
-		chipProcessors: ChipProcessor[];
 		onChipSettingsApplied?: () => void;
 	} = $props();
 
@@ -49,44 +52,19 @@
 
 	const services: { audioService: AudioService } = getContext('container');
 
-	const songsByChipType = $derived.by(() => {
-		const grouped = new Map<string, Song[]>();
-		for (const song of songs) {
-			if (!song.chipType) continue;
-			if (!grouped.has(song.chipType)) {
-				grouped.set(song.chipType, []);
-			}
-			grouped.get(song.chipType)!.push(song);
-		}
-		return Array.from(grouped.entries())
-			.map(([chipType, songList]) => {
-				const chip = getChipByType(chipType);
-				return {
-					chipType,
-					songs: songList,
-					chip,
-					count: songList.length
-				};
-			})
-			.filter((group) => group.chip !== null);
-	});
+	type ChipSettingsGroup = SettingsGroup & { name: string; schema: ChipSchema };
 
-	const chipsByType = $derived.by(() => {
-		const grouped = new Map<string, ChipProcessor[]>();
-		for (const processor of chipProcessors) {
-			const type = processor.chip.type;
-			if (!grouped.has(type)) {
-				grouped.set(type, []);
-			}
-			grouped.get(type)!.push(processor);
-		}
-		return Array.from(grouped.entries()).map(([type, processors]) => ({
-			type,
-			processors,
-			chip: processors[0].chip,
-			count: processors.length
-		}));
-	});
+	const settingsGroups = $derived(
+		groupBySettingsScope(songs).flatMap((group): ChipSettingsGroup[] => {
+			const chip = getChipByScope(group.scope);
+			return chip ? [{ ...group, name: chip.name, schema: chip.schema }] : [];
+		})
+	);
+	const groupSchemas = $derived(settingsGroups.map(({ schema }) => schema));
+
+	function audioSettingsFor({ scope }: ChipSettingsGroup) {
+		return services.audioService.chipSettings.forScope(scope);
+	}
 
 	const findProjectField = (key: string) => PROJECT_FIELDS.find((field) => field.key === key)!;
 	const initialSpeedSetting = findProjectField('initialSpeed');
@@ -98,8 +76,8 @@
 				!(projectStore.pt3Mode && setting.key === 'tempo') &&
 				!(projectStore.independentOrders && perSongKeys.includes(setting.key))
 		),
-		...chipsByType.flatMap(
-			(group) => group.chip.schema.settings?.filter((s) => s.group === 'project') || []
+		...groupSchemas.flatMap(
+			({ settings }) => settings?.filter((s) => s.group === 'project') || []
 		)
 	]);
 
@@ -147,12 +125,13 @@
 			...projectStore.settings,
 			[key]: settingsHistorySnapshot[key]
 		};
-		const normalized = setting.type === 'number' ? normalizeProjectNumber(value, setting) : value;
+		const normalized =
+			setting.type === 'number' ? normalizeProjectNumber(value, setting) : value;
 		const writesSong = key !== 'initialSpeed' && key !== 'tempo';
 		const beforeSongs = writesSong ? projectStore.cloneForHistory(projectStore.songs) : null;
 		if (writesSong) {
 			for (const song of songs) {
-				(song as unknown as Record<string, unknown>)[key] = normalized;
+				song.shareSetting(key, normalized);
 			}
 			projectStore.touchSongs();
 		}
@@ -173,8 +152,8 @@
 			diffs
 		);
 		if (setting.notifyAudioService) {
-			for (const group of chipsByType) {
-				services.audioService.chipSettings.forChip(group.type).set(key, normalized);
+			for (const group of settingsGroups) {
+				audioSettingsFor(group).set(key, normalized);
 			}
 		}
 	}
@@ -207,24 +186,18 @@
 		);
 	}
 
-	function resolveAndPushTuningTable(chipType: string) {
-		const chip = getChipByType(chipType);
-		if (!chip?.schema.resolveTuningTable) return;
-		const songsOfType = songs.filter((s) => s.chipType === chipType);
-		if (songsOfType.length === 0) return;
-		const song = songsOfType[0];
-		const record = song as unknown as Record<string, unknown>;
-		const table = chip.schema.resolveTuningTable(record);
-		for (const s of songsOfType) {
-			s.tuningTable = table;
+	function resolveAndPushTuningTable(group: ChipSettingsGroup) {
+		const { schema, setups } = group;
+		if (!schema.resolveTuningTable) return;
+		const table = schema.resolveTuningTable(setups[0]!.settingValues());
+		for (const setup of setups) {
+			setup.tuningTable = table;
 		}
-		services.audioService.chipSettings.forChip(chipType).set('tuningTable', [...table]);
+		audioSettingsFor(group).set('tuningTable', [...table]);
 	}
 
-	function getChipSettingValue(chipType: string, key: string): unknown {
-		const songsOfType = songs.filter((s) => s.chipType === chipType);
-		if (songsOfType.length === 0) return undefined;
-		return (songsOfType[0] as unknown as Record<string, unknown>)[key];
+	function getChipSettingValue(group: ChipSettingsGroup, key: string): unknown {
+		return group.setups[0]!.getSetting(key);
 	}
 
 	function sanitizeChipSettingValue(setting: ChipSetting, value: unknown): unknown {
@@ -257,15 +230,15 @@
 	}
 
 	function buildChipContext(
-		chipType: string,
+		group: ChipSettingsGroup,
 		chipSettings: ChipSetting[]
 	): Record<string, unknown> {
 		const values: Record<string, unknown> = {};
 		for (const setting of chipSettings) {
 			values[setting.key] = sanitizeChipSettingValue(
 				setting,
-				chipSettingOverrides[chipType]?.[setting.key] ??
-					getChipSettingValue(chipType, setting.key) ??
+				chipSettingOverrides[group.scope]?.[setting.key] ??
+					getChipSettingValue(group, setting.key) ??
 					setting.defaultValue
 			);
 		}
@@ -273,31 +246,31 @@
 	}
 
 	function getChipSettingDisplayValue(
-		chipType: string,
+		group: ChipSettingsGroup,
 		setting: ChipSetting,
 		context: Record<string, unknown>
 	): unknown {
 		const baseValue = sanitizeChipSettingValue(
 			setting,
-			chipSettingOverrides[chipType]?.[setting.key] ??
-				getChipSettingValue(chipType, setting.key) ??
+			chipSettingOverrides[group.scope]?.[setting.key] ??
+				getChipSettingValue(group, setting.key) ??
 				setting.defaultValue
 		);
 		return resolveChipSettingDisplayValue(setting, baseValue, context);
 	}
 
 	function applyChipSettingValues(
-		chipType: string,
+		group: ChipSettingsGroup,
 		updates: Record<string, unknown>,
 		chipSettings: ChipSetting[]
 	) {
-		const songsOfType = songs.filter((s) => s.chipType === chipType);
+		const audioSettings = audioSettingsFor(group);
 		for (const [updateKey, updateValue] of Object.entries(updates)) {
-			const currentValue = getChipSettingValue(chipType, updateKey);
-			const audioValue = services.audioService.chipSettings.forChip(chipType).get(updateKey);
+			const currentValue = getChipSettingValue(group, updateKey);
+			const audioValue = audioSettings.get(updateKey);
 			const updateSetting = chipSettings.find((s) => s.key === updateKey);
-			const needsSongUpdate = songsOfType.some(
-				(song) => (song as unknown as Record<string, unknown>)[updateKey] !== updateValue
+			const needsSongUpdate = group.setups.some(
+				(setup) => setup.getSetting(updateKey) !== updateValue
 			);
 			const needsAudioUpdate =
 				updateSetting?.notifyAudioService &&
@@ -305,17 +278,44 @@
 			if (!needsSongUpdate && !needsAudioUpdate) continue;
 
 			if (needsSongUpdate) {
-				for (const song of songsOfType) {
-					(song as unknown as Record<string, unknown>)[updateKey] = updateValue;
+				for (const setup of group.setups) {
+					setup.setSetting(updateKey, updateValue);
 				}
-				chipSettingOverrides[chipType] = {
-					...(chipSettingOverrides[chipType] ?? {}),
+				chipSettingOverrides[group.scope] = {
+					...(chipSettingOverrides[group.scope] ?? {}),
 					[updateKey]: updateValue
 				};
 			}
 			if (needsAudioUpdate) {
-				services.audioService.chipSettings.forChip(chipType).set(updateKey, updateValue);
+				audioSettings.set(updateKey, updateValue);
 			}
+		}
+	}
+
+	function applyFollowingSettings(
+		group: ChipSettingsGroup,
+		updates: readonly ChipSettingSideEffect[]
+	): void {
+		if (updates.length === 0) return;
+		const { settings = [], tuningTableSettingKeys } = group.schema;
+		applyChipSettingValues(
+			group,
+			Object.fromEntries(updates.map(({ key, value }) => [key, value])),
+			settings.filter((setting) => setting.group === 'chip')
+		);
+		if (updates.some(({ key }) => tuningTableSettingKeys?.includes(key))) {
+			resolveAndPushTuningTable(group);
+			onChipSettingsApplied?.();
+		}
+	}
+
+	function applyLinkedSettings(group: ChipSettingsGroup, key: string, value: unknown): void {
+		const source = group.setups[0]!;
+		const song = songs.find(({ setups }) => setups.includes(source));
+		if (!song) return;
+		for (const { setup, ...update } of linkedSettingUpdates(song, source, key, value)) {
+			const linkedGroup = settingsGroups.find(({ setups }) => setups.includes(setup));
+			if (linkedGroup) applyFollowingSettings(linkedGroup, [update]);
 		}
 	}
 
@@ -362,7 +362,10 @@
 		if (confirmed !== true || !projectStore.setPt3Mode(enabled)) rejectedChipSetting++;
 	}
 
-	async function changeEnvelopePitchDithering(enabled: boolean): Promise<void> {
+	async function changeEnvelopePitchDithering(
+		group: ChipSettingsGroup,
+		enabled: boolean
+	): Promise<void> {
 		if (!enabled) {
 			const confirmed = await open(ConfirmModal, {
 				title: 'Turn off envelope pitch dithering?',
@@ -376,22 +379,21 @@
 			}
 			services.audioService.stop();
 		}
-		projectStore.setEnvelopePitchDithering(enabled);
-		services.audioService.chipSettings.forChip('ay').set('envelopePitchDithering', enabled);
+		projectStore.setEnvelopePitchDithering(group.scope, enabled);
+		audioSettingsFor(group).set('envelopePitchDithering', enabled);
 	}
 
 	async function changeChannelLayout(
-		chipType: string,
+		group: ChipSettingsGroup,
 		key: string,
 		value: unknown,
 		label: string
 	): Promise<void> {
-		const schema = getChipByType(chipType)!.schema;
 		const losses = songs
 			.map((song, index) => ({ song, patterns: projectStore.patterns[index] ?? [] }))
-			.filter(({ song }) => song.chipType === chipType)
+			.filter(({ song }) => group.setups.includes(song))
 			.map(({ song, patterns }) =>
-				planChannelLayoutChange(song, patterns, schema, key, value)
+				planChannelLayoutChange(song, patterns, group.schema, key, value)
 			)
 			.filter((change) => change.losesContent);
 		if (losses.length > 0) {
@@ -405,27 +407,26 @@
 			}
 		}
 		services.audioService.stop();
-		projectStore.changeChannelLayout(chipType, key, value, label);
+		projectStore.changeChannelLayout(group.scope, key, value, label);
 	}
 
 	function handleChipSettingChange(
-		chipType: string,
+		group: ChipSettingsGroup,
 		key: string,
 		value: unknown,
 		setting: ChipSetting
 	) {
+		const { schema, chipType, scope } = group;
 		if (chipType === 'ay' && key === 'envelopePitchDithering') {
-			void changeEnvelopePitchDithering(value === true);
+			void changeEnvelopePitchDithering(group, value === true);
 			return;
 		}
 		if (key === PT3_MODE_SETTING) {
 			void changePt3Mode(value === true);
 			return;
 		}
-		const chipSchema = getChipByType(chipType)?.schema;
-		const firstSong = songs.find((song) => song.chipType === chipType);
-		if (chipSchema && firstSong && settingChangesChannels(chipSchema, firstSong, key, value)) {
-			void changeChannelLayout(chipType, key, value, setting.label);
+		if (settingChangesChannels(schema, group.setups[0]!, key, value)) {
+			void changeChannelLayout(group, key, value, setting.label);
 			return;
 		}
 		const beforeSongs = projectStore.cloneForHistory(projectStore.songs);
@@ -433,31 +434,28 @@
 		const normalized = sanitizeChipSettingValue(setting, value);
 		const sharesInterruptFrequency =
 			key === 'interruptFrequency' && typeof normalized === 'number';
-		const songsOfType = sharesInterruptFrequency
-			? songs
-			: songs.filter((s) => s.chipType === chipType);
 		if (sharesInterruptFrequency) {
 			ProjectService.shareInterruptFrequency(songs, normalized);
 			projectStore.settings.interruptFrequency = normalized;
 			projectStore.touchSongs();
 		} else {
-			for (const song of songsOfType) {
-				(song as unknown as Record<string, unknown>)[key] = normalized;
+			for (const setup of group.setups) {
+				setup.setSetting(key, normalized);
 			}
 			projectStore.touchSongs();
 		}
 		if (sharesInterruptFrequency) {
 			const nextOverrides = { ...chipSettingOverrides };
-			for (const group of songsByChipType) {
-				nextOverrides[group.chipType] = {
-					...(nextOverrides[group.chipType] ?? {}),
+			for (const { scope } of settingsGroups) {
+				nextOverrides[scope] = {
+					...(nextOverrides[scope] ?? {}),
 					interruptFrequency: normalized
 				};
 			}
 			chipSettingOverrides = nextOverrides;
 		} else {
-			chipSettingOverrides[chipType] = {
-				...(chipSettingOverrides[chipType] ?? {}),
+			chipSettingOverrides[scope] = {
+				...(chipSettingOverrides[scope] ?? {}),
 				[key]: normalized
 			};
 		}
@@ -465,41 +463,22 @@
 			projectContextState[key] = Number(normalized);
 		}
 
-		const chip = getChipByType(chipType);
-		const chipSettings = chip?.schema.settings?.filter((s) => s.group === 'chip') ?? [];
-		if (chip?.schema.tuningTableSettingKeys?.includes(key)) {
-			resolveAndPushTuningTable(chipType);
+		const chipSettings = schema.settings?.filter((s) => s.group === 'chip') ?? [];
+		if (schema.tuningTableSettingKeys?.includes(key)) {
+			resolveAndPushTuningTable(group);
 			onChipSettingsApplied?.();
 		}
 
 		if (setting.notifyAudioService) {
-			const processorGroups = sharesInterruptFrequency
-				? chipsByType
-				: chipsByType.filter((group) => group.type === chipType);
-			for (const group of processorGroups) {
-				services.audioService.chipSettings.forChip(group.type).set(key, normalized);
+			for (const target of sharesInterruptFrequency ? settingsGroups : [group]) {
+				audioSettingsFor(target).set(key, normalized);
 			}
 
-			if (chip) {
-				const context = buildChipContext(chipType, chipSettings);
-				const sideEffects = collectSettingSideEffects(chip.schema, key, normalized, context);
-				if (sideEffects.length > 0) {
-					applyChipSettingValues(
-						chipType,
-						Object.fromEntries(sideEffects.map((effect) => [effect.key, effect.value])),
-						chipSettings
-					);
-					if (
-						sideEffects.some((effect) =>
-							chip.schema.tuningTableSettingKeys?.includes(effect.key)
-						)
-					) {
-						resolveAndPushTuningTable(chipType);
-						onChipSettingsApplied?.();
-					}
-				}
-			}
+			const context = buildChipContext(group, chipSettings);
+			const sideEffects = collectSettingSideEffects(schema, key, normalized, context);
+			applyFollowingSettings(group, sideEffects);
 		}
+		applyLinkedSettings(group, key, normalized);
 		const diffs = [projectStore.createSetDiff(['songs'], beforeSongs, projectStore.songs)];
 		if (sharesInterruptFrequency) {
 			diffs.push(
@@ -519,10 +498,7 @@
 	}
 
 	$effect(() => {
-		songsByChipType.forEach((group) => {
-			if (!group.chip?.schema.resolveTuningTable) return;
-			resolveAndPushTuningTable(group.chipType);
-		});
+		settingsGroups.forEach(resolveAndPushTuningTable);
 	});
 </script>
 
@@ -584,7 +560,10 @@
 									: undefined}
 								context={projectContext}
 								hintOverride={setting.computedHint
-									? setting.computedHint(projectStore.settings[setting.key], projectContext)
+									? setting.computedHint(
+											projectStore.settings[setting.key],
+											projectContext
+										)
 									: undefined}
 								onChange={handleSettingChange} />
 						{/key}
@@ -594,72 +573,64 @@
 		</div>
 	</Card>
 
-	{#each songsByChipType as group (group.chipType)}
-		{#if group.chip}
-			{@const chipSettings =
-				group.chip.schema.settings?.filter((s) => s.group === 'chip') || []}
-			{#if chipSettings.length > 0}
-				<Card
-					title="{group.chip.name} Module Settings{group.count > 1
-						? ` (${group.count} songs)`
-						: ''}"
-					icon={IconCarbonChip}
-					class="flex w-full flex-col gap-2 p-3">
-					<div class="phone:items-end flex flex-wrap gap-2">
-						{#each chipSettings as setting (setting.key)}
-							{#if setting.startNewRow}
-								<div class="h-0 min-h-0 w-full basis-full" aria-hidden="true">
+	{#each settingsGroups as group (group.scope)}
+		{@const chipSettings = group.schema.settings?.filter((s) => s.group === 'chip') || []}
+		{#if chipSettings.length > 0}
+			<Card
+				title="{group.name} Module Settings{group.setups.length > 1
+					? ` (${group.setups.length} chips)`
+					: ''}"
+				icon={IconCarbonChip}
+				class="flex w-full flex-col gap-2 p-3">
+				<div class="phone:items-end flex flex-wrap gap-2">
+					{#each chipSettings as setting (setting.key)}
+						{#if setting.startNewRow}
+							<div class="h-0 min-h-0 w-full basis-full" aria-hidden="true"></div>
+						{/if}
+						{@const context = buildChipContext(group, chipSettings)}
+						{@const currentValue = getChipSettingDisplayValue(group, setting, context)}
+						{#if !setting.hidden && settingConditionMet(setting.showWhen, context)}
+							{#if group.chipType === 'ay' && setting.type === 'toggle' && typeof setting.defaultValue === 'boolean'}
+								<SettingSwitch
+									label={setting.label}
+									checked={currentValue === true}
+									onChange={(value) =>
+										handleChipSettingChange(
+											group,
+											setting.key,
+											value,
+											setting
+										)} />
+							{:else}
+								<div
+									class={setting.fullWidth
+										? 'w-full basis-full'
+										: setting.type === 'toggle'
+											? ''
+											: setting.type === 'select'
+												? 'phone:min-w-56 flex-1'
+												: 'phone:min-w-32 flex-1'}>
+									<CardElement label={setting.label}>
+										{#key [songs, rejectedChipSetting]}
+											<DynamicField
+												{setting}
+												value={currentValue}
+												{context}
+												onChange={(key, value, s) => {
+													handleChipSettingChange(group, key, value, s);
+												}} />
+										{/key}
+									</CardElement>
 								</div>
 							{/if}
-							{@const context = buildChipContext(group.chipType, chipSettings)}
-							{@const currentValue = getChipSettingDisplayValue(
-								group.chipType,
-								setting,
-								context
-							)}
-							{#if settingConditionMet(setting.showWhen, context)}
-								{#if group.chipType === 'ay' && setting.type === 'toggle' && typeof setting.defaultValue === 'boolean'}
-									<SettingSwitch
-										label={setting.label}
-										checked={currentValue === true}
-										onChange={(value) =>
-											handleChipSettingChange(group.chipType, setting.key, value, setting)} />
-								{:else}
-									<div
-										class={setting.fullWidth
-											? 'w-full basis-full'
-											: setting.type === 'toggle'
-												? ''
-												: setting.type === 'select'
-													? 'phone:min-w-56 flex-1'
-													: 'phone:min-w-32 flex-1'}>
-										<CardElement label={setting.label}>
-											{#key [songs, rejectedChipSetting]}
-												<DynamicField
-													{setting}
-													value={currentValue}
-													{context}
-													onChange={(key, value, s) => {
-														handleChipSettingChange(
-															group.chipType,
-															key,
-															value,
-															s
-														);
-													}} />
-											{/key}
-										</CardElement>
-									</div>
-								{/if}
-							{/if}
-						{/each}
-					</div>
-				</Card>
-			{/if}
+						{/if}
+					{/each}
+				</div>
+			</Card>
 		{/if}
 	{/each}
 
-	{#if chipsByType.length === 0 || chipsByType.every((g) => (g.chip.schema.settings?.filter((s) => s.group === 'chip') || []).length === 0)}
+	{#if groupSchemas.every(({ settings }) => !settings?.some((s) => s.group === 'chip'))}
 		{#if projectSettings.length === PROJECT_FIELDS.length}
 			<div class="flex h-full items-center justify-center">
 				<p class="text-sm text-[var(--color-app-text-muted)]">

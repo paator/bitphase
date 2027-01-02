@@ -6,8 +6,11 @@
 	import { ModalPanel } from '../ModalPanel';
 	import TextArea from '../TextArea/TextArea.svelte';
 	import type { Project } from '../../models/project';
+	import { splitChipParts } from '../../services/file/split-chip-parts';
 	import type { Song } from '../../models/song';
 	import { DEFAULT_CHIP_TYPE } from '../../chips/chip-registration';
+	import { OPN_DEFAULT_CLOCK } from '../../chips/opn/schema';
+	import { YM2203_FM_SCOPE } from '../../chips/ym2203/schema';
 	import { AY_FORMAT_CHIP_TYPE } from '../../services/file/ay/ay-export-utils';
 	import {
 		SPECTRUM_BORDER_COLORS,
@@ -17,43 +20,64 @@
 		type TapExportSettings,
 		type TapPlayerId
 	} from '../../services/file/tap/tap-settings';
+	import { TSFM_CHIP_COUNT } from '../../services/file/tap/tsfm/capture-ym2203';
 
 	let { project, resolve } = $props<{
 		project: Project;
 		resolve?: (value?: TapExportSettings) => void;
 	}>();
 
-	let player = $state<TapPlayerId>(defaultTapExportSettings.player);
+	const chipSongs = $derived(splitChipParts(project).songs);
+	const aySongs = $derived(
+		chipSongs.filter((song: Song) => (song.chipType || DEFAULT_CHIP_TYPE) === AY_FORMAT_CHIP_TYPE)
+	);
+	const fmSongs = $derived(chipSongs.filter((song: Song) => song.settingsScope === YM2203_FM_SCOPE));
+
+	let player: TapPlayerId = $derived(fmSongs.length > 0 ? 'tsfm' : defaultTapExportSettings.player);
 	let border = $state(String(defaultTapExportSettings.border));
 	let noiseBorder = $state(false);
+	let meters = $state(defaultTapExportSettings.meters);
 	let loop = $state(true);
 	let screenName = $state('');
 	let screenBytes = $state<Uint8Array | null>(null);
 	let screenError = $state('');
 	let message = $state('');
 
-	const aySongs = $derived(
-		project.songs.filter((song: Song) => (song.chipType || DEFAULT_CHIP_TYPE) === AY_FORMAT_CHIP_TYPE)
-	);
 	const playsAtFifty = $derived(aySongs.every((song: Song) => (song.interruptFrequency ?? 50) === 50));
+	const playsInTune = $derived(
+		player !== 'tsfm' ||
+			fmSongs.every((song: Song) => (song.chipFrequency ?? OPN_DEFAULT_CLOCK) === OPN_DEFAULT_CLOCK)
+	);
 	const blockReason = $derived(
 		player === 'aymax' && aySongs.length !== 1
 			? 'AYMax plays one AY chip.'
 			: player === 'psg' && aySongs.length > 2
-				? 'A PSG tape holds at most two AY chips (Turbosound).'
-				: ''
+				? 'A PSG tape holds at most two AY chips (TurboSound).'
+				: player === 'tsfm' && fmSongs.length > TSFM_CHIP_COUNT
+					? 'A TurboSound FM tape holds at most two YM2203 chips.'
+					: ''
 	);
 
-	const playerOptions = [
+	const playerDescriptions: Record<TapPlayerId, string> = $derived({
+		tsfm: 'One or two YM2203 chips, FM and SSG, on a TurboSound FM card. SSG timer effects between frames are not included.',
+		aymax: 'AYMax plays the TAYM timer stream: SID voice, sync-buzzer, digi-drums, and wavetables. One timer effect can run at a time. One AY chip.',
+		psg:
+			aySongs.length > 1
+				? 'Both AY chips play from this tape as TurboSound. Timer effects between frames are not included.'
+				: 'The PSG player packs the 50 Hz register dump. A second AY chip plays with it as TurboSound. Timer effects between frames are not included.'
+	});
+
+	const playerOptions = $derived([
+		...(fmSongs.length > 0 ? [{ value: 'tsfm', label: 'TurboSound FM' }] : []),
 		{
 			value: 'psg',
-			label: 'PSG'
+			label: fmSongs.length > 0 ? 'PSG (without FM)' : 'PSG'
 		},
 		{
 			value: 'aymax',
-			label: 'AYMax (TAYM)'
+			label: fmSongs.length > 0 ? 'AYMax (TAYM, without FM)' : 'AYMax (TAYM)'
 		}
-	];
+	]);
 
 	const borderOptions = SPECTRUM_BORDER_COLORS.map((color) => ({
 		value: String(color.value),
@@ -88,6 +112,7 @@
 			player,
 			border: Number(border),
 			noiseBorder: player === 'aymax' && noiseBorder,
+			meters,
 			loop,
 			screen: screenBytes ? { name: screenName, bytes: screenBytes } : null,
 			message: screenBytes ? '' : message
@@ -97,24 +122,20 @@
 
 <ModalPanel title="TAP Builder" width="w-[520px]">
 	<p class="mb-4 text-xs text-[var(--color-app-text-muted)]">
-			Builds a ZX Spectrum 128K tape. The PSG player can play two AY chips together as Turbosound. AYMax plays one AY chip.
+			Builds a ZX Spectrum 128K tape. The PSG player can play two AY chips together as TurboSound. AYMax plays one AY chip. The TurboSound FM player plays YM2203 chips.
 		</p>
 
 		<FormField
 			id="tap-player"
 			label="Player"
-			description={player === 'aymax'
-				? 'AYMax plays the TAYM timer stream: SID voice, sync-buzzer, digi-drums, and wavetables. One timer effect can run at a time. One AY chip.'
-				: aySongs.length > 1
-					? 'Both AY chips play from this tape as Turbosound. Timer effects between frames are not included.'
-					: 'The PSG player packs the 50 Hz register dump. A second AY chip plays with it as Turbosound. Timer effects between frames are not included.'}>
+			description={playerDescriptions[player]}>
 			<NativeSelect id="tap-player" bind:value={player} class="w-full" options={playerOptions} />
 			{#if blockReason}
 				<p class="mt-2 text-xs text-[var(--color-app-text-secondary)]">{blockReason}</p>
 			{/if}
 		</FormField>
 
-		<FormField id="tap-border" label="Border" description="Spectrum border colour while the tune plays.">
+		<FormField id="tap-border" label="Border" description="Spectrum border color while the tune plays.">
 			<NativeSelect
 				id="tap-border"
 				bind:value={border}
@@ -127,8 +148,17 @@
 			<FormField
 				id="tap-noise"
 				label="Animated border"
-				description="AYMax can draw its noise pattern on the border instead of a solid colour.">
+				description="AYMax can draw its noise pattern on the border instead of a solid color.">
 				<Checkbox id="tap-noise" bind:checked={noiseBorder} />
+			</FormField>
+		{/if}
+
+		{#if player === 'tsfm'}
+			<FormField
+				id="tap-meters"
+				label="Level meters"
+				description="Twelve bars in the bottom left corner of the screen, one for each FM and SSG channel.">
+				<Checkbox id="tap-meters" bind:checked={meters} />
 			</FormField>
 		{/if}
 
@@ -176,6 +206,12 @@
 		{#if !playsAtFifty}
 			<p class="text-xs text-[var(--color-app-text-muted)]">
 				This song is not 50 Hz. A Spectrum 128 plays the tape at its 50 Hz interrupt, so the tempo will differ.
+			</p>
+		{/if}
+
+		{#if !playsInTune}
+			<p class="text-xs text-[var(--color-app-text-muted)]">
+				This song is not set to 3.5 MHz. A TurboSound FM card runs at 3.5 MHz, so the pitch will differ.
 			</p>
 		{/if}
 

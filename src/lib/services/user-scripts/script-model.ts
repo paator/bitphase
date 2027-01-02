@@ -1,5 +1,6 @@
 import type { ChipField, ChipSchema } from '../../chips/base/schema';
 import { isEffectFieldKey, isChannelEffectFieldKey } from '../../chips/base/channel-effect-columns';
+import { fieldMaxValue, volumeMaxForSchema } from '../../chips/base/field-range';
 import { toNumber } from '../../utils/type-guards';
 import type { ScriptChipInfo, ScriptEffect, ScriptGlobalRow, ScriptRowData } from './types';
 
@@ -27,19 +28,6 @@ const RESERVED_ROW_KEYS = new Set([
 	'effects'
 ]);
 
-export function maxForField(field: ChipField): number {
-	if (field.type === 'hex') return 16 ** field.length - 1;
-	if (field.type === 'dec') return 10 ** field.length - 1;
-	return 0;
-}
-
-export function volumeMaxForSchema(schema: ChipSchema): number {
-	const volume = schema.fields.volume;
-	if (!volume) return 15;
-	const max = maxForField(volume);
-	return max > 0 ? max : 15;
-}
-
 export function effectFieldKeys(schema: ChipSchema): string[] {
 	const keys: string[] = [];
 	for (const [key, field] of Object.entries(schema.fields)) {
@@ -51,11 +39,15 @@ export function effectFieldKeys(schema: ChipSchema): string[] {
 	return keys;
 }
 
-export function buildChipInfo(schema: ChipSchema, channelLabels: string[]): ScriptChipInfo {
+export function buildChipInfo(
+	schema: ChipSchema,
+	channelLabels: string[],
+	volumeMax = volumeMaxForSchema(schema)
+): ScriptChipInfo {
 	return {
 		type: schema.chipType,
 		channels: channelLabels,
-		volumeMax: volumeMaxForSchema(schema),
+		volumeMax,
 		fields: Object.keys(schema.fields).filter((key) => !isChannelEffectFieldKey(key)),
 		globals: Object.keys(schema.globalFields ?? {}),
 		effectFields: effectFieldKeys(schema)
@@ -169,7 +161,7 @@ function describeField(key: string, field: ChipField, schema: ChipSchema): strin
 	if (key === 'volume') return describeVolume(field, volumeMaxForSchema(schema));
 	if (key === 'instrument' || key === 'table') return 'number';
 	if (field.storesEffect || isEffectFieldKey(key, schema)) return 'nil or effect table';
-	const max = maxForField(field);
+	const max = fieldMaxValue(field);
 	if (max > 0) return `0-${max}`;
 	return field.type;
 }

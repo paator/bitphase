@@ -1,4 +1,4 @@
-import type { OctaveRange } from '../../utils/note-utils';
+import type { OctaveRange } from '../../utils/octave-range';
 import type { PianoNoteBlock } from './piano-roll-notes';
 
 export const PIANO_ROLL_RESIZE_HANDLE = 6;

@@ -1,6 +1,6 @@
 import type { Chip } from '../../../chips/types';
 import { findModuleImporter, moduleImportAccept, unknownModuleMessage } from '../module-importers';
-import { octaveRangeNoteCount } from '../../../utils/note-utils';
+import { octaveRangeNoteCount } from '../../../utils/octave-range';
 import { filePickerAccept } from '../../../utils/file-picker-accept';
 import { parseCommandDelayStyle } from '../../../models/command-delay-style';
 import {
@@ -22,6 +22,7 @@ import {
 	InstrumentRow,
 	DEFAULT_PATTERN_LENGTH
 } from '../../../models/song';
+import type { ChipSetup } from '../../../models/chip-setup';
 import { resolveSchemaForSettings, type ChipSchema } from '../../../chips/base/schema';
 import { parseInstrumentMacros } from '../../../chips/base/instrument-macros';
 import { DEFAULT_CHIP_TYPE } from '../../../chips/chip-registration';
@@ -29,13 +30,14 @@ import { schemaForChip } from '../../../chips/chip-schemas';
 import { getInstrumentSpec } from '../../../chips/instrument-registry';
 import {
 	computeEffectiveChannelLabels,
+	getTotalVirtualChannelCount,
 	normalizeVirtualChannelMap,
 	normalizeVirtualChannelRoles,
-	selectChannelsWithinVirtualLimit,
-	storedVirtualChannelTotal
+	selectChannelsWithinVirtualLimit
 } from '../../../models/virtual-channels';
 import {
 	padEffectsArray,
+	patternChannelSchema,
 	resolveChannelEffectColumnCount,
 	syncSharedEffectColumnLayout
 } from '../../../chips/base/channel-effect-columns';
@@ -156,6 +158,59 @@ function reconstructTable(data: FileRecord): Table {
 	return table;
 }
 
+function loadChipSetup(setup: ChipSetup, data: FileRecord, schema: ChipSchema | undefined): void {
+	if (
+		Array.isArray(data.tuningTable) &&
+		data.tuningTable.every((entry) => typeof entry === 'number')
+	) {
+		setup.tuningTable = data.tuningTable;
+	}
+	if (typeof data.chipType === 'string') {
+		setup.chipType = data.chipType;
+	}
+	schema?.settings
+		?.filter((s) => s.group === 'chip' && s.key)
+		.forEach((s) => {
+			setup.setSetting(s.key, data[s.key] ?? s.defaultValue);
+		});
+	if (setup.interruptFrequency === undefined) {
+		setup.interruptFrequency = 50;
+	}
+	const isTableFromSmallerOctaveRange =
+		schema?.octaveRange !== undefined &&
+		setup.tuningTable.length !== octaveRangeNoteCount(schema.octaveRange);
+	if (schema?.defaultTuningTable && !Array.isArray(data.tuningTable)) {
+		setup.tuningTable = schema.defaultTuningTable;
+	} else if (schema?.resolveTuningTable && isTableFromSmallerOctaveRange) {
+		setup.tuningTable = schema.resolveTuningTable(setup.settingValues());
+	}
+	if (schema?.defaultChipVariant !== undefined && setup.chipVariant === undefined) {
+		setup.chipVariant = schema.defaultChipVariant;
+	}
+	if (schema?.normalizeSettings) {
+		setup.applySettings(schema.normalizeSettings(setup.settingValues()));
+	}
+}
+
+function loadSongSetups(song: Song, data: FileRecord, schema: ChipSchema | undefined): void {
+	if (!song.parts) {
+		loadChipSetup(song, data, schema);
+		return;
+	}
+	song.chipType = schema?.chipType;
+	const partRecords = recordList(data.parts) ?? [];
+	for (const part of song.parts) {
+		const partData = partRecords.find(({ role }) => role === part.role) ?? {};
+		const partSchema = part.getSchema()!;
+		loadChipSetup(
+			part,
+			{ ...partData, chipType: partSchema.chipType },
+			resolveSchemaForSettings(partSchema, partData)
+		);
+	}
+	song.setInterruptFrequency(numberValue(data.interruptFrequency, 50));
+}
+
 function reconstructSong(data: FileRecord, getChip: (chipType: string) => Chip | null): Song {
 	const chip = typeof data.chipType === 'string' ? getChip(data.chipType) : null;
 	const schema = chip ? resolveSchemaForSettings(chip.schema, data) : undefined;
@@ -188,21 +243,31 @@ function reconstructSong(data: FileRecord, getChip: (chipType: string) => Chip |
 	const hwLabels =
 		schema?.channelLabels ??
 		schemaForChip(typeof data.chipType === 'string' ? data.chipType : undefined).channelLabels;
-	const virtualChannelMap = normalizeVirtualChannelMap(rawVirtualChannelMap, hwLabels.length);
+	const roles = schema?.virtualChannelRoles;
+	const virtualChannelMap = normalizeVirtualChannelMap(
+		rawVirtualChannelMap,
+		hwLabels.length,
+		roles
+	);
 	song.virtualChannelMap = virtualChannelMap;
 	song.virtualChannelRoles = normalizeVirtualChannelRoles(
 		data.virtualChannelRoles,
 		virtualChannelMap,
 		hwLabels.length,
-		schema?.virtualChannelRoles?.map((role) => role.id) ?? []
+		roles
 	);
 
 	const effectiveLabels = computeEffectiveChannelLabels(hwLabels, virtualChannelMap);
-	const storedChannelCount = storedVirtualChannelTotal(hwLabels.length, rawVirtualChannelMap);
+	const storedChannelCount = getTotalVirtualChannelCount(hwLabels.length, rawVirtualChannelMap);
 
 	const patternRecords = recordList(data.patterns);
 	song.patterns = patternRecords?.map((patternData) => {
-		const pattern = reconstructPattern(patternData, schema, effectiveLabels);
+		const pattern = reconstructPattern(
+			patternData,
+			schema,
+			effectiveLabels,
+			rawVirtualChannelMap
+		);
 		if (
 			patternData.channels &&
 			pattern.channels.length === storedChannelCount &&
@@ -211,7 +276,8 @@ function reconstructSong(data: FileRecord, getChip: (chipType: string) => Chip |
 			pattern.channels = selectChannelsWithinVirtualLimit(
 				pattern.channels,
 				hwLabels.length,
-				rawVirtualChannelMap
+				rawVirtualChannelMap,
+				roles
 			);
 			for (let index = 0; index < pattern.channels.length; index++) {
 				pattern.channels[index].label =
@@ -221,37 +287,7 @@ function reconstructSong(data: FileRecord, getChip: (chipType: string) => Chip |
 		return pattern;
 	}) || [new Pattern(0, DEFAULT_PATTERN_LENGTH, schema)];
 	syncSharedEffectColumnLayout(song.patterns);
-	if (
-		Array.isArray(data.tuningTable) &&
-		data.tuningTable.every((entry) => typeof entry === 'number')
-	) {
-		song.tuningTable = data.tuningTable;
-	}
-	if (typeof data.chipType === 'string') {
-		song.chipType = data.chipType;
-	}
-	schema?.settings
-		?.filter((s) => s.group === 'chip' && s.key)
-		.forEach((s) => {
-			song.setSetting(s.key, data[s.key] ?? s.defaultValue);
-		});
-	if (song.interruptFrequency === undefined) {
-		song.interruptFrequency = 50;
-	}
-	const isTableFromSmallerOctaveRange =
-		schema?.octaveRange !== undefined &&
-		song.tuningTable.length !== octaveRangeNoteCount(schema.octaveRange);
-	if (schema?.defaultTuningTable && !Array.isArray(data.tuningTable)) {
-		song.tuningTable = schema.defaultTuningTable;
-	} else if (schema?.resolveTuningTable && isTableFromSmallerOctaveRange) {
-		song.tuningTable = schema.resolveTuningTable(song.settingValues());
-	}
-	if (schema?.defaultChipVariant !== undefined && song.chipVariant === undefined) {
-		song.chipVariant = schema.defaultChipVariant;
-	}
-	if (schema?.normalizeSettings) {
-		song.applySettings(schema.normalizeSettings(song.settingValues()));
-	}
+	loadSongSetups(song, data, schema);
 	const loadedDefaultPatternLength = data.defaultPatternLength;
 	song.defaultPatternLength =
 		typeof loadedDefaultPatternLength === 'number' &&
@@ -265,7 +301,8 @@ function reconstructSong(data: FileRecord, getChip: (chipType: string) => Chip |
 function reconstructPattern(
 	data: FileRecord,
 	schema?: ChipSchema,
-	effectiveChannelLabels?: string[]
+	effectiveChannelLabels?: string[],
+	virtualChannelMap?: Record<number, number>
 ): Pattern {
 	const length = numberValue(data.length, DEFAULT_PATTERN_LENGTH);
 	const pattern = new Pattern(numberValue(data.id, 0), length, schema, effectiveChannelLabels);
@@ -279,7 +316,7 @@ function reconstructPattern(
 			reconstructChannel(
 				channelData,
 				channelLabels[index] ?? String.fromCharCode(65 + index),
-				schema
+				schema && patternChannelSchema(schema, index, virtualChannelMap)
 			)
 		);
 	}

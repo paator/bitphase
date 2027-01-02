@@ -100,7 +100,7 @@
 			description: 'Alternates between playing and muting (6.XY / 6.TY).',
 			format: '6.XY',
 			formatWithTable: '6.TY',
-			parameter: 'Y on duration, Z off duration (0-F)',
+			parameter: 'X on duration, Y off duration (0-F)',
 			tableDescription: 'on/off durations from table each tick',
 			example: '6.24 - on duration 2, off duration 4'
 		},

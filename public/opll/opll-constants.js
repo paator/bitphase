@@ -9,10 +9,6 @@ export const OPLL_CLOCK_DIVIDER = 72;
 export const OPLL_LEVEL_MAX = 15;
 export const OPLL_MODULATOR_LEVEL_MAX = 63;
 
-export const OPLL_STEPS_PER_SEMITONE = 16;
-export const OPLL_LOWEST_OCTAVE = -5;
-export const OPLL_TUNING_A440 = 1056;
-
 export const OPLL_REGISTER_COUNT = 0x39;
 export const OPLL_REG_RHYTHM = 0x0e;
 export const OPLL_REG_FNUM = 0x10;

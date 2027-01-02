@@ -37,15 +37,25 @@ describe('preview-row-utils', () => {
 	});
 
 	it('clamps volume to 1-F', () => {
-		expect(filterVolumeInput('A', 'F')).toBe('A');
-		expect(filterVolumeInput('0', 'F')).toBe('F');
-		expect(filterVolumeInput('', 'F')).toBe('');
-		expect(clampVolumeInput('')).toBe('F');
-		expect(clampVolumeInput('0')).toBe('F');
-		expect(clampVolumeInput('c')).toBe('C');
-		expect(previewVolumeValue('')).toBe(15);
-		expect(previewVolumeValue('0')).toBe(1);
-		expect(previewVolumeValue('A')).toBe(10);
+		expect(filterVolumeInput('A', 'F', 15)).toBe('A');
+		expect(filterVolumeInput('0', 'F', 15)).toBe('F');
+		expect(filterVolumeInput('', 'F', 15)).toBe('');
+		expect(clampVolumeInput('', 15)).toBe('F');
+		expect(clampVolumeInput('0', 15)).toBe('F');
+		expect(clampVolumeInput('c', 15)).toBe('C');
+		expect(previewVolumeValue('', 15)).toBe(15);
+		expect(previewVolumeValue('0', 15)).toBe(1);
+		expect(previewVolumeValue('A', 15)).toBe(10);
+	});
+
+	it('clamps volume to 01-7F on chips with a finer volume', () => {
+		expect(filterVolumeInput('0', '7F', 127)).toBe('0');
+		expect(filterVolumeInput('40', '7F', 127)).toBe('40');
+		expect(filterVolumeInput('80', '7F', 127)).toBe('7F');
+		expect(clampVolumeInput('', 127)).toBe('7F');
+		expect(clampVolumeInput('00', 127)).toBe('7F');
+		expect(clampVolumeInput('5', 127)).toBe('05');
+		expect(previewVolumeValue('40', 127)).toBe(64);
 	});
 
 	it('plays a release tail once when the loop is a single final step', () => {

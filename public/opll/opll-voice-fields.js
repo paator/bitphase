@@ -1,4 +1,4 @@
-/** @typedef {{ id: string, byte: number, shift: number, max: number }} OpllVoiceField */
+/** @typedef {import('../ymfm/ymfm-voice-fields.js').YmfmVoiceField} OpllVoiceField */
 
 /**
  * @param {'modulator' | 'carrier'} name
@@ -25,12 +25,3 @@ export const OPLL_VOICE_FIELDS = [
 	...operatorFields('modulator', 0),
 	...operatorFields('carrier', 1)
 ];
-
-/**
- * @param {number[]} voice
- * @param {OpllVoiceField} field
- * @param {number} value
- */
-export function overrideOpllVoiceField(voice, { byte, shift, max }, value) {
-	if (value >= 0) voice[byte] = (voice[byte] & ~(max << shift)) | (value << shift);
-}

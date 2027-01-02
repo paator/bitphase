@@ -5,6 +5,7 @@ import { StringManipulation } from './string-manipulation';
 import { FieldStrategyFactory } from './field-strategies';
 import { EffectField } from './effect-field';
 import { PatternEnvelopeNoteInput } from './pattern-envelope-note-input';
+import { fieldMaxValue } from '../../../chips/base/field-range';
 import { isNoteEquivalentFieldKey } from '../../../chips/base/channel-effect-columns';
 import { editorStateStore } from '../../../stores/editor-state.svelte';
 
@@ -63,6 +64,11 @@ export class PatternFieldInput {
 		}
 
 		const strategy = FieldStrategyFactory.getStrategy('hex');
+		const parse = (text: string) =>
+			Math.min(
+				fieldMaxValue(field),
+				strategy.parse(text, field.length, field.allowZeroValue) ?? 0
+			);
 		const currentValue = PatternValueUpdates.getFieldValue(context, fieldInfo);
 		if (typeof currentValue === 'object' && currentValue !== null) return null;
 		const displayed = fieldInfo.fieldKey === 'envelopeValue' && typeof currentValue === 'number'
@@ -83,7 +89,7 @@ export class PatternFieldInput {
 					field.allowZeroValue
 				)
 			) {
-				const newValue = strategy.parse(newStr, field.length, field.allowZeroValue);
+				const newValue = parse(newStr);
 				const updatedPattern = PatternValueUpdates.updateFieldValue(
 					context,
 					fieldInfo,
@@ -93,7 +99,7 @@ export class PatternFieldInput {
 			}
 			return { updatedPattern: context.pattern, shouldMoveNext: false, didChange: false };
 		}
-		const newValue = strategy.parse(newStr, field.length, field.allowZeroValue);
+		const newValue = parse(newStr);
 
 		const updatedPattern = PatternValueUpdates.updateFieldValue(context, fieldInfo, newValue);
 		return { updatedPattern, shouldMoveNext: false };

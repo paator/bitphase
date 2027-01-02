@@ -5,10 +5,9 @@ import {
 	formatNoteFromEnum,
 	noteToTuningTableIndex,
 	parseNoteFromString,
-	DEFAULT_OCTAVE_RANGE,
-	octaveRangeNoteCount,
 	tuningTableIndexToNote
 } from '../../../utils/note-utils';
+import { DEFAULT_OCTAVE_RANGE, octaveRangeNoteCount } from '../../../utils/octave-range';
 import { formatHex, formatSymbol } from '../../../chips/base/field-formatters';
 import {
 	envelopePeriodToNote,
@@ -23,7 +22,7 @@ import {
 	isNoteEquivalentFieldKey,
 	resolveSchemaField
 } from '../../../chips/base/channel-effect-columns';
-import type { ChipSchema } from '../../../chips/base/schema';
+import type { ChipField, ChipSchema } from '../../../chips/base/schema';
 
 export interface GenericFieldUpdate {
 	row: number;
@@ -109,10 +108,16 @@ export class PatternValueUpdates {
 	static getFieldDefinition(
 		context: EditingContext,
 		fieldKey: string
-	): { key: string; type: string; length: number; allowZeroValue?: boolean } | null {
+	): Pick<ChipField, 'key' | 'type' | 'length' | 'max' | 'allowZeroValue'> | null {
 		const field = resolveSchemaField(context.schema, fieldKey);
 		return field
-			? { key: fieldKey, type: field.type, length: field.length, allowZeroValue: field.allowZeroValue }
+			? {
+					key: fieldKey,
+					type: field.type,
+					length: field.length,
+					max: field.max,
+					allowZeroValue: field.allowZeroValue
+				}
 			: null;
 	}
 
@@ -170,7 +175,8 @@ export class PatternValueUpdates {
 		delta: number,
 		fieldType: string,
 		fieldLength?: number,
-		allowZeroValue?: boolean
+		allowZeroValue?: boolean,
+		fieldMax?: number
 	): number {
 		const canDisplayZero =
 			(fieldType === 'hex' && allowZeroValue === true) ||
@@ -181,7 +187,7 @@ export class PatternValueUpdates {
 		switch (fieldType) {
 			case 'hex':
 				if (fieldLength) {
-					const maxValue = Math.pow(16, fieldLength) - 1;
+					const maxValue = fieldMax ?? Math.pow(16, fieldLength) - 1;
 					newValue = Math.max(0, Math.min(maxValue, newValue));
 				} else {
 					newValue = Math.max(0, Math.min(255, newValue));
@@ -262,7 +268,7 @@ export class PatternValueUpdates {
 		currentValue: string | number | null | Record<string, unknown>,
 		delta: number,
 		isOctaveIncrement: boolean,
-		fieldDefinition: { length?: number; allowZeroValue?: boolean } | null,
+		fieldDefinition: Partial<Pick<ChipField, 'length' | 'max' | 'allowZeroValue'>> | null,
 		tuningTable?: number[],
 		envelopeAsNote?: boolean,
 		schema?: ChipSchema
@@ -346,7 +352,8 @@ export class PatternValueUpdates {
 				delta,
 				fieldInfo.fieldType,
 				fieldDefinition?.length,
-				fieldDefinition?.allowZeroValue
+				fieldDefinition?.allowZeroValue,
+				fieldDefinition?.max
 			);
 		}
 

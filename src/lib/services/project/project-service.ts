@@ -1,12 +1,20 @@
 import { CommandDelayStyle } from '../../models/command-delay-style';
 import { Project } from '../../models/project';
+import type { ChipSetup } from '../../models/chip-setup';
+import { groupBySettingsScope, type SettingsGroup } from '../../models/settings-scope';
 import { Song } from '../../models/song';
 import type { Chip } from '../../chips/types';
 import type { AudioService } from '../audio/audio-service';
 import { applySchemaDefaults, type ChipSchema } from '../../chips/base/schema';
 import { copyChipSettings, normalizeChipSettingsRecord } from '../../chips/base/chip-settings';
-import { getChipByType } from '../../chips/registry';
+import { syncLinkedSettings } from '../../chips/composite/linked-settings';
+import { getChipByScope, getChipByType } from '../../chips/registry';
+import { groupBy } from '../../utils/group-by';
 import { DEFAULT_CHIP_TYPE } from '../../chips/chip-registration';
+
+function isSameTable(left: readonly number[], right: readonly number[]): boolean {
+	return left.length === right.length && left.every((value, index) => value === right[index]);
+}
 
 export class ProjectService {
 	constructor(private audioService: AudioService) {}
@@ -20,125 +28,98 @@ export class ProjectService {
 		return this.createNewProject();
 	}
 
-	async createNewSong(chip: Chip, existingSongs: Song[] = []): Promise<Song> {
+	async createNewSong(chip: Chip, existingSongs: readonly Song[] = []): Promise<Song> {
 		const newSong = new Song(chip.schema);
 		newSong.chipType = chip.type;
 		newSong.commandDelayStyle =
 			existingSongs[0]?.commandDelayStyle ?? CommandDelayStyle.Bitphase;
-		applySchemaDefaults(newSong, chip.schema);
-		this.applyChipDefaults(newSong, chip.schema);
+		for (const setup of newSong.setups) this.applySetupDefaults(setup, setup.getSchema()!);
 		if (existingSongs.length > 0) {
 			newSong.defaultPatternLength = existingSongs[0].defaultPatternLength;
 		}
-		this.syncFromPeerSongs(newSong, existingSongs, chip.schema);
+		for (const setup of newSong.setups) this.syncFromPeer(setup, existingSongs);
 		if (existingSongs.length > 0 && existingSongs[0].interruptFrequency > 0) {
-			newSong.interruptFrequency = existingSongs[0].interruptFrequency;
+			newSong.setInterruptFrequency(existingSongs[0].interruptFrequency);
 		}
 		await this.audioService.addChipProcessor(chip);
 		return newSong;
 	}
 
-	async restoreChipProcessorsForSongs(songs: { chipType?: string }[]): Promise<void> {
+	async restoreChipProcessorsForSongs(songs: readonly Pick<Song, 'chipType'>[]): Promise<void> {
 		this.audioService.clearChipProcessors();
-		for (const song of songs) {
+		for (const { chipType } of songs) {
 			const chip =
-				getChipByType(song.chipType || DEFAULT_CHIP_TYPE) ??
-				getChipByType(DEFAULT_CHIP_TYPE)!;
+				getChipByType(chipType || DEFAULT_CHIP_TYPE) ?? getChipByType(DEFAULT_CHIP_TYPE)!;
 			await this.audioService.addChipProcessor(chip);
 		}
 	}
 
-	private syncFromPeerSongs(targetSong: Song, existingSongs: Song[], schema: ChipSchema): void {
-		const peer = existingSongs.find((s) => s.chipType === targetSong.chipType);
+	private syncFromPeer(target: ChipSetup, existingSongs: readonly Song[]): void {
+		const peer = existingSongs
+			.flatMap(({ setups }) => setups)
+			.find(({ settingsScope }) => settingsScope === target.settingsScope);
 		if (!peer) return;
 
-		copyChipSettings(peer, targetSong, schema.settings ?? []);
-
-		targetSong.defaultPatternLength = peer.defaultPatternLength;
-		targetSong.tuningTable = [...peer.tuningTable];
+		copyChipSettings(peer, target, target.getSchema()?.settings ?? []);
+		target.tuningTable = [...peer.tuningTable];
 	}
 
-	static shareInterruptFrequency(songs: Song[], frequency: number): void {
+	static shareInterruptFrequency(songs: readonly Song[], frequency: number): void {
 		if (!(frequency > 0)) return;
-		for (const song of songs) {
-			if (song.interruptFrequency !== frequency) {
-				song.interruptFrequency = frequency;
-			}
-		}
+		for (const song of songs) song.setInterruptFrequency(frequency);
 	}
 
-	static ensureChipSettingsConsistency(songs: Song[]): void {
-		if (songs.length <= 1) return;
+	static ensureChipSettingsConsistency(songs: readonly Song[]): void {
+		if (songs.length === 0) return;
 
 		ProjectService.shareInterruptFrequency(songs, songs[0].interruptFrequency);
+		syncLinkedSettings(songs);
 
-		const grouped = new Map<string, Song[]>();
-		for (const song of songs) {
-			if (!song.chipType) continue;
-			if (!grouped.has(song.chipType)) {
-				grouped.set(song.chipType, []);
-			}
-			grouped.get(song.chipType)!.push(song);
+		for (const group of groupBySettingsScope(songs)) {
+			if (group.setups.length > 1) ProjectService.shareSettings(group);
 		}
+		ProjectService.shareDefaultPatternLength(songs);
+	}
 
-		for (const [chipType, songsOfType] of grouped) {
-			if (songsOfType.length <= 1) continue;
-
-			const chip = getChipByType(chipType);
-			if (!chip) continue;
-
-			const source = songsOfType[0];
-			const sourceRecord = source as unknown as Record<string, unknown>;
-
-			for (let i = 1; i < songsOfType.length; i++) {
-				const target = songsOfType[i];
-				const targetRecord = target as unknown as Record<string, unknown>;
-
-				if (chip.schema.settings) {
-					for (const setting of chip.schema.settings) {
-						const sourceValue = sourceRecord[setting.key];
-						if (
-							sourceValue !== undefined &&
-							targetRecord[setting.key] !== sourceValue
-						) {
-							targetRecord[setting.key] = sourceValue;
-						}
-					}
-				}
-
-				if (chip.schema.normalizeSettings) {
-					const normalized = normalizeChipSettingsRecord(chip.schema, targetRecord);
-					Object.assign(targetRecord, normalized);
-				}
-
-				if (target.defaultPatternLength !== source.defaultPatternLength) {
-					target.defaultPatternLength = source.defaultPatternLength;
-				}
-			}
-
-			if (chip.schema.resolveTuningTable) {
-				const resolvedTable = chip.schema.resolveTuningTable(sourceRecord);
-				for (const song of songsOfType) {
-					const currentTable = song.tuningTable;
-					if (
-						currentTable.length !== resolvedTable.length ||
-						currentTable.some((value, index) => value !== resolvedTable[index])
-					) {
-						song.tuningTable = resolvedTable;
-					}
-				}
+	private static shareDefaultPatternLength(songs: readonly Song[]): void {
+		for (const songsOfChip of groupBy(songs, ({ chipType }) => chipType).values()) {
+			for (const song of songsOfChip) {
+				song.defaultPatternLength = songsOfChip[0]!.defaultPatternLength;
 			}
 		}
 	}
 
-	private applyChipDefaults(song: Song, schema: ChipSchema): void {
+	private static shareSettings({ scope, setups }: SettingsGroup): void {
+		const schema = getChipByScope(scope)?.schema;
+		if (!schema) return;
+
+		const [source, ...targets] = setups as [ChipSetup, ...ChipSetup[]];
+		for (const target of targets) {
+			for (const { key } of schema.settings ?? []) {
+				const value = source.getSetting(key);
+				if (value !== undefined) target.setSetting(key, value);
+			}
+			if (schema.normalizeSettings) {
+				target.applySettings(normalizeChipSettingsRecord(schema, target.settingValues()));
+			}
+		}
+
+		if (!schema.resolveTuningTable) return;
+		const table = schema.resolveTuningTable(source.settingValues());
+		for (const setup of setups) {
+			if (!isSameTable(setup.tuningTable, table)) setup.tuningTable = table;
+		}
+	}
+
+	private applySetupDefaults(setup: ChipSetup, schema: ChipSchema): void {
+		applySchemaDefaults(setup, schema);
 		if (schema.resolveTuningTable) {
-			song.tuningTable = schema.resolveTuningTable(song.settingValues());
+			setup.tuningTable = schema.resolveTuningTable(setup.settingValues());
 		} else if (schema.defaultTuningTable) {
-			song.tuningTable = schema.defaultTuningTable;
+			setup.tuningTable = schema.defaultTuningTable;
 		}
 		if (schema.defaultChipVariant !== undefined) {
-			song.chipVariant = schema.defaultChipVariant;
+			setup.chipVariant = schema.defaultChipVariant;
 		}
 	}
 }

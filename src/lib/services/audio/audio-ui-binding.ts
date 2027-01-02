@@ -12,17 +12,17 @@ const storeHost: AudioUiHost = {
 	clearWaveform() {
 		waveformStore.clear();
 	},
-	setWaveformChannels(chipIndex, channels) {
-		waveformStore.setChannels(chipIndex, channels);
+	setWaveformChannels(slotIndex, channels) {
+		waveformStore.setChannels(slotIndex, channels);
 	},
-	setChannelLevels(chipIndex, levels) {
-		waveformStore.setChannelLevels(chipIndex, levels);
+	setChannelLevels(slotIndex, levels) {
+		waveformStore.setChannelLevels(slotIndex, levels);
 	},
-	setChipPlaybackDebug(chipIndex, state) {
-		playbackToneDebugStore.setChipPlaybackDebug(chipIndex, state);
+	setChipPlaybackDebug(slotIndex, state) {
+		playbackToneDebugStore.setChipPlaybackDebug(slotIndex, state);
 	},
-	updateChipPlaybackDebug(chipIndex, update) {
-		playbackToneDebugStore.updateChipPlaybackDebug(chipIndex, update);
+	updateChipPlaybackDebug(slotIndex, update) {
+		playbackToneDebugStore.updateChipPlaybackDebug(slotIndex, update);
 	},
 	clearPlaybackDebug() {
 		playbackToneDebugStore.clear();

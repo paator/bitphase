@@ -1,4 +1,5 @@
-import { formatPlaybackFrequencyHz, type ChipPlaybackDebugSpec } from '../base/playback-debug';
+import type { ChipPlaybackDebugSpec } from '../base/playback-debug';
+import { FM_PLAYBACK_METRICS } from '../ymfm/playback-debug';
 import { OPLL_REGISTER_COUNT } from '../../../../public/opll/opll-constants.js';
 
 const VOICE_REGISTERS = [
@@ -26,15 +27,7 @@ function registerName(register: number): string {
 const DEFAULT_REGISTERS = new Array<number>(OPLL_REGISTER_COUNT).fill(0);
 
 export const OPLL_PLAYBACK_DEBUG: ChipPlaybackDebugSpec = {
-	metrics: [
-		{
-			key: 'tone',
-			label: 'Freq',
-			icon: 'tone',
-			accentClass: 'text-[var(--color-pattern-note)]',
-			formatHz: formatPlaybackFrequencyHz
-		}
-	],
+	metrics: FM_PLAYBACK_METRICS,
 	registers: {
 		count: OPLL_REGISTER_COUNT,
 		names: DEFAULT_REGISTERS.map((_, register) => registerName(register)),

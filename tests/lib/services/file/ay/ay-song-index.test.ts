@@ -46,12 +46,12 @@ describe('AY song index', () => {
 	it('refuses PSG export when the project has no AY song', async () => {
 		const project = new Project('nes', '', [song('nes')]);
 
-		await expect(exportToPSG(project, 0)).rejects.toThrow('Project has no AY songs to export');
+		await expect(exportToPSG(project, 0)).rejects.toThrow('Project has no AY chips to export');
 	});
 
 	it('refuses SNDH export when the resolved song is not AY', async () => {
 		const project = new Project('nes', '', [song('nes'), song('saa')]);
 
-		await expect(exportToSNDH(project, 0)).rejects.toThrow('Project has no AY songs to export');
+		await expect(exportToSNDH(project, 0)).rejects.toThrow('Project has no AY chips to export');
 	});
 });

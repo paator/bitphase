@@ -1,4 +1,5 @@
 import type { Project } from '../../../models/project';
+import { songIndexPerPart, splitChipParts } from '../split-chip-parts';
 import type { Chip } from '../../../chips/types';
 import type { ChipRendererBinding, SharedTimelineExportSlot } from '../../../chips/base/renderer';
 import type { ResourceLoader } from '../../../chips/base/resource-loader';
@@ -235,7 +236,7 @@ class WavExportService {
 		}
 
 		if (isMixedChipSharedTimelineExport(sharedSlots)) {
-			onProgress?.(2, 'Rendering songs with shared project playback timeline...');
+			onProgress?.(2, 'Rendering chips with shared project playback timeline...');
 			const resolveChip = getChip ?? (await getRegistry()).getChipByType;
 			const parts = await renderMixedChipSharedTimelineSlots(
 				project,
@@ -254,7 +255,7 @@ class WavExportService {
 		if (!renderer || typeof renderShared !== 'function') {
 			return null;
 		}
-		onProgress?.(2, 'Rendering songs with shared project playback timeline...');
+		onProgress?.(2, 'Rendering chips with shared project playback timeline...');
 		const parts = await renderShared.call(renderer, project, sharedSlots, onProgress, {
 			separateChannels,
 			stereo,
@@ -341,7 +342,7 @@ class WavExportService {
 		const song = project.songs[songIndex];
 		if (!song || song.patterns.length === 0) {
 			const progress = (songIndex / totalSongs) * RENDERING_PROGRESS_MAX;
-			onProgress?.(progress, `Skipping empty song ${songIndex + 1}/${totalSongs}...`);
+			onProgress?.(progress, `Skipping empty chip ${songIndex + 1}/${totalSongs}...`);
 			throw new Error('Song is empty');
 		}
 
@@ -352,21 +353,21 @@ class WavExportService {
 
 		onProgress?.(
 			progressStart,
-			`Rendering song ${songIndex + 1}/${totalSongs} (${song.chipType || 'unknown chip'})...`
+			`Rendering chip ${songIndex + 1}/${totalSongs} (${song.chipType || 'unknown chip'})...`
 		);
 
 		const chip = await this.getChipForSong(project, songIndex, getChipOverride);
 		onProgress?.(
 			progressStart + 2,
-			`Loading ${chip.name} renderer for song ${songIndex + 1}...`
+			`Loading ${chip.name} renderer for chip ${songIndex + 1}...`
 		);
 
 		const renderer = chip.createRenderer(resourceLoader, this.chipRendererBinding(chip));
 		if (!renderer) {
-			throw new Error(`No renderer available for chip: ${chip.name} (song ${songIndex + 1})`);
+			throw new Error(`No renderer available for ${chip.name} (chip ${songIndex + 1})`);
 		}
 
-		onProgress?.(progressStart + 5, `Rendering song ${songIndex + 1}/${totalSongs}...`);
+		onProgress?.(progressStart + 5, `Rendering chip ${songIndex + 1}/${totalSongs}...`);
 
 		return renderer.render(
 			project,
@@ -374,7 +375,7 @@ class WavExportService {
 			(progress, message) => {
 				const mappedProgress =
 					progressStart + 5 + (progress / 100) * (progressEnd - progressStart - 5);
-				onProgress?.(mappedProgress, `Song ${songIndex + 1}/${totalSongs}: ${message}`);
+				onProgress?.(mappedProgress, `Chip ${songIndex + 1}/${totalSongs}: ${message}`);
 			},
 			{
 				separateChannels: separateChannels ?? false,
@@ -431,7 +432,7 @@ class WavExportService {
 	}
 
 	async export(
-		project: Project,
+		source: Project,
 		settings: WavExportSettings,
 		onProgress?: (progress: number, message: string) => void,
 		abortSignal?: AbortSignal,
@@ -439,6 +440,7 @@ class WavExportService {
 	): Promise<void> {
 		const { onOutput, resourceLoader, getChip } = options ?? {};
 		this.disableDcFilter = options?.disableDcFilter ?? false;
+		const project = splitChipParts(source);
 		onProgress?.(0, 'Preparing export...');
 
 		if (abortSignal?.aborted) {
@@ -446,7 +448,7 @@ class WavExportService {
 		}
 
 		if (project.songs.length === 0) {
-			throw new Error('Project has no songs');
+			throw new Error('Project has no chips');
 		}
 
 		const totalSongs = project.songs.length;
@@ -526,12 +528,13 @@ class WavExportService {
 
 			onProgress?.(ENCODING_PROGRESS, 'Creating ZIP archive...');
 			const zip = new JSZip();
+			const chipIndices = songIndexPerPart(source);
 			for (let i = 0; i < descriptors.length; i++) {
 				if (abortSignal?.aborted) {
 					throw new Error('Export cancelled');
 				}
 				const d = descriptors[i]!;
-				const channelFilename = `${sanitizedBase}_song${d.songIndex + 1}_${d.chipType}_${d.label}.wav`;
+				const channelFilename = `${sanitizedBase}_song${chipIndices[d.songIndex]! + 1}_${d.chipType}_${d.label}.wav`;
 				const samples =
 					settings.sampleRate === RENDERER_SAMPLE_RATE
 						? d.samples
@@ -617,7 +620,7 @@ class WavExportService {
 			throw new Error('No audio data to export');
 		}
 
-		onProgress?.(RENDERING_PROGRESS_MAX, 'Mixing songs...');
+		onProgress?.(RENDERING_PROGRESS_MAX, 'Mixing chips...');
 		const [mixedLeft, mixedRight] = mixAudioChannels(renderedSongs);
 		let outputChannels = stereo
 			? [mixedLeft, mixedRight]

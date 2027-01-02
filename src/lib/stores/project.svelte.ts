@@ -4,6 +4,7 @@ import {
 	Instrument as InstrumentModel,
 	tempoForInterruptFrequency
 } from '../models/song';
+import type { ChipSetup } from '../models/chip-setup';
 import { COMMAND_DELAY_STYLE_SETTING, CommandDelayStyle } from '../models/command-delay-style';
 import {
 	Project,
@@ -439,8 +440,8 @@ class ProjectStore {
 		return entry !== null;
 	}
 
-	private disableEnvelopePitchDithering(song: Song, patterns: Pattern[]): void {
-		song.setSetting('envelopePitchDithering', false);
+	private disableEnvelopePitchDithering(setup: ChipSetup, patterns: Pattern[]): void {
+		setup.setSetting('envelopePitchDithering', false);
 		for (const pattern of patterns) {
 			for (const row of pattern.patternRows) {
 				const value = row.envelopeValue;
@@ -452,14 +453,15 @@ class ProjectStore {
 		}
 	}
 
-	setEnvelopePitchDithering(enabled: boolean): void {
+	setEnvelopePitchDithering(settingsScope: string, enabled: boolean): void {
 		if (enabled && this.pt3Mode) return;
 		const beforeSongs = this.cloneForHistory(this.songs);
 		const beforePatterns = enabled ? this.patterns : this.cloneForHistory(this.patterns);
 		for (const [index, song] of this.songs.entries()) {
-			if (song.chipType !== 'ay') continue;
-			if (enabled) song.setSetting('envelopePitchDithering', true);
-			else this.disableEnvelopePitchDithering(song, this.patterns[index] ?? []);
+			const setup = song.setups.find((item) => item.settingsScope === settingsScope);
+			if (!setup) continue;
+			if (enabled) setup.setSetting('envelopePitchDithering', true);
+			else this.disableEnvelopePitchDithering(setup, this.patterns[index] ?? []);
 		}
 		this.patterns = [...this.patterns];
 		this.bindPatternsToSongs();
@@ -477,16 +479,21 @@ class ProjectStore {
 		);
 	}
 
-	changeChannelLayout(chipType: string, key: string, value: unknown, label: string): void {
+	changeChannelLayout(
+		settingsScope: string,
+		key: string,
+		value: unknown,
+		label: string
+	): void {
 		const beforeSongs = this.cloneForHistory(this.songs);
 		const beforePatterns = this.cloneForHistory(this.patterns);
 		const patterns = [...this.patterns];
 		for (const [index, song] of this.songs.entries()) {
-			if (song.chipType !== chipType) continue;
+			if (song.settingsScope !== settingsScope) continue;
 			const change = planChannelLayoutChange(
 				song,
 				patterns[index] ?? [],
-				schemaForChip(chipType),
+				schemaForChip(song.chipType),
 				key,
 				value
 			);
@@ -774,28 +781,27 @@ class ProjectStore {
 		}
 	}
 
-	canAddSong(chipType: string | undefined): boolean {
-		return !this.pt3Mode || (chipType === 'ay' && this.songs.length < MAX_PT3_SONGS);
+	setupForChip(chipType: string): ChipSetup | undefined {
+		return [this.songs[this.activeSongIndex], ...this.songs]
+			.flatMap((song) => song?.setups ?? [])
+			.find((setup) => setup.chipType === chipType);
+	}
+
+	canAddSong({ chipType }: Pick<Song, 'chipType'>): boolean {
+		if (!this.pt3Mode) return true;
+		return chipType === 'ay' && this.songs.length < MAX_PT3_SONGS;
 	}
 
 	addSong(song: Song): void {
-		if (!this.canAddSong(song.chipType)) return;
+		if (!this.canAddSong(song)) return;
 		undoRedoStore.clear();
 		if (this.pt3Mode) {
 			song.setSetting(PT3_MODE_SETTING, true);
 			this.disableEnvelopePitchDithering(song, song.patterns);
 		}
-		if (song.chipType === 'ay') {
-			const ay = this.songs.find((existing) => existing.chipType === 'ay');
-			if (ay) {
-				song.setSetting(
-					'envelopePitchDithering',
-					ay.getSetting('envelopePitchDithering') === true
-				);
-			}
-		}
+		this.followEnvelopePitchDithering(song);
 		if (this.songs.length > 0 && this.songs[0].interruptFrequency > 0) {
-			song.interruptFrequency = this.songs[0].interruptFrequency;
+			song.setInterruptFrequency(this.songs[0].interruptFrequency);
 		}
 		this.settings.interruptFrequency =
 			song.interruptFrequency > 0 ? song.interruptFrequency : 50;
@@ -818,7 +824,20 @@ class ProjectStore {
 			this.enableIndependentOrders();
 			this.fitPt3EffectColumns();
 		}
-		this.ensureDefaultInstrumentForChip(song.chipType);
+		for (const { chipType } of song.setups) this.ensureDefaultInstrumentForChip(chipType);
+	}
+
+	private followEnvelopePitchDithering(song: Song): void {
+		const existing = this.songs.flatMap(({ setups }) => setups);
+		for (const setup of song.setups) {
+			if (setup.chipType !== 'ay') continue;
+			const peer = existing.find(({ settingsScope }) => settingsScope === setup.settingsScope);
+			if (!peer) continue;
+			setup.setSetting(
+				'envelopePitchDithering',
+				peer.getSetting('envelopePitchDithering') === true
+			);
+		}
 	}
 
 	private ensureDefaultInstrumentForChip(chipType: string | undefined): void {

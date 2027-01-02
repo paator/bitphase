@@ -5,10 +5,9 @@ import {
 	fitNoteString,
 	HIGHEST_NOTE,
 	LOWEST_NOTE,
-	midiNoteToNoteString,
-	nearestOctave,
-	type OctaveRange
+	midiNoteToNoteString
 } from '../../../utils/note-utils';
+import { nearestOctave, type OctaveRange } from '../../../utils/octave-range';
 import type { EditingContext, FieldInfo, PatternEditingResult } from './editing-context';
 import { PatternValueUpdates } from './pattern-value-updates';
 import { editorStateStore } from '../../../stores/editor-state.svelte';

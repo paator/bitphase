@@ -1,29 +1,42 @@
 # Bitphase documentation
 
-Bitphase is a modern web chiptune tracker for creating music on retro sound chips. Compose for classic AY systems, NES, SAA1099, or YM2413 (MSX-MUSIC/FM-PAC, work in progress), and mix chips in one project. The flexible project structure lets you layer chips the way real hardware does, or invent a combination of your own.
+Bitphase is a modern chiptune tracker for creating music on retro sound chips. It runs in the browser, and as a desktop app. Compose for AY/YM, NES, SAA1099, YM2203, or YM2413/OPLL, and mix chips in one project. You can layer chips the way real hardware does, or invent a combination of your own.
 
-Open the tracker at [bitphase.app](https://bitphase.app/) or build the app yourself (see how [here](/getting-started)).
+Open the tracker at [bitphase.app](https://bitphase.app/), [install it](./getting-started.md#open-the-tracker), or [build it yourself](./getting-started.md#running-building).
 
 ## Current chip support
 
-| Chip                                                  | Status                                            |
-| ----------------------------------------------------- | ------------------------------------------------- |
-| AY-3-8910 / YM2149F (MSX, Atari ST, ZX Spectrum 128k) | Primary - full editor, playback, and export paths |
-| 2A03 / 2A07 (NES)                                     | Supported - editor, playback, import, and export  |
-| SAA1099 (SAM Coupé, CMS / Game Blaster)               | Supported - editor, playback, E-Tracker import, and VGM |
-| YM2413 (MSX-MUSIC/FM-PAC)                             | Work in progress - editor, playback, and VGM |
+| Chip                                                     | Import                      | Export                                   |
+| -------------------------------------------------------- | --------------------------- | ---------------------------------------- |
+| AY-3-8910/YM2149F (ZX Spectrum, MSX, Atari ST)           | PT3, VT2, TAYM, PSG         | WAV, PT3, PSG, TAYM, SNDH, VGM, NSF, TAP |
+| 2A03/2A07 (NES, Famicom)                                 | FamiTracker, Dn-FamiTracker | WAV, VGM, NSF                            |
+| SAA1099 (SAM Coupé, Creative Music System, Game Blaster) | E-Tracker                   | WAV, VGM                                 |
+| YM2203 (TurboSound FM, PC-88)                            | -                           | WAV, VGM, TAP                            |
+| YM2413/OPLL (MSX-MUSIC, FM-PAC, Japanese Master System)  | -                           | WAV, VGM                                 |
 
 ## What's in these docs
 
-- [Glossary](/glossary) - list of definitions of terms used throughout these documents
-- [Getting started](/getting-started) - create a project and find your way around
-- [Keyboard](/keyboard) - note entry and default shortcuts
-- [Effects](/effects) - pattern effect reference
-- [Pattern editor](/pattern-editor) - columns, editing, selection, and AY helpers
-- [Piano roll](/piano-roll) - experimental pitch grid for the same pattern data
-- [Order list](/order-list) - arrange patterns, loop marker, clone and make unique
-- [Instruments](/instruments) - NES APU macros and DPCM samples
-- [Import & export](/import-export) - open projects, import modules, WAV / PSG / TAYM / SNDH / VGM / NSF
-- [Settings](/settings) - NES song system, interrupt rate, and tuning
+Start here:
 
-AY instrument detail, appearance, keybindings, MIDI, and preview are still stubs.
+- [Glossary](./glossary.md) - the terms used in these docs
+- [Getting started](./getting-started.md) - open or install Bitphase, create a project, and find your way around
+
+Writing music:
+
+- [Pattern editor](./pattern-editor.md) - columns, editing, selection, virtual channels, and AY helpers
+- [Order list](./order-list.md) - arrange patterns, loop marker, clone and make unique
+- [Effects](./effects.md) - every pattern effect, for all chips and for each chip
+- [Keyboard](./keyboard.md) - note entry, MIDI, and default shortcuts
+- [Piano roll](./piano-roll.md) - experimental pitch grid for the same pattern data
+- [Lua scripts](./scripts.md) - batch edits on a selection
+
+Making sounds:
+
+- [Instruments](./instruments.md) - macros, and the instrument editor of each chip
+- [Tables](./tables.md) - arpeggios, ornaments, and values for effects
+
+Project and app:
+
+- [Chip settings](./chip-settings.md) - title, speed, clocks, tuning, stereo, and dithering
+- [Import & export](./import-export.md) - projects, modules, WAV, PT3, PSG, TAYM, SNDH, VGM, NSF, and TAP
+- [Settings](./settings.md) - app preferences, appearance, and themes

@@ -5,7 +5,7 @@ import OpllAudioDriver, { opllAttenuation } from '../../public/opll/opll-audio-d
 import { OpllSoundEngine } from '../../public/opll/opll-engine.js';
 import OpllRegisterState from '../../public/opll/opll-register-state.js';
 import OpllState from '../../public/opll/opll-state.js';
-import { opllWasmImports } from '../../public/opll/opll-wasm-imports.js';
+import { ymfmWasmImports } from '../../public/ymfm/ymfm-wasm-imports.js';
 import TrackerPatternProcessor from '../../public/tracker/tracker-pattern-processor.js';
 
 const SAMPLE_RATE = 48000;
@@ -35,7 +35,7 @@ const SINE = {
 let wasm;
 beforeAll(async () => {
 	const file = path.join(process.cwd(), 'public/ymfm/ymfm.wasm');
-	const { instance } = await WebAssembly.instantiate(readFileSync(file), opllWasmImports());
+	const { instance } = await WebAssembly.instantiate(readFileSync(file), ymfmWasmImports());
 	wasm = instance.exports;
 });
 
@@ -312,6 +312,16 @@ describe('OPLL playback', () => {
 			expect(player.engine.getRegisters()[RHYTHM]).toBe(0x20 | bit);
 			expect(rms(samples)).toBeGreaterThan(0.005);
 		}
+	});
+
+	it('keeps the hi-hat the same after any bass drum pitch', () => {
+		const hiHatAfter = (bassDrum) => {
+			const player = createPlayer([{ patch: 8, drumPitch: 'note' }, { patch: 8 }], true);
+			player.play([, , , , , , note(1, { note: bassDrum })], 5);
+			player.play([, , , , , , { note: NOTE_OFF }], 50);
+			return rms(player.play([, , , , , , , , , , note(2)], 5));
+		};
+		expect(hiHatAfter({ name: 2, octave: 2 })).toBeCloseTo(hiHatAfter(A4), 6);
 	});
 
 	it('tunes drums to the note only when the instrument asks for it', () => {

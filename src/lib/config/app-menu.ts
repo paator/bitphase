@@ -24,20 +24,19 @@ export const ACTION_RECOVER_SESSION = 'recover-session';
 
 const NEW_SONG_ACTION_PREFIX = 'new-song-';
 
-export function newSongAction(chipType: string): string {
-	return `${NEW_SONG_ACTION_PREFIX}${chipType}`;
+export function newSongAction(songType: string): string {
+	return `${NEW_SONG_ACTION_PREFIX}${songType}`;
 }
 
-export function chipTypeFromNewSongAction(action: string): string | null {
+export function songTypeFromNewSongAction(action: string): string | null {
 	return action.startsWith(NEW_SONG_ACTION_PREFIX)
 		? action.slice(NEW_SONG_ACTION_PREFIX.length)
 		: null;
 }
 
-export const newSongOptions: NewSongOption[] = getAllChips().map((chip) => ({
-	...chip.newSong,
-	action: newSongAction(chip.type)
-}));
+export const newSongOptions: NewSongOption[] = getAllChips().flatMap(({ type, newSong }) =>
+	newSong ? [{ ...newSong, action: newSongAction(type) }] : []
+);
 
 export const newSongMenuItems: MenuItem[] = newSongOptions.map((option) => ({
 	label: option.label,
@@ -62,7 +61,7 @@ export function buildMenuItems(
 					items: [
 						{ label: 'Project', type: 'normal', icon: '📁', action: 'new-project' },
 						{
-							label: 'Song',
+							label: 'Chip',
 							type: 'expandable',
 							icon: '📁',
 							items: newSongMenuItems

@@ -10,6 +10,7 @@ import {
 	Row,
 	Song
 } from '../../models/song';
+import type { ChipSetup } from '../../models/chip-setup';
 import { cloneVirtualChannelRoles } from '../../models/virtual-channels';
 
 export class HistoryClone {
@@ -46,29 +47,34 @@ export class HistoryClone {
 	}
 
 	static song(song: Song): Song {
-		const cloned = new Song(song.getSchema());
+		const cloned = new Song(song.getSchema(), song.settingsScope);
 		cloned.patterns = song.patterns.map((pattern) => this.pattern(pattern));
 		cloned.title = song.title;
 		cloned.author = song.author;
 		cloned.sequence = this.value(song.sequence);
-		cloned.tuningTable = [...song.tuningTable];
 		cloned.defaultPatternLength = song.defaultPatternLength;
-		cloned.chipType = song.chipType;
-		cloned.chipVariant = song.chipVariant;
-		cloned.chipFrequency = song.chipFrequency;
-		cloned.interruptFrequency = song.interruptFrequency;
 		cloned.commandDelayStyle = song.commandDelayStyle;
-		cloned.tuningTableIndex = song.tuningTableIndex;
-		cloned.a4TuningHz = song.a4TuningHz;
 		cloned.virtualChannelMap = { ...song.virtualChannelMap };
 		cloned.virtualChannelRoles = cloneVirtualChannelRoles(song.virtualChannelRoles);
 
-		for (const [key, value] of Object.entries(song)) {
-			if (key in cloned) continue;
-			cloned.setSetting(key, this.value(value));
-		}
+		this.copySetup(song, cloned);
+		song.parts?.forEach((part, index) => this.copySetup(part, cloned.parts![index]!));
 
 		return cloned;
+	}
+
+	private static copySetup(source: ChipSetup, target: ChipSetup): void {
+		target.tuningTable = [...source.tuningTable];
+		target.chipType = source.chipType;
+		target.chipVariant = source.chipVariant;
+		target.chipFrequency = source.chipFrequency;
+		target.interruptFrequency = source.interruptFrequency;
+		target.tuningTableIndex = source.tuningTableIndex;
+		target.a4TuningHz = source.a4TuningHz;
+		for (const [key, value] of Object.entries(source)) {
+			if (key in target) continue;
+			target.setSetting(key, this.value(value));
+		}
 	}
 
 	static pattern(pattern: Pattern): Pattern {

@@ -3,7 +3,7 @@ import { Pattern, Effect } from '@/lib/models/song';
 import { AY_CHIP_SCHEMA } from '@/lib/chips/ay/schema';
 import { describeAyEffect, listAyEffectStatusHints } from '@/lib/chips/ay/effects';
 import { describeNesEffect, listNesEffectStatusHints } from '@/lib/chips/nes/effects';
-import { describeOpllEffect, listOpllEffectStatusHints } from '@/lib/chips/opll/effects';
+import { OPLL_EFFECT_HINTS } from '@/lib/chips/opll/effects';
 import {
 	describeGeneralEffect,
 	describePatternEffect,
@@ -89,16 +89,17 @@ describe('effect status descriptions', () => {
 	});
 
 	it('names the OPLL voice commands up to EF', () => {
-		expect(describeOpllEffect({ effect: 'E'.charCodeAt(0), delay: 5 })).toBe(
+		const { describeEffect, listEffectStatusHints } = OPLL_EFFECT_HINTS.editorHints;
+		expect(describeEffect!({ effect: 'E'.charCodeAt(0), delay: 5 })).toBe(
 			'E5XY: Feedback / Half Sine (X: 0 feedback, half sine 1 modulator, 2 carrier, 3 instrument, 4 both; Y: 0-7 feedback, 0 off, 1 on)'
 		);
-		expect(describeOpllEffect({ effect: 'E'.charCodeAt(0), delay: 15 })).toBe(
+		expect(describeEffect!({ effect: 'E'.charCodeAt(0), delay: 15 })).toBe(
 			'EFXY: Vibrato (X: 0 both, 1 modulator, 2 carrier, 3 instrument; Y: 0 off, 1 on)'
 		);
-		expect(describeOpllEffect({ effect: 'E'.charCodeAt(0), delay: 10, tableIndex: 0 })).toBe(
+		expect(describeEffect!({ effect: 'E'.charCodeAt(0), delay: 10, tableIndex: 0 })).toBe(
 			'EATY: Release (Y: table)'
 		);
-		expect(listOpllEffectStatusHints()).toHaveLength(30);
+		expect(listEffectStatusHints!()).toHaveLength(30);
 	});
 
 	it('lists the same one-line status-bar descriptions', () => {
@@ -149,7 +150,7 @@ describe('effect status descriptions', () => {
 	it('sections chip-specific effects only for chips in the project', () => {
 		const ayOnly = listPatternEffectStatusSections([
 			{
-				name: 'AY-3-8910 / YM2149F',
+				name: 'AY-3-8910/YM2149F',
 				type: 'ay',
 				hints: { listEffectStatusHints: listAyEffectStatusHints }
 			}
@@ -161,19 +162,19 @@ describe('effect status descriptions', () => {
 
 		const mixed = listPatternEffectStatusSections([
 			{
-				name: 'AY-3-8910 / YM2149F',
+				name: 'AY-3-8910/YM2149F',
 				type: 'ay',
 				hints: { listEffectStatusHints: listAyEffectStatusHints }
 			},
 			{
-				name: '2A03 / 2A07',
+				name: '2A03/2A07',
 				type: 'nes',
 				hints: { listEffectStatusHints: listNesEffectStatusHints }
 			}
 		]);
 		expect(mixed.map((section) => section.id)).toEqual(['general', 'ay', 'nes']);
-		expect(mixed[1]?.title).toBe('AY-3-8910 / YM2149F');
-		expect(mixed[2]?.title).toBe('2A03 / 2A07');
+		expect(mixed[1]?.title).toBe('AY-3-8910/YM2149F');
+		expect(mixed[2]?.title).toBe('2A03/2A07');
 	});
 
 	it('reads the selected channel or envelope effect from the pattern', () => {

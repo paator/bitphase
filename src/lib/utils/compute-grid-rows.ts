@@ -1,21 +1,17 @@
-export function computeGridRows(
-	itemCount: number,
+export type GridCell<T> = { item: T; index: number };
+
+export function computeGridRows<T>(
+	items: readonly T[],
 	availableHeight: number,
 	rowHeight: number,
 	buttonBarHeight: number
-): number[][] {
-	const visibleRows = Math.max(
-		1,
-		Math.floor((availableHeight - buttonBarHeight) / rowHeight)
-	);
-	const itemsPerRow = Math.ceil(itemCount / visibleRows);
-	const rows: number[][] = [];
-	for (let r = 0; r < visibleRows; r++) {
-		const start = r * itemsPerRow;
-		const end = Math.min(start + itemsPerRow, itemCount);
-		if (start < itemCount) {
-			rows.push(Array.from({ length: end - start }, (_, i) => start + i));
-		}
+): GridCell<T>[][] {
+	const visibleRows = Math.max(1, Math.floor((availableHeight - buttonBarHeight) / rowHeight));
+	const itemsPerRow = Math.ceil(items.length / visibleRows);
+	const cells = items.map((item, index) => ({ item, index }));
+	const rows: GridCell<T>[][] = [];
+	for (let start = 0; start < cells.length; start += itemsPerRow) {
+		rows.push(cells.slice(start, start + itemsPerRow));
 	}
 	return rows;
 }

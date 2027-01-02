@@ -1,8 +1,8 @@
-import type { ChipProcessor } from '../../chips/base/processor';
+import type { ChipProcessor, ProcessorSlot, SlotProcessor } from '../../chips/base/processor';
 import type { Instrument } from '../../models/song';
 import type { Chip } from '../../chips/types';
 import type { Table } from '../../models/project';
-import { ChipSettingsRegistry } from './chip-settings';
+import { ChipSettingsRegistry, type ChipSettings } from './chip-settings';
 import type { PlaybackCarryState } from './play-from-position';
 import { silentAudioUiHost, type AudioUiHost } from './audio-ui-host';
 import { filterInstrumentsForChip } from '../instrument/instrument-filter';
@@ -29,6 +29,7 @@ export class AudioService {
 	private _isPlaying = false;
 	private _previewChipIndices = new Set<number>();
 	public chipSettings = new ChipSettingsRegistry();
+	private readonly _settingsByProcessor = new WeakMap<SlotProcessor, ChipSettings>();
 	private _masterGainNode: GainNode | null = null;
 	private _playPatternRestoreOrder: number[] | null = null;
 	private _playPatternRestoreLoopPointId = 0;
@@ -83,15 +84,14 @@ export class AudioService {
 
 	private _dispatchWorkletFromMixer(event: MessageEvent): void {
 		const data = event.data as { chipIndex?: number; type?: string };
-		if (data?.type === 'slot_ready' && typeof data.chipIndex === 'number') {
-			this._initWaiters.get(data.chipIndex)?.resolve();
+		const slotIndex = data?.chipIndex;
+		if (data?.type === 'slot_ready' && typeof slotIndex === 'number') {
+			this._initWaiters.get(slotIndex)?.resolve();
 			return;
 		}
 		if (data?.type === 'slot_init_failed') {
 			const waiter =
-				typeof data.chipIndex === 'number'
-					? this._initWaiters.get(data.chipIndex)
-					: undefined;
+				typeof slotIndex === 'number' ? this._initWaiters.get(slotIndex) : undefined;
 			if (waiter) {
 				waiter.reject(new Error('Audio slot failed to initialize'));
 			}
@@ -101,16 +101,18 @@ export class AudioService {
 			this.stop();
 			return;
 		}
-		const chipIndex = data.chipIndex;
-		if (
-			typeof chipIndex !== 'number' ||
-			chipIndex < 0 ||
-			chipIndex >= this.chipProcessors.length
-		) {
-			return;
-		}
-		const proc = this.chipProcessors[chipIndex];
-		proc.acceptWorkletPayload(event.data);
+		if (typeof slotIndex !== 'number') return;
+		this._slots[slotIndex]?.processor.acceptWorkletPayload(event.data);
+	}
+
+	private get _slots(): ProcessorSlot[] {
+		return this.chipProcessors.flatMap(({ slots }) => slots);
+	}
+
+	firstSlotIndex(chipIndex: number): number {
+		return this.chipProcessors
+			.slice(0, chipIndex)
+			.reduce((count, { slots }) => count + slots.length, 0);
 	}
 
 	private enqueueAudio<T>(task: () => Promise<T>): Promise<T> {
@@ -128,31 +130,37 @@ export class AudioService {
 		}
 	}
 
-	private _awaitSlotInit(chipIndex: number): Promise<void> {
-		this._initWaiters.get(chipIndex)?.reject(new Error('Audio slot initialization restarted'));
+	private _awaitSlotInit(slotIndex: number): Promise<void> {
+		this._initWaiters.get(slotIndex)?.reject(new Error('Audio slot initialization restarted'));
 		return new Promise((resolve, reject) => {
 			const timeout = setTimeout(() => {
-				if (!this._initWaiters.has(chipIndex)) return;
-				this._initWaiters.delete(chipIndex);
+				if (!this._initWaiters.has(slotIndex)) return;
+				this._initWaiters.delete(slotIndex);
 				reject(new Error('Audio slot initialization timed out'));
 			}, 15_000);
-			this._initWaiters.set(chipIndex, {
+			this._initWaiters.set(slotIndex, {
 				resolve: () => {
 					clearTimeout(timeout);
-					this._initWaiters.delete(chipIndex);
+					this._initWaiters.delete(slotIndex);
 					resolve();
 				},
 				reject: (error: unknown) => {
 					clearTimeout(timeout);
-					this._initWaiters.delete(chipIndex);
+					this._initWaiters.delete(slotIndex);
 					reject(error);
 				}
 			});
 		});
 	}
 
+	private _unsubscribeFromSettings(processors: readonly ChipProcessor[]): void {
+		for (const { processor } of processors.flatMap(({ slots }) => slots)) {
+			processor.unsubscribeFromSettings();
+		}
+	}
+
 	private async _dropProcessor(processor: ChipProcessor): Promise<void> {
-		processor.unsubscribeFromSettings();
+		this._unsubscribeFromSettings([processor]);
 		if (!this.chipProcessors.includes(processor)) return;
 		this._processorRevision++;
 		this._rejectSlotInits(new Error('Audio slot was removed'));
@@ -209,19 +217,36 @@ export class AudioService {
 		const mixerNode = await this._ensureMixerNode(() => revision === this._processorRevision);
 		if (!mixerNode) return;
 
-		for (let i = 0; i < this.chipProcessors.length; i++) {
-			const processor = this.chipProcessors[i]!;
+		for (const [slotIndex, { processor }] of this._slots.entries()) {
 			processor.unsubscribeFromSettings();
-			processor.bindChipIndex(i);
+			processor.bindChipIndex(slotIndex);
 			const wasmBuffer = await this._loadWasm(processor.chip.wasmUrl);
 			if (revision !== this._processorRevision || !this._mixerNode) return;
-			const ready = this._awaitSlotInit(i);
-			processor.initialize(wasmBuffer, this._mixerNode);
-			await ready;
+			await this._initializeSlot(processor, slotIndex, wasmBuffer, this._mixerNode);
 			if (revision !== this._processorRevision || !this._mixerNode) return;
-			processor.subscribeToSettings(this.chipSettings.forChip(processor.chip.type));
-			this.chipSettings.forChip(processor.chip.type).renotifyAll();
+			const settings = this.chipSettingsFor(processor);
+			processor.subscribeToSettings(settings);
+			settings.renotifyAll();
 		}
+	}
+
+	private _initializeSlot(
+		processor: SlotProcessor,
+		slotIndex: number,
+		wasmBuffer: ArrayBuffer,
+		mixerNode: AudioWorkletNode
+	): Promise<void> {
+		processor.bindChipIndex(slotIndex);
+		const ready = this._awaitSlotInit(slotIndex);
+		processor.initialize(wasmBuffer, mixerNode);
+		return ready;
+	}
+
+	chipSettingsFor(processor: SlotProcessor): ChipSettings {
+		return (
+			this._settingsByProcessor.get(processor) ??
+			this.chipSettings.forScope(processor.chip.type)
+		);
 	}
 
 	async addChipProcessor(chip: Chip): Promise<void> {
@@ -235,50 +260,44 @@ export class AudioService {
 
 		const revision = this._processorRevision;
 		const processor = chip.processorMap(chip);
+		for (const slot of processor.slots) {
+			this._settingsByProcessor.set(
+				slot.processor,
+				this.chipSettings.forScope(slot.settingsScope)
+			);
+		}
 		let committed = false;
 		try {
-			const wasmBuffer = await this._loadWasm(chip.wasmUrl);
+			const wasmBuffers = await Promise.all(
+				processor.slots.map((slot) => this._loadWasm(slot.processor.chip.wasmUrl))
+			);
 			if (revision !== this._processorRevision) return;
 			const mixerNode = await this._ensureMixerNode(
 				() => revision === this._processorRevision
 			);
 			if (!mixerNode || revision !== this._processorRevision) return;
 
-			const chipIndex = this.chipProcessors.length;
+			const firstSlotIndex = this._slots.length;
 			this.chipProcessors.push(processor);
 			committed = true;
-			processor.bindChipIndex(chipIndex);
-			const ready = this._awaitSlotInit(chipIndex);
-			processor.initialize(wasmBuffer, mixerNode);
-			await ready;
-			if (revision !== this._processorRevision || !this.chipProcessors.includes(processor)) {
-				throw new Error('Audio slot setup was interrupted');
+			for (const [index, slot] of processor.slots.entries()) {
+				await this._initializeSlot(
+					slot.processor,
+					firstSlotIndex + index,
+					wasmBuffers[index]!,
+					mixerNode
+				);
+				if (
+					revision !== this._processorRevision ||
+					!this.chipProcessors.includes(processor)
+				) {
+					throw new Error('Audio slot setup was interrupted');
+				}
+				const settings = this.chipSettingsFor(slot.processor);
+				slot.processor.subscribeToSettings(settings);
+				this._monitorSlot(processor, index);
+				settings.renotifyAll();
 			}
-
-			processor.subscribeToSettings(this.chipSettings.forChip(chip.type));
-			const monitoredChipIndex = (): number => {
-				const idx = this.chipProcessors.indexOf(processor);
-				return idx >= 0 && (this._isPlaying || this._previewChipIndices.has(idx))
-					? idx
-					: -1;
-			};
-			processor.setWaveformCallback((channels) => {
-				const idx = monitoredChipIndex();
-				if (idx >= 0) this.ui.setWaveformChannels(idx, channels);
-			});
-			processor.setChannelLevelsCallback((levels) => {
-				const idx = monitoredChipIndex();
-				if (idx >= 0) this.ui.setChannelLevels(idx, levels);
-			});
-			processor.setChannelDebugCallback((state) => {
-				const idx = monitoredChipIndex();
-				if (idx >= 0) this.ui.setChipPlaybackDebug(idx, state);
-			});
-			processor.setChannelDebugUpdateCallback((update) => {
-				const idx = monitoredChipIndex();
-				if (idx >= 0) this.ui.updateChipPlaybackDebug(idx, update);
-			});
-			this.chipSettings.forChip(chip.type).renotifyAll();
 		} catch (error) {
 			if (committed && this.chipProcessors.includes(processor)) {
 				await this._dropProcessor(processor);
@@ -286,6 +305,28 @@ export class AudioService {
 			if (!committed && revision !== this._processorRevision) return;
 			throw error;
 		}
+	}
+
+	private _monitorSlot(owner: ChipProcessor, slotOffset: number): void {
+		const whenHeard = (show: (slotIndex: number) => void): void => {
+			const chipIndex = this.chipProcessors.indexOf(owner);
+			if (chipIndex < 0) return;
+			if (!this._isPlaying && !this._previewChipIndices.has(chipIndex)) return;
+			show(this.firstSlotIndex(chipIndex) + slotOffset);
+		};
+		const { processor } = owner.slots[slotOffset]!;
+		processor.setWaveformCallback((channels) =>
+			whenHeard((slotIndex) => this.ui.setWaveformChannels(slotIndex, channels))
+		);
+		processor.setChannelLevelsCallback((levels) =>
+			whenHeard((slotIndex) => this.ui.setChannelLevels(slotIndex, levels))
+		);
+		processor.setChannelDebugCallback((state) =>
+			whenHeard((slotIndex) => this.ui.setChipPlaybackDebug(slotIndex, state))
+		);
+		processor.setChannelDebugUpdateCallback((update) =>
+			whenHeard((slotIndex) => this.ui.updateChipPlaybackDebug(slotIndex, update))
+		);
 	}
 
 	setPreviewActiveForChips(indices: number | number[] | null): void {
@@ -387,10 +428,12 @@ export class AudioService {
 	}
 
 	updateInstruments(instruments: Instrument[]) {
-		this.chipProcessors.forEach((chipProcessor, songIndex) => {
-			chipProcessor.sendInitInstruments(
-				filterInstrumentsForChip(instruments, chipProcessor.chip.type, songIndex)
-			);
+		this.chipProcessors.forEach(({ slots }, songIndex) => {
+			for (const { processor } of slots) {
+				processor.sendInitInstruments(
+					filterInstrumentsForChip(instruments, processor.chip.type, songIndex)
+				);
+			}
 		});
 	}
 
@@ -399,7 +442,7 @@ export class AudioService {
 		if (this._isPlaying) {
 			this.stop();
 		}
-		this.chipProcessors[index]!.unsubscribeFromSettings();
+		this._unsubscribeFromSettings([this.chipProcessors[index]!]);
 		this._processorRevision++;
 		this._rejectSlotInits(new Error('Audio slot was removed'));
 		this.chipProcessors = this.chipProcessors.filter((_, i) => i !== index);
@@ -414,7 +457,7 @@ export class AudioService {
 		this.releaseMixer();
 		this._processorRevision++;
 		this._rejectSlotInits(new Error('Audio setup was reset'));
-		this.chipProcessors.forEach((processor) => processor.unsubscribeFromSettings());
+		this._unsubscribeFromSettings(this.chipProcessors);
 		this.chipProcessors = [];
 		this.ui.clearPlaybackDebug();
 	}
@@ -431,7 +474,7 @@ export class AudioService {
 		}
 		this._processorRevision++;
 		this._rejectSlotInits(new Error('Audio setup was reset'));
-		this.chipProcessors.forEach((processor) => processor.unsubscribeFromSettings());
+		this._unsubscribeFromSettings(this.chipProcessors);
 		this.releaseMixer();
 
 		if (this._audioContext) {

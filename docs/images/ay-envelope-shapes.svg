@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 750 266" width="750" height="266" role="img" aria-label="The hardware envelope shapes of an AY chip" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#a0a3bd"/></marker></defs>
+<rect width="750" height="266" rx="10" fill="#181821"/>
+<rect x="16" y="16" width="172" height="112" rx="6" fill="#232330" stroke="#45455c" stroke-width="1" />
+<text x="28" y="40" fill="#f9e2af" font-size="15" text-anchor="start" font-weight="600">1-3, 9</text>
+<text x="176" y="40" fill="#a0a3bd" font-size="12" text-anchor="end" font-weight="400">Falls once</text>
+<polyline points="30.0,58 66.0,110 174.0,110" fill="none" stroke="#8ab4f8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="198" y="16" width="172" height="112" rx="6" fill="#232330" stroke="#45455c" stroke-width="1" />
+<text x="210" y="40" fill="#f9e2af" font-size="15" text-anchor="start" font-weight="600">4-7</text>
+<text x="358" y="40" fill="#a0a3bd" font-size="12" text-anchor="end" font-weight="400">Rises once</text>
+<polyline points="212.0,110 248.0,58 248.0,110 356.0,110" fill="none" stroke="#8ab4f8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="380" y="16" width="172" height="112" rx="6" fill="#232330" stroke="#45455c" stroke-width="1" />
+<text x="392" y="40" fill="#f9e2af" font-size="15" text-anchor="start" font-weight="600">8</text>
+<text x="540" y="40" fill="#a0a3bd" font-size="12" text-anchor="end" font-weight="400">Falls, repeats</text>
+<polyline points="394.0,58 430.0,110 430.0,58 466.0,110 466.0,58 502.0,110 502.0,58 538.0,110" fill="none" stroke="#8ab4f8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="562" y="16" width="172" height="112" rx="6" fill="#232330" stroke="#45455c" stroke-width="1" />
+<text x="574" y="40" fill="#f9e2af" font-size="15" text-anchor="start" font-weight="600">A</text>
+<text x="722" y="40" fill="#a0a3bd" font-size="12" text-anchor="end" font-weight="400">Falls and rises</text>
+<polyline points="576.0,58 612.0,110 648.0,58 684.0,110 720.0,58" fill="none" stroke="#8ab4f8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="16" y="138" width="172" height="112" rx="6" fill="#232330" stroke="#45455c" stroke-width="1" />
+<text x="28" y="162" fill="#f9e2af" font-size="15" text-anchor="start" font-weight="600">B</text>
+<text x="176" y="162" fill="#a0a3bd" font-size="12" text-anchor="end" font-weight="400">Falls, stays loud</text>
+<polyline points="30.0,180 66.0,232 66.0,180 174.0,180" fill="none" stroke="#8ab4f8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="198" y="138" width="172" height="112" rx="6" fill="#232330" stroke="#45455c" stroke-width="1" />
+<text x="210" y="162" fill="#f9e2af" font-size="15" text-anchor="start" font-weight="600">C</text>
+<text x="358" y="162" fill="#a0a3bd" font-size="12" text-anchor="end" font-weight="400">Rises, repeats</text>
+<polyline points="212.0,232 248.0,180 248.0,232 284.0,180 284.0,232 320.0,180 320.0,232 356.0,180 356.0,232" fill="none" stroke="#8ab4f8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="380" y="138" width="172" height="112" rx="6" fill="#232330" stroke="#45455c" stroke-width="1" />
+<text x="392" y="162" fill="#f9e2af" font-size="15" text-anchor="start" font-weight="600">D</text>
+<text x="540" y="162" fill="#a0a3bd" font-size="12" text-anchor="end" font-weight="400">Rises, stays loud</text>
+<polyline points="394.0,232 430.0,180 538.0,180" fill="none" stroke="#8ab4f8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="562" y="138" width="172" height="112" rx="6" fill="#232330" stroke="#45455c" stroke-width="1" />
+<text x="574" y="162" fill="#f9e2af" font-size="15" text-anchor="start" font-weight="600">E</text>
+<text x="722" y="162" fill="#a0a3bd" font-size="12" text-anchor="end" font-weight="400">Rises and falls</text>
+<polyline points="576.0,232 612.0,180 648.0,232 684.0,180 720.0,232" fill="none" stroke="#8ab4f8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

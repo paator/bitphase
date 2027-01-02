@@ -9,7 +9,8 @@ const AUDIO_SLOTS: Record<string, { slotKind: string; wasm: string }> = {
 	ay: { slotKind: 'ayumi', wasm: 'public/ay/ayumi.wasm' },
 	nes: { slotKind: 'nes', wasm: 'public/nes/nes_apu.wasm' },
 	saa: { slotKind: 'saa', wasm: 'public/saa/saasound.wasm' },
-	opll: { slotKind: 'opll', wasm: 'public/ymfm/ymfm.wasm' }
+	opll: { slotKind: 'opll', wasm: 'public/ymfm/ymfm.wasm' },
+	opn: { slotKind: 'opn', wasm: 'public/ymfm/ymfm.wasm' }
 };
 
 interface WorkletMessage {

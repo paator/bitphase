@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	combinedOctaveRange,
 	fitNoteString,
-	octaveRangeNoteCount,
 	midiNoteToNoteNameAndOctave,
 	midiNoteToNoteString,
 	noteStringToMidiNote,
@@ -12,6 +10,7 @@ import {
 	tuningTableIndexToNote,
 	TUNING_TABLE_NOTE_COUNT
 } from '@/lib/utils/note-utils';
+import { combinedOctaveRange, octaveRangeNoteCount } from '@/lib/utils/octave-range';
 import { NoteName } from '@/lib/models/song';
 
 describe('lowest and highest notes', () => {

@@ -1,4 +1,5 @@
-import type { OctaveRange } from '../../utils/note-utils';
+import type { VirtualChannelRole } from '../../models/virtual-channels';
+import type { OctaveRange } from '../../utils/octave-range';
 
 export type FieldType = 'note' | 'hex' | 'symbol' | 'dec' | 'text';
 
@@ -9,6 +10,7 @@ export interface ChipField {
 	label?: string;
 	type: FieldType;
 	length: number;
+	max?: number;
 	color?: string;
 	selectable?: 'atomic' | 'character';
 	skip?: boolean;
@@ -64,6 +66,8 @@ export interface ChipSetting {
 	showWhen?: SettingCondition;
 	disabledWhen?: SettingCondition;
 	startNewRow?: boolean;
+	hidden?: boolean;
+	readOnly?: boolean;
 }
 
 export interface StickyEffectCommand {
@@ -88,14 +92,20 @@ export interface GlobalAnchor {
 	beforeChannel: number;
 }
 
-export interface VirtualChannelRoleDefinition {
-	id: string;
+export interface VirtualChannelRoleDefinition extends VirtualChannelRole {
 	label: string;
 	headerMark: string;
 }
 
+export interface ChipSchemaPart {
+	role: string;
+	schema: ChipSchema;
+	firstChannel: number;
+}
+
 export interface ChipSchema {
 	chipType: string;
+	parts?: readonly ChipSchemaPart[];
 	template: string;
 	channelTemplates?: Record<number, string>;
 	fields: Record<string, ChipField>;
@@ -119,6 +129,7 @@ export interface ChipSchema {
 		value: unknown,
 		context: Record<string, unknown>
 	) => ChipSettingSideEffect[];
+	fixedSettings?: Readonly<Record<string, unknown>>;
 	normalizeSettings?: (record: Record<string, unknown>) => Record<string, unknown>;
 	stickyChannelEffectGroup?: (effect: StickyEffectCommand, channelIndex: number) => string | null;
 	stickyChannelEffectIsShared?: (group: string) => boolean;
@@ -127,6 +138,35 @@ export interface ChipSchema {
 		patternRow: Record<string, unknown>,
 		channelRows: Array<Record<string, unknown> | undefined>
 	) => GlobalStickyRowRead;
+}
+
+export function partIndexForChannel(
+	{ parts }: Pick<ChipSchema, 'parts'>,
+	hardwareChannelIndex: number
+): number {
+	const index = parts?.findLastIndex(({ firstChannel }) => firstChannel <= hardwareChannelIndex);
+	return Math.max(0, index ?? 0);
+}
+
+export function partChannelIndex(
+	{ parts }: Pick<ChipSchema, 'parts'>,
+	hardwareChannelIndex: number
+): number {
+	const part = parts?.[partIndexForChannel({ parts }, hardwareChannelIndex)];
+	return hardwareChannelIndex - (part?.firstChannel ?? 0);
+}
+
+export function partIndexForGlobals({ parts }: Pick<ChipSchema, 'parts'>): number {
+	return Math.max(0, parts?.findIndex(({ schema }) => schema.globalFields) ?? 0);
+}
+
+export function channelSchema(schema: ChipSchema, hardwareChannelIndex?: number): ChipSchema {
+	if (!schema.parts || hardwareChannelIndex === undefined) return schema;
+	return schema.parts[partIndexForChannel(schema, hardwareChannelIndex)]!.schema;
+}
+
+export function partSettingsScope(chipType: string, role: string): string {
+	return `${chipType}/${role}`;
 }
 
 export function resolveSchemaForSettings(

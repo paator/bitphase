@@ -4,9 +4,9 @@ import {
 	noteToTuningTableIndex,
 	parseNoteFromString,
 	tuningTableIndexToNote,
-	isSoundingNoteName,
-	type OctaveRange
+	isSoundingNoteName
 } from '../../utils/note-utils';
+import { type OctaveRange } from '../../utils/octave-range';
 
 export type NoteEventKind = 'empty' | 'pitched' | 'off' | 'release';
 

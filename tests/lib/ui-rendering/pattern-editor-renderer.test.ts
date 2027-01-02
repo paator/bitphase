@@ -8,7 +8,7 @@ import {
 	getChannelLevelStripDeviceRect,
 	headerRouteDockX,
 	PatternEditorRenderer,
-	roleDriveLinks
+	roleDrives
 } from '../../../src/lib/ui-rendering/pattern-editor-renderer';
 import type { getColors } from '../../../src/lib/utils/colors';
 
@@ -188,33 +188,24 @@ describe('headerRouteDockX', () => {
 	});
 });
 
-describe('roleDriveLinks', () => {
-	it('points a timer column at the voice beside it', () => {
-		expect(roleDriveLinks([{ virtualChannelIndices: [0, 1] }], [null, 'Timer'])).toEqual([
-			{ sourceIndex: 1, voiceIndex: 0 }
-		]);
-	});
-
+describe('roleDrives', () => {
 	it('points a timer column at every voice in the group', () => {
-		expect(
-			roleDriveLinks([{ virtualChannelIndices: [0, 1, 2] }], [null, null, 'Timer'])
-		).toEqual([
-			{ sourceIndex: 2, voiceIndex: 0 },
-			{ sourceIndex: 2, voiceIndex: 1 }
+		expect(roleDrives([{ virtualChannelIndices: [0, 1, 2] }], [null, 'Timer', null])).toEqual([
+			{ sourceIndices: [1], voiceIndices: [0, 2] }
 		]);
 	});
 
-	it('sends a middle timer column both ways', () => {
+	it('joins all role columns of a group into one drive', () => {
 		expect(
-			roleDriveLinks([{ virtualChannelIndices: [0, 1, 2] }], [null, 'Timer', null])
-		).toEqual([
-			{ sourceIndex: 1, voiceIndex: 0 },
-			{ sourceIndex: 1, voiceIndex: 2 }
-		]);
+			roleDrives(
+				[{ virtualChannelIndices: [0, 1] }, { virtualChannelIndices: [2, 3, 4, 5, 6, 7] }],
+				[null, null, null, 'Op 1', 'Op 2', 'Op 3', 'Op 4', 'CSM']
+			)
+		).toEqual([{ sourceIndices: [3, 4, 5, 6, 7], voiceIndices: [2] }]);
 	});
 
 	it('ignores a group with no timer column', () => {
-		expect(roleDriveLinks([{ virtualChannelIndices: [0, 1] }], [null, null])).toEqual([]);
+		expect(roleDrives([{ virtualChannelIndices: [0, 1] }], [null, null])).toEqual([]);
 	});
 });
 

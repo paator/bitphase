@@ -44,8 +44,9 @@
 	const visible = $derived(settingConditionMet(setting.showWhen, context));
 
 	const disabled = $derived(
-		setting.disabledWhen != null &&
-			context[setting.disabledWhen.key] == setting.disabledWhen.value
+		setting.readOnly === true ||
+			(setting.disabledWhen != null &&
+				context[setting.disabledWhen.key] == setting.disabledWhen.value)
 	);
 
 	const toggleLabel = $derived(

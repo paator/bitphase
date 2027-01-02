@@ -15,19 +15,20 @@ export class PatternEditingService {
 	}
 
 	static handleKeyInput(
-		context: EditingContext,
+		rowContext: EditingContext,
 		key: string,
 		code: string
 	): PatternEditingResult | null {
 		if (key === 'Delete' || key === 'Backspace') {
-			const result = PatternDeleteHandler.handleDelete(context);
+			const result = PatternDeleteHandler.handleDelete(rowContext);
 			return result ? { ...result, shouldPreview: false } : null;
 		}
 
-		const fieldInfo = this.getFieldAtCursor(context);
+		const fieldInfo = this.getFieldAtCursor(rowContext);
 		if (!fieldInfo) {
 			return null;
 		}
+		const context = PatternFieldDetection.narrowToField(rowContext, fieldInfo);
 
 		switch (fieldInfo.fieldType) {
 			case 'note':
@@ -45,11 +46,15 @@ export class PatternEditingService {
 		}
 	}
 
-	static handleMidiNote(context: EditingContext, midiNote: number): PatternEditingResult | null {
-		const fieldInfo = this.getFieldAtCursor(context);
+	static handleMidiNote(
+		rowContext: EditingContext,
+		midiNote: number
+	): PatternEditingResult | null {
+		const fieldInfo = this.getFieldAtCursor(rowContext);
 		if (!fieldInfo) {
 			return null;
 		}
+		const context = PatternFieldDetection.narrowToField(rowContext, fieldInfo);
 		if (fieldInfo.fieldType === 'note') {
 			return PatternNoteInput.handleMidiNoteInput(context, fieldInfo, midiNote);
 		}

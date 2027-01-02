@@ -1,7 +1,18 @@
 import type { InstrumentMacroField, InstrumentMacroValueTooltip } from '../base/instrument-macros';
+import {
+	FOLLOW_INSTRUMENT,
+	overrideTooltip,
+	RETRIGGER_MACRO_FIELD,
+	TONE_MACRO_FIELDS,
+	voiceOverrideField,
+	volumeMacroFields
+} from '../ymfm/macro-fields';
+import { OPLL_LEVEL_MAX } from '../../../../public/opll/opll-constants.js';
 import { OPLL_ROM_PATCHES } from './patch';
 import type { OpllOperatorName } from './voice-edit';
 import { opllMultiplierLabel } from './voice-shape';
+
+const OPLL_LEVEL_STEP_DB = 3;
 
 function patchTooltip(value: boolean | number | string): InstrumentMacroValueTooltip {
 	const name = OPLL_ROM_PATCHES[Number(value) - 1]?.name;
@@ -10,71 +21,9 @@ function patchTooltip(value: boolean | number | string): InstrumentMacroValueToo
 		: { heading: 'Instrument', detail: "The instrument's own patch" };
 }
 
-const FOLLOW_INSTRUMENT = -1;
-
-function overrideTooltip(name: string, format: (value: number) => string) {
-	return (value: boolean | number | string): InstrumentMacroValueTooltip =>
-		value === FOLLOW_INSTRUMENT
-			? { heading: 'Instrument', detail: `The instrument's own ${name}` }
-			: { heading: format(Number(value)), detail: `Sets the ${name}` };
-}
-
-const OPLL_AMPLITUDE_SLIDE_OFF = 0;
-const OPLL_AMPLITUDE_SLIDE_UP = 1;
-const OPLL_AMPLITUDE_SLIDE_DOWN = -1;
-
 const OPLL_GENERAL_MACRO_FIELDS: InstrumentMacroField[] = [
-	{
-		id: 'volume',
-		label: 'Volume',
-		title: 'Volume in steps of 3 dB, on top of the volume column',
-		kind: 'integer',
-		accent: 'volume',
-		group: 'Volume',
-		shareSequence: true,
-		min: 0,
-		max: 15,
-		defaultValue: 15
-	},
-	{
-		id: 'amplitudeSlide',
-		label: 'Amplitude slide',
-		title: 'Amplitude slide: up, down, or off. Each step moves the volume by 3 dB.',
-		kind: 'enum',
-		accent: 'volume',
-		group: 'Volume',
-		shareSequence: true,
-		min: OPLL_AMPLITUDE_SLIDE_DOWN,
-		max: OPLL_AMPLITUDE_SLIDE_UP,
-		defaultValue: OPLL_AMPLITUDE_SLIDE_OFF,
-		enumValues: [
-			{ value: OPLL_AMPLITUDE_SLIDE_OFF, label: '', icon: 'close' },
-			{ value: OPLL_AMPLITUDE_SLIDE_UP, label: '↑', icon: 'up' },
-			{ value: OPLL_AMPLITUDE_SLIDE_DOWN, label: '↓', icon: 'down' }
-		]
-	},
-	{
-		id: 'toneAdd',
-		label: 'Offset',
-		title: 'Tone offset, 16 to a semitone. Positive values lower the pitch.',
-		kind: 'integer',
-		accent: 'tone',
-		group: 'Tone parameters',
-		shareSequence: true,
-		min: -2048,
-		max: 2047,
-		defaultValue: 0
-	},
-	{
-		id: 'toneAccumulation',
-		label: 'Accumulation',
-		title: 'Add this step to the running tone offset.',
-		kind: 'boolean',
-		accent: 'tone',
-		group: 'Tone parameters',
-		shareSequence: true,
-		defaultValue: false
-	},
+	...volumeMacroFields(OPLL_LEVEL_MAX, OPLL_LEVEL_STEP_DB),
+	...TONE_MACRO_FIELDS,
 	{
 		id: 'patch',
 		label: 'Patch',
@@ -96,16 +45,7 @@ const OPLL_GENERAL_MACRO_FIELDS: InstrumentMacroField[] = [
 		group: 'Patch',
 		defaultValue: false
 	},
-	{
-		id: 'retrigger',
-		label: 'Retrigger',
-		title: 'Start the note again when this step is played',
-		kind: 'boolean',
-		accent: 'envelope',
-		group: 'Envelope retrigger',
-		shareSequence: true,
-		defaultValue: false
-	}
+	RETRIGGER_MACRO_FIELD
 ];
 
 type OperatorLabel = 'Modulator' | 'Carrier';
@@ -117,21 +57,18 @@ const SWITCH_OFF = 0;
 function operatorMacroFields(name: OpllOperatorName, label: OperatorLabel): InstrumentMacroField[] {
 	const title = (text: string) =>
 		`${text} -1 keeps the instrument's own. Built-in patches ignore it.`;
-	const envelope = (id: string, field: string, text: string): InstrumentMacroField => ({
-		id: `${name}${id}`,
-		label: field,
-		title: title(text),
-		kind: 'integer',
-		accent: 'envelope',
-		group: `${label} envelope`,
-		shareSequence: true,
-		isCompact: true,
-		emptyValue: FOLLOW_INSTRUMENT,
-		min: FOLLOW_INSTRUMENT,
-		max: 15,
-		valueTooltip: overrideTooltip(`${name} ${field.toLowerCase()}`, String),
-		defaultValue: FOLLOW_INSTRUMENT
-	});
+	const envelope = (id: string, field: string, text: string): InstrumentMacroField =>
+		voiceOverrideField(
+			{
+				id: `${name}${id}`,
+				label: field,
+				title: title(text),
+				accent: 'envelope',
+				group: `${label} envelope`,
+				max: 15
+			},
+			`${name} ${field.toLowerCase()}`
+		);
 	const toggle = (id: string, field: string, text: string): InstrumentMacroField => ({
 		id: `${name}${id}`,
 		label: field,
@@ -161,39 +98,30 @@ function operatorMacroFields(name: OpllOperatorName, label: OperatorLabel): Inst
 			'Sustain level. 0 is the loudest and each step is 3 dB quieter.'
 		),
 		envelope('Release', 'Release', 'Release rate. 15 is the fastest.'),
-		{
-			id: `${name}Multiplier`,
-			label: 'Multi',
-			title: title(`Pitch of the ${name} as a multiple of the note.`),
-			kind: 'integer',
-			accent: 'tone',
-			group: `${label} tone`,
-			shareSequence: true,
-			isCompact: true,
-			emptyValue: FOLLOW_INSTRUMENT,
-			min: FOLLOW_INSTRUMENT,
-			max: 15,
-			valueTooltip: overrideTooltip(`${name} multiplier`, opllMultiplierLabel),
-			defaultValue: FOLLOW_INSTRUMENT
-		},
-		{
-			id: `${name}KeyScale`,
-			label: 'Scale',
-			title: title('Makes higher notes quieter, 0-3.'),
-			kind: 'integer',
-			accent: 'tone',
-			group: `${label} tone`,
-			shareSequence: true,
-			isCompact: true,
-			emptyValue: FOLLOW_INSTRUMENT,
-			min: FOLLOW_INSTRUMENT,
-			max: 3,
-			valueTooltip: overrideTooltip(
-				`${name} scale per octave`,
-				(value) => KEY_SCALE_LABELS[value]!
-			),
-			defaultValue: FOLLOW_INSTRUMENT
-		},
+		voiceOverrideField(
+			{
+				id: `${name}Multiplier`,
+				label: 'Multi',
+				title: title(`Pitch of the ${name} as a multiple of the note.`),
+				accent: 'tone',
+				group: `${label} tone`,
+				max: 15
+			},
+			`${name} multiplier`,
+			opllMultiplierLabel
+		),
+		voiceOverrideField(
+			{
+				id: `${name}KeyScale`,
+				label: 'Scale',
+				title: title('Makes higher notes quieter, 0-3.'),
+				accent: 'tone',
+				group: `${label} tone`,
+				max: 3
+			},
+			`${name} scale per octave`,
+			(value) => KEY_SCALE_LABELS[value]!
+		),
 		toggle('HalfSine', 'Half sine', 'Half sine wave.'),
 		toggle('Tremolo', 'Tremolo', 'Volume wobble at 3.7 Hz.'),
 		toggle('Vibrato', 'Vibrato', 'Pitch wobble at 6.4 Hz.'),

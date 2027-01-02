@@ -74,12 +74,7 @@
 	});
 
 	const tableGridRows = $derived.by(() =>
-		computeGridRows(
-			tables?.length ?? 0,
-			tableListResize.listHeight,
-			ITEM_ROW_HEIGHT,
-			ITEM_BUTTON_BAR_HEIGHT
-		)
+		computeGridRows(tables, tableListResize.listHeight, ITEM_ROW_HEIGHT, ITEM_BUTTON_BAR_HEIGHT)
 	);
 
 	function initialTableIndex(): number {
@@ -426,53 +421,50 @@
 				<div
 					class="flex min-h-0 flex-1 flex-col overflow-x-auto overflow-y-hidden"
 					bind:this={tableListScrollRef}>
-					{#each tableGridRows as rowIndices}
+					{#each tableGridRows as cells}
 						<div
 							class="flex min-w-max shrink-0 items-stretch border-b border-[var(--color-app-border)]"
 							style="height: {ITEM_ROW_HEIGHT}px">
-							{#each rowIndices as index}
-								{@const table = tables[index]}
-								{#if table}
-									{@const isSelected = selectedTableIndex === index}
-									<ItemGridCell
-										dataIndexKind="table"
-										dataValue={index}
-										{isSelected}
-										isUsed={isTableUsed(table)}
-										isEditing={editingTableId === index}
-										idLabel={tableIdToDisplayChar(table.id)}
-										nameLabel={table.name}
-										copyTitle="Copy {term}"
-										removeTitle="Remove {term}"
-										showCopy={true}
-										showRemove={tables.length > 1}
-										onSelect={() => (selectedTableIndex = index)}
-										onDoubleClick={() => startEditingTableId(index)}
-										onCopy={(e) => {
-											e.stopPropagation();
-											copyTable(index);
-										}}
-										onRemove={(e) => {
-											e.stopPropagation();
-											removeTable(index);
-										}}>
-										{#snippet edit()}
-											<EditableIdField
-												bind:value={editingTableIdValue}
-												error={editingTableIdValue
-													? getTableIdError(index, editingTableIdValue)
-													: null}
-												onCommit={finishEditingTableId}
-												onCancel={cancelEditingTableId}
-												maxLength={1}
-												inputFilter={(v) =>
-													v
-														.toUpperCase()
-														.slice(0, 1)
-														.replace(/[^1-9A-Z]/g, '')} />
-										{/snippet}
-									</ItemGridCell>
-								{/if}
+							{#each cells as { item: table, index }}
+								{@const isSelected = selectedTableIndex === index}
+								<ItemGridCell
+									dataIndexKind="table"
+									dataValue={index}
+									{isSelected}
+									isUsed={isTableUsed(table)}
+									isEditing={editingTableId === index}
+									idLabel={tableIdToDisplayChar(table.id)}
+									nameLabel={table.name}
+									copyTitle="Copy {term}"
+									removeTitle="Remove {term}"
+									showCopy={true}
+									showRemove={tables.length > 1}
+									onSelect={() => (selectedTableIndex = index)}
+									onDoubleClick={() => startEditingTableId(index)}
+									onCopy={(e) => {
+										e.stopPropagation();
+										copyTable(index);
+									}}
+									onRemove={(e) => {
+										e.stopPropagation();
+										removeTable(index);
+									}}>
+									{#snippet edit()}
+										<EditableIdField
+											bind:value={editingTableIdValue}
+											error={editingTableIdValue
+												? getTableIdError(index, editingTableIdValue)
+												: null}
+											onCommit={finishEditingTableId}
+											onCancel={cancelEditingTableId}
+											maxLength={1}
+											inputFilter={(v) =>
+												v
+													.toUpperCase()
+													.slice(0, 1)
+													.replace(/[^1-9A-Z]/g, '')} />
+									{/snippet}
+								</ItemGridCell>
 							{/each}
 						</div>
 					{/each}

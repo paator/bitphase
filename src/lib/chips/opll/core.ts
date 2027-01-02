@@ -6,7 +6,7 @@ import { OPLL_CHIP_SCHEMA } from './schema';
 import { OPLL_AUDIO_SLOT_KIND } from './audio-slot-kind';
 import { OPLL_PLAYBACK_DEBUG } from './playback-debug';
 import { OPLL_INSTRUMENT_SPEC } from './instrument-spec';
-import { describeOpllEffect, listOpllEffectStatusHints } from './effects';
+import { OPLL_EFFECT_HINTS } from './effects';
 import { opllReleaseTailMs } from './release-tail';
 import { opllPatternColumnHelp } from './column-help';
 import type { Chip } from '../types';
@@ -15,7 +15,7 @@ export const OPLL_CHIP: Chip = {
 	type: 'opll',
 	name: 'YM2413/OPLL',
 	shortName: 'YM2413',
-	newSong: { label: 'YM2413/OPLL (WIP)', examples: 'MSX2+, NTSC-J Master System' },
+	newSong: { label: 'YM2413/OPLL', examples: 'MSX2+, NTSC-J Master System' },
 	wasmUrl: 'ymfm/ymfm.wasm',
 	audioSlotKind: OPLL_AUDIO_SLOT_KIND,
 	processorMap: (chip) => new OPLLProcessor(chip),
@@ -27,8 +27,7 @@ export const OPLL_CHIP: Chip = {
 	playbackDebug: OPLL_PLAYBACK_DEBUG,
 	instrument: OPLL_INSTRUMENT_SPEC,
 	hints: {
-		describeEffect: describeOpllEffect,
-		listEffectStatusHints: listOpllEffectStatusHints,
+		...OPLL_EFFECT_HINTS.editorHints,
 		patternColumnHelp: opllPatternColumnHelp
 	}
 };

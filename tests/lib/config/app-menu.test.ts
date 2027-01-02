@@ -1,27 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import {
 	buildMenuItems,
-	chipTypeFromNewSongAction,
 	newSongAction,
 	newSongOptions,
+	songTypeFromNewSongAction,
 	toPhoneMenuItems
 } from '@/lib/config/app-menu';
 import { getAllChips } from '@/lib/chips/registry';
 
 describe('new song options', () => {
-	it('lists one option per registered chip', () => {
-		const chips = getAllChips();
+	it('lists one option per chip that can be added', () => {
+		const chips = getAllChips().filter((chip) => chip.newSong);
 		expect(newSongOptions.map((option) => option.action)).toEqual(
-			chips.map((chip) => newSongAction(chip.type))
+			chips.map(({ type }) => newSongAction(type))
 		);
 		expect(newSongOptions.map((option) => option.label)).toEqual(
-			chips.map((chip) => chip.newSong.label)
+			chips.map(({ newSong }) => newSong!.label)
 		);
 	});
 
 	it('maps new song actions back to chip types', () => {
-		expect(chipTypeFromNewSongAction(newSongAction('gameboy'))).toBe('gameboy');
-		expect(chipTypeFromNewSongAction('new-project')).toBeNull();
+		expect(songTypeFromNewSongAction(newSongAction('gameboy'))).toBe('gameboy');
+		expect(songTypeFromNewSongAction('new-project')).toBeNull();
 	});
 });
 

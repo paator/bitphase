@@ -13,12 +13,13 @@ import { settingsStore } from '../../../stores/settings.svelte';
 
 export class PatternDeleteHandler {
 	static handleDelete(
-		context: EditingContext
+		rowContext: EditingContext
 	): { updatedPattern: Pattern; shouldMoveNext: boolean } | null {
-		const fieldInfo = PatternFieldDetection.detectFieldAtCursor(context);
+		const fieldInfo = PatternFieldDetection.detectFieldAtCursor(rowContext);
 		if (!fieldInfo) {
 			return null;
 		}
+		const context = PatternFieldDetection.narrowToField(rowContext, fieldInfo);
 
 		const field = PatternValueUpdates.getFieldDefinition(context, fieldInfo.fieldKey);
 		if (!field) return null;

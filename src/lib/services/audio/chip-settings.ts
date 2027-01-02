@@ -53,11 +53,11 @@ export class ChipSettings {
 export class ChipSettingsRegistry {
 	private readonly stores = new Map<string, ChipSettings>();
 
-	forChip(chipType: string): ChipSettings {
-		let store = this.stores.get(chipType);
+	forScope(scope: string): ChipSettings {
+		let store = this.stores.get(scope);
 		if (!store) {
 			store = new ChipSettings();
-			this.stores.set(chipType, store);
+			this.stores.set(scope, store);
 		}
 		return store;
 	}

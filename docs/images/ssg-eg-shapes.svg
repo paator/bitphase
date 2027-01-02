@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 750 266" width="750" height="266" role="img" aria-label="The eight SSG-EG shapes of a YM2203 operator" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#a0a3bd"/></marker></defs>
+<rect width="750" height="266" rx="10" fill="#181821"/>
+<rect x="16" y="16" width="172" height="112" rx="6" fill="#232330" stroke="#45455c" stroke-width="1" />
+<text x="28" y="40" fill="#f9e2af" font-size="15" text-anchor="start" font-weight="600">1</text>
+<text x="176" y="40" fill="#a0a3bd" font-size="12" text-anchor="end" font-weight="400">Repeat down</text>
+<polyline points="30.0,58 66.0,110 66.0,58 102.0,110 102.0,58 138.0,110 138.0,58 174.0,110" fill="none" stroke="#a6e3a1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="198" y="16" width="172" height="112" rx="6" fill="#232330" stroke="#45455c" stroke-width="1" />
+<text x="210" y="40" fill="#f9e2af" font-size="15" text-anchor="start" font-weight="600">2</text>
+<text x="358" y="40" fill="#a0a3bd" font-size="12" text-anchor="end" font-weight="400">Down once</text>
+<polyline points="212.0,58 248.0,110 356.0,110" fill="none" stroke="#a6e3a1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="380" y="16" width="172" height="112" rx="6" fill="#232330" stroke="#45455c" stroke-width="1" />
+<text x="392" y="40" fill="#f9e2af" font-size="15" text-anchor="start" font-weight="600">3</text>
+<text x="540" y="40" fill="#a0a3bd" font-size="12" text-anchor="end" font-weight="400">Down and up</text>
+<polyline points="394.0,58 430.0,110 466.0,58 502.0,110 538.0,58" fill="none" stroke="#a6e3a1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="562" y="16" width="172" height="112" rx="6" fill="#232330" stroke="#45455c" stroke-width="1" />
+<text x="574" y="40" fill="#f9e2af" font-size="15" text-anchor="start" font-weight="600">4</text>
+<text x="722" y="40" fill="#a0a3bd" font-size="12" text-anchor="end" font-weight="400">Down, then loud</text>
+<polyline points="576.0,58 612.0,110 612.0,58 720.0,58" fill="none" stroke="#a6e3a1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="16" y="138" width="172" height="112" rx="6" fill="#232330" stroke="#45455c" stroke-width="1" />
+<text x="28" y="162" fill="#f9e2af" font-size="15" text-anchor="start" font-weight="600">5</text>
+<text x="176" y="162" fill="#a0a3bd" font-size="12" text-anchor="end" font-weight="400">Repeat up</text>
+<polyline points="30.0,232 66.0,180 66.0,232 102.0,180 102.0,232 138.0,180 138.0,232 174.0,180 174.0,232" fill="none" stroke="#a6e3a1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="198" y="138" width="172" height="112" rx="6" fill="#232330" stroke="#45455c" stroke-width="1" />
+<text x="210" y="162" fill="#f9e2af" font-size="15" text-anchor="start" font-weight="600">6</text>
+<text x="358" y="162" fill="#a0a3bd" font-size="12" text-anchor="end" font-weight="400">Up, then loud</text>
+<polyline points="212.0,232 248.0,180 356.0,180" fill="none" stroke="#a6e3a1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="380" y="138" width="172" height="112" rx="6" fill="#232330" stroke="#45455c" stroke-width="1" />
+<text x="392" y="162" fill="#f9e2af" font-size="15" text-anchor="start" font-weight="600">7</text>
+<text x="540" y="162" fill="#a0a3bd" font-size="12" text-anchor="end" font-weight="400">Up and down</text>
+<polyline points="394.0,232 430.0,180 466.0,232 502.0,180 538.0,232" fill="none" stroke="#a6e3a1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="562" y="138" width="172" height="112" rx="6" fill="#232330" stroke="#45455c" stroke-width="1" />
+<text x="574" y="162" fill="#f9e2af" font-size="15" text-anchor="start" font-weight="600">8</text>
+<text x="722" y="162" fill="#a0a3bd" font-size="12" text-anchor="end" font-weight="400">Up once</text>
+<polyline points="576.0,232 612.0,180 612.0,232 720.0,232" fill="none" stroke="#a6e3a1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

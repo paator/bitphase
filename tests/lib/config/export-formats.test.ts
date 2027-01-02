@@ -32,6 +32,22 @@ describe('export formats', () => {
 		expect(labels).not.toContain('SNDH');
 	});
 
+	it('says which formats leave out the FM of a YM2203', () => {
+		const labels = (scopes: string[]) =>
+			buildExportMenuItems(buildChipConfiguration(scopes)).map((item) => item.label);
+		const ym2203 = ['ym2203/fm', 'ym2203/ssg'];
+		expect(labels(ym2203)).toEqual([
+			'WAV',
+			'PSG (without FM)',
+			'TAYM (without FM)',
+			'SNDH (without FM)',
+			'VGM',
+			'TAP'
+		]);
+		expect(labels([...ym2203, ...ym2203, 'ay'])).toContain('VGM');
+		expect(labels([...ym2203, ...ym2203, ...ym2203])).not.toContain('VGM');
+	});
+
 	it('shows NSF for one NES, one AY, or both', () => {
 		const single = buildExportMenuItems(buildChipConfiguration(['nes']));
 		expect(single.map((item) => item.label)).toContain('NSF');

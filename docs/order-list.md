@@ -2,11 +2,13 @@
 
 The **order list** is the song arrangement. Patterns hold the notes; the order decides **which patterns play, and in what sequence**. Playback walks the list from top to bottom.
 
-Each slot shows a two-digit pattern id (`00`-`99`). The same id can appear more than once - those slots share the same pattern data. The [pattern editor](/pattern-editor) always shows the pattern for the **currently selected** order slot.
+Each slot shows a two-digit pattern id (`00`-`99`). The same id can appear more than once - those slots share the same pattern data. The [pattern editor](./pattern-editor.md) always shows the pattern for the **currently selected** order slot.
 
 ## Where to find it
 
-The order lives in the **Order** card on the left of the song view, beside the pattern editor(s).
+The order lives in the **Order** card on the left of the chip view, beside the pattern editor(s).
+
+<img src="./images/order-list.webp" alt="The order list with the buttons beside the selected slot" width="82">
 
 Each slot can show:
 
@@ -43,7 +45,7 @@ If the list is long, fade arrows (`▲` / `▼`) hint that more slots exist abov
 Selecting a slot loads that pattern in the editor and moves the cursor to row `0`. You can also leave the top or bottom of the pattern editor to jump into the previous or next order entry when one exists.
 
 ::: tip
-One shared order drives the whole project. If you have several chip songs side by side, they all follow the same order index - handy for multi-chip arrangements.
+One shared order drives the whole project. If you have several chips side by side, they all follow the same order index - handy for multi-chip arrangements.
 :::
 
 ## Editing the order
@@ -86,6 +88,6 @@ Colors are a visual aid for structuring the song - for example mark intro, verse
 
 ## Multi-chip projects
 
-The project has **one shared order**. Each song (chip) keeps its own pattern data for those ids.
+The project has **one shared order**. Each chip keeps its own pattern data for those ids. The exception is a TurboSound project in [PT3 compatibility mode](./import-export.md#turbosound-projects), where each AY has its own order.
 
-When you **Add**, **Clone**, **Make Unique**, or type a new id, Bitphase keeps every song in sync so the same order positions exist across chips. Adding a new song with **File → New Song** creates matching empty patterns for the ids already in the order.
+When you **Add**, **Clone**, **Make Unique**, or type a new id, Bitphase keeps every chip in sync so the same order positions exist across chips. Adding a new chip with **File → New → Chip** creates matching empty patterns for the ids already in the order.

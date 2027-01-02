@@ -10,8 +10,10 @@ import {
 	genericValueToEffect,
 	getChannelEffectFieldKey,
 	getEffectColumnCountFromGenericChannel,
-	isChannelEffectFieldKey
+	isChannelEffectFieldKey,
+	patternChannelSchema
 } from '../../chips/base/channel-effect-columns';
+import { volumeMaxForSchema } from '../../chips/base/field-range';
 import { toNumber } from '../../utils/type-guards';
 import { LuaExecutor } from './lua-executor';
 import {
@@ -35,6 +37,7 @@ export interface ScriptExtractionContext {
 	converter: PatternConverter;
 	selectedChannels: Set<number>;
 	schema: ChipSchema;
+	virtualChannelMap?: Record<number, number>;
 }
 
 export class UserScriptsService {
@@ -85,7 +88,7 @@ export class UserScriptsService {
 	}
 
 	static createScriptContext(context: ScriptExtractionContext): ScriptContext {
-		const { pattern, bounds, schema } = context;
+		const { pattern, bounds, schema, selectedChannels, virtualChannelMap } = context;
 		const { rows, globals } = this.extractSelectionData(context);
 
 		return {
@@ -101,7 +104,10 @@ export class UserScriptsService {
 			channelCount: pattern.channels.length,
 			chip: buildChipInfo(
 				schema,
-				pattern.channels.map((channel) => channel.label)
+				pattern.channels.map((channel) => channel.label),
+				volumeMaxForSchema(
+					patternChannelSchema(schema, Math.min(...selectedChannels), virtualChannelMap)
+				)
 			)
 		};
 	}

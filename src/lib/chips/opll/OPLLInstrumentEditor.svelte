@@ -17,6 +17,8 @@
 	import { NativeSelect } from '../../components/NativeSelect';
 	import { PillTabs, type PillTab } from '../../components/PillTabs';
 	import { projectStore } from '../../stores/project.svelte';
+	import FmWaveform from '../ymfm/FmWaveform.svelte';
+	import { FM_WAVE_SAMPLES } from '../ymfm/waveform';
 	import OPLLOperatorPanel from './OPLLOperatorPanel.svelte';
 	import { readOpllInstrument } from './instrument-spec';
 	import { OPLL_MACRO_TABS } from './macros';
@@ -29,13 +31,10 @@
 	} from './patch';
 	import { isOpllDrumMode } from './schema';
 	import { editOpllOperator, editOpllVoice, selectOpllPatch, shownOpllVoice } from './voice-edit';
-	import { opllWaveform, wavePath } from './voice-shape';
+	import { opllWaveform } from './voice-shape';
 
 	const MODULATOR_COLOR = 'var(--color-pattern-effect)';
 	const CARRIER_COLOR = 'var(--color-pattern-note)';
-	const WAVE_WIDTH = 460;
-	const WAVE_HEIGHT = 56;
-	const WAVE_SAMPLES = 460;
 	const LEVEL_STEP_DB = 0.75;
 
 	const TABS: PillTab[] = [
@@ -92,7 +91,6 @@
 	const voice = $derived(shownOpllVoice(opll));
 	const isCustom = $derived(opll.patch === OPLL_CUSTOM_PATCH);
 	const isDrums = $derived(opll.patch === OPLL_DRUMS_PATCH);
-	const waveform = $derived(wavePath(opllWaveform(voice, WAVE_SAMPLES), WAVE_WIDTH, WAVE_HEIGHT));
 	const hasDrums = $derived(
 		projectStore.songs.some((song) => song.chipType === 'opll' && isOpllDrumMode(song))
 	);
@@ -205,27 +203,7 @@
 					channels, each of them plays its own drum instead.
 				</p>
 			{:else}
-				<svg
-					viewBox="0 -4 {WAVE_WIDTH} {WAVE_HEIGHT + 8}"
-					preserveAspectRatio="none"
-					class="block h-16 w-full rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface-secondary)]"
-					role="img"
-					aria-label="Waveform at the sustain level">
-					<title>Waveform at the sustain level</title>
-					<line
-						x1="0"
-						x2={WAVE_WIDTH}
-						y1={WAVE_HEIGHT / 2}
-						y2={WAVE_HEIGHT / 2}
-						stroke="var(--color-app-border)"
-						vector-effect="non-scaling-stroke" />
-					<path
-						d={waveform}
-						fill="none"
-						stroke="var(--color-pattern-envelope)"
-						stroke-width="1.5"
-						vector-effect="non-scaling-stroke" />
-				</svg>
+				<FmWaveform wave={opllWaveform(voice, FM_WAVE_SAMPLES)} />
 
 				<div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-1">
 					<OPLLOperatorPanel

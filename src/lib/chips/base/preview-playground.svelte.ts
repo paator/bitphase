@@ -1,7 +1,9 @@
-import { getContext } from 'svelte';
+import { getContext, untrack } from 'svelte';
 import type { Chip } from '../types';
+import type { SlotProcessor } from './processor';
 import type { Instrument, Pattern } from '../../models/song';
 import type { AudioService } from '../../services/audio/audio-service';
+import type { ChipSettings } from '../../services/audio/chip-settings';
 import { fitNoteString, formatNoteFromEnum, midiNoteToNoteString } from '../../utils/note-utils';
 import { PatternNoteInput } from '../../services/pattern/editing/pattern-note-input';
 import { editorStateStore } from '../../stores/editor-state.svelte';
@@ -14,6 +16,7 @@ import { ShortcutString } from '../../utils/shortcut-string';
 import { tableIdToDisplayChar } from '../../utils/table-id';
 import { ACTION_TOGGLE_PLAYBACK } from '../../config/keybindings';
 import { filterInstrumentsForChip } from '../../services/instrument/instrument-filter';
+import { formatHexLevel, volumeMaxForSchema } from './field-range';
 import {
 	buildPreviewPattern,
 	clampVolumeInput,
@@ -48,9 +51,11 @@ export type ChipPreviewPlaygroundOptions = {
 
 export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOptions) {
 	let table = $state('');
-	let volume = $state('F');
-	let left = $state('F');
-	let right = $state('F');
+	const volumeMax = $derived(volumeMaxForSchema(options.getChip().schema));
+	const loudest = untrack(() => formatHexLevel(volumeMax, volumeMax));
+	let volume = $state(loudest);
+	let left = $state(loudest);
+	let right = $state(loudest);
 	let activeNotes = $state<Array<{ key: string; note: string; slot: number }>>([]);
 	let playbackNotes = $state<string[]>([]);
 	let lastPlayedNotes = $state<string[]>(['C-4']);
@@ -69,7 +74,7 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 	let hadActiveNotes = false;
 	let wasPlaying = false;
 	let releaseTimer = 0;
-	let savedStereoLayout: string | undefined;
+	const savedStereoLayouts = new Map<ChipSettings, string>();
 
 	function channelCount() {
 		const labels = options.getPreviewChannelLabels?.();
@@ -81,14 +86,26 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 		return previewChannelForNote(0, channelCount(), options.getPreviewChannelIndex?.() ?? 0);
 	}
 
-	function currentPreviewProcessors() {
-		const chip = options.getChip();
-		return audioService.chipProcessors.filter(
-			(p, index) =>
-				p.chip === chip &&
-				p.isAudioNodeAvailable() &&
-				(!projectStore.hasSongBanks || index === projectStore.activeSongIndex)
+	function previewSlots(chipIndex: number): SlotProcessor[] {
+		const { type } = options.getChip();
+		return audioService.chipProcessors[chipIndex]!.slots.map(
+			({ processor }) => processor
+		).filter(({ chip }) => chip.type === type);
+	}
+
+	function previewChipIndices(): number[] {
+		return audioService.chipProcessors.flatMap((_, index) =>
+			previewSlots(index).length > 0 &&
+			(!projectStore.hasSongBanks || index === projectStore.activeSongIndex)
+				? [index]
+				: []
 		);
+	}
+
+	function currentPreviewProcessors() {
+		return previewChipIndices()
+			.flatMap(previewSlots)
+			.filter((processor) => processor.isAudioNodeAvailable());
 	}
 
 	function maxPoly() {
@@ -118,9 +135,7 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 	}
 
 	function interruptHz(): number {
-		const chip = options.getChip();
-		const index = audioService.chipProcessors.findIndex((processor) => processor.chip === chip);
-		const hz = index >= 0 ? projectStore.songs[index]?.interruptFrequency : 0;
+		const hz = projectStore.setupForChip(options.getChip().type)?.interruptFrequency ?? 0;
 		return hz > 0 ? hz : 50;
 	}
 
@@ -145,11 +160,19 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 		if (processors.length > 0) {
 			audioService.setPreviewActiveForChips(null);
 		}
-		if (savedStereoLayout !== undefined) {
-			audioService.chipSettings
-				.forChip(options.getChip().type)
-				.set('stereoLayout', savedStereoLayout);
-			savedStereoLayout = undefined;
+		savedStereoLayouts.forEach((layout, settings) => settings.set('stereoLayout', layout));
+		savedStereoLayouts.clear();
+	}
+
+	function playInMono(processors: readonly SlotProcessor[], chip: Chip): void {
+		const setting = chip.schema.settings?.find(({ key }) => key === 'stereoLayout');
+		if (!setting) return;
+		for (const processor of processors) {
+			const settings = audioService.chipSettingsFor(processor);
+			if (savedStereoLayouts.has(settings)) continue;
+			const layout = settings.get('stereoLayout') ?? setting.defaultValue ?? 'mono';
+			savedStereoLayouts.set(settings, String(layout));
+			settings.set('stereoLayout', 'mono');
 		}
 	}
 
@@ -258,25 +281,9 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 			}
 			return;
 		}
-		const chipSettings = audioService.chipSettings.forChip(chip.type);
-		const stereoLayoutSetting = chip.schema.settings?.find(
-			(setting) => setting.key === 'stereoLayout'
-		);
-		if (stereoLayoutSetting && savedStereoLayout === undefined) {
-			savedStereoLayout =
-				(chipSettings.get('stereoLayout') as string) ??
-				String(stereoLayoutSetting.defaultValue ?? 'mono');
-			chipSettings.set('stereoLayout', 'mono');
-		}
+		playInMono(processors, chip);
 		hadActiveNotes = true;
-		const chipIndices = audioService.chipProcessors
-			.map((p, i) =>
-				p.chip === chip &&
-				(!projectStore.hasSongBanks || i === projectStore.activeSongIndex)
-					? i
-					: -1
-			)
-			.filter((i) => i >= 0);
+		const chipIndices = previewChipIndices();
 		if (chipIndices.length > 0) {
 			audioService.setPreviewActiveForChips(chipIndices);
 		}
@@ -423,27 +430,39 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 	}
 
 	function handleVolumeInput(event: Event) {
-		volume = filterVolumeInput((event.currentTarget as HTMLInputElement).value || '', volume);
+		volume = filterVolumeInput(
+			(event.currentTarget as HTMLInputElement).value || '',
+			volume,
+			volumeMax
+		);
 	}
 
 	function clampVolume() {
-		volume = clampVolumeInput(volume);
+		volume = clampVolumeInput(volume, volumeMax);
 	}
 
 	function handleLeftInput(event: Event) {
-		left = filterVolumeInput((event.currentTarget as HTMLInputElement).value || '', left);
+		left = filterVolumeInput(
+			(event.currentTarget as HTMLInputElement).value || '',
+			left,
+			volumeMax
+		);
 	}
 
 	function clampLeft() {
-		left = clampVolumeInput(left);
+		left = clampVolumeInput(left, volumeMax);
 	}
 
 	function handleRightInput(event: Event) {
-		right = filterVolumeInput((event.currentTarget as HTMLInputElement).value || '', right);
+		right = filterVolumeInput(
+			(event.currentTarget as HTMLInputElement).value || '',
+			right,
+			volumeMax
+		);
 	}
 
 	function clampRight() {
-		right = clampVolumeInput(right);
+		right = clampVolumeInput(right, volumeMax);
 	}
 
 	return {
@@ -452,6 +471,9 @@ export function createChipPreviewPlayground(options: ChipPreviewPlaygroundOption
 		},
 		set table(value: string) {
 			table = value;
+		},
+		get loudestVolume() {
+			return formatHexLevel(volumeMax, volumeMax);
 		},
 		get volume() {
 			return volume;

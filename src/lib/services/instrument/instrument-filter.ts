@@ -1,3 +1,5 @@
+import type { Chip } from '../../chips/types';
+import type { ChipProcessor } from '../../chips/base/processor';
 import type { Instrument, Song } from '../../models/song';
 import { belongsToSong } from '../../utils/song-bank';
 import { DEFAULT_CHIP_TYPE } from '../../chips/chip-registration';
@@ -19,13 +21,9 @@ export function filterInstrumentsForChip(
 }
 
 export function getActiveChipTypes(songs: Song[]): Set<string> {
-	const types = new Set<string>();
-	for (const song of songs) {
-		if (song.chipType) {
-			types.add(song.chipType);
-		}
-	}
-	return types;
+	return new Set(
+		songs.flatMap(({ setups }) => setups.flatMap(({ chipType }) => chipType || []))
+	);
 }
 
 export function filterInstrumentsForActiveChipTypes(
@@ -38,15 +36,17 @@ export function filterInstrumentsForActiveChipTypes(
 	);
 }
 
+export function getProjectChips(chipProcessors: readonly Pick<ChipProcessor, 'slots'>[]): Chip[] {
+	const chips = chipProcessors.flatMap(({ slots }) =>
+		slots.map(({ processor }) => processor.chip)
+	);
+	return [...new Map(chips.map((chip) => [chip.type, chip])).values()];
+}
+
 export function getOrderedProjectChipTypes(
-	chipProcessors: { chip: { type: string } }[]
+	chipProcessors: readonly Pick<ChipProcessor, 'slots'>[]
 ): string[] {
-	const ordered: string[] = [];
-	for (const processor of chipProcessors) {
-		const type = processor.chip.type;
-		if (type && !ordered.includes(type)) ordered.push(type);
-	}
-	return ordered;
+	return getProjectChips(chipProcessors).flatMap(({ type }) => type || []);
 }
 
 export function resolveInstrumentPreviewChip<T extends { type: string }>(

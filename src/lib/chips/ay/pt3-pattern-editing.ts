@@ -1,3 +1,5 @@
+import type { ChipSetup } from '../../models/chip-setup';
+import { withPartChips } from '../composite/chip';
 import type { Chip } from '../types';
 import { describeGeneralEffect } from '../base/effect-status';
 import { generalPianoEffectGesture } from '../base/piano-effect-gesture';
@@ -22,6 +24,16 @@ import {
 } from '../base/channel-effect-columns';
 
 export function patternEditingChip(chip: Chip, song: Song | undefined): Chip {
+	const { parts } = song ?? {};
+	return chip.parts && parts
+		? withPartChips(
+				chip,
+				chip.parts.map((part, index) => editingChipForSetup(part.chip, parts[index]))
+			)
+		: editingChipForSetup(chip, song);
+}
+
+function editingChipForSetup(chip: Chip, song: ChipSetup | undefined): Chip {
 	const editor = baseEditingChip(chip, song);
 	if (chip.type !== 'ay' || isPt3Song(song) || song?.getSetting('envelopePitchDithering') !== true) {
 		return editor;
@@ -45,7 +57,7 @@ export function patternEditingChip(chip: Chip, song: Song | undefined): Chip {
 	};
 }
 
-function baseEditingChip(chip: Chip, song: Song | undefined): Chip {
+function baseEditingChip(chip: Chip, song: ChipSetup | undefined): Chip {
 	if (!song) return chip;
 	if (chip.type !== 'ay' || !isPt3Song(song)) {
 		const schema = resolveSchemaForSettings(chip.schema, song.settingValues());

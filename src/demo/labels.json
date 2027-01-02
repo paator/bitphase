@@ -9,5 +9,9 @@
 	"angel_island.btp": {
 		"label": "Sega Sound Team (conv. by phase-mod) - Angel Island Act 1",
 		"group": "2xSAA"
+	},
+	"tech_support_from_moe_bius.btp": {
+		"label": "Otomata Labs - Tech Support From Moe-Bius",
+		"group": "2xYM2203"
 	}
 }

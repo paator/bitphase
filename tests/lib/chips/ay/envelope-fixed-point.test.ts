@@ -95,7 +95,7 @@ describe('AY envelope fraction column', () => {
 			);
 		const enabled = () => projectStore.songs.map((s) => s.getSetting('envelopePitchDithering'));
 		const rounded = [10, 0, -1, 1, 11, 11];
-		projectStore.setEnvelopePitchDithering(false);
+		projectStore.setEnvelopePitchDithering('ay', false);
 		expect(periods()).toEqual(rounded);
 		expect(enabled()).toEqual([false, false]);
 		const saved = FileImportService.reconstructFromJson(
@@ -110,7 +110,7 @@ describe('AY envelope fraction column', () => {
 		undoRedoStore.redo();
 		expect(periods()).toEqual(rounded);
 		expect(enabled()).toEqual([false, false]);
-		projectStore.setEnvelopePitchDithering(true);
+		projectStore.setEnvelopePitchDithering('ay', true);
 		expect(periods()).toEqual(rounded);
 		expect(enabled()).toEqual([true, true]);
 	});

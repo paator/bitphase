@@ -151,13 +151,13 @@ class EffectAlgorithms {
 		};
 	}
 
-	static slideVolume(level, parameter) {
+	static slideVolume(level, parameter, max = 15) {
 		let volume = level | 0;
 		if (volume < 0) volume = 0;
 		volume -= parameter & 0x0f;
 		if (volume < 0) volume = 0;
 		volume += (parameter >> 4) & 0x0f;
-		if (volume > 15) volume = 15;
+		if (volume > max) volume = max;
 		return volume;
 	}
 

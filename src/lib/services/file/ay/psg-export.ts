@@ -4,6 +4,7 @@ import {
 	type IndependentPlaybackPlan
 } from '../../playback/project-sequences';
 import type { Project } from '../../../models/project';
+import { splitChipParts } from '../split-chip-parts';
 import { EffectType, NoteName, type Pattern, type Song } from '../../../models/song';
 import { downloadFile, sanitizeFilename } from '../../../utils/file-download';
 import { getTotalVirtualChannelCount } from '../../../models/virtual-channels';
@@ -578,7 +579,7 @@ class PsgExportService {
 		captureOptions: CaptureRegisterOptions = {}
 	): Promise<SongCaptureResult[]> {
 		if (songIndices.length === 0) {
-			throw new Error('No AY songs to export');
+			throw new Error('No AY chips to export');
 		}
 
 		const interruptFrequency = project.songs[songIndices[0]!]?.interruptFrequency ?? 50;
@@ -589,7 +590,7 @@ class PsgExportService {
 			}
 			if ((song.interruptFrequency ?? 50) !== interruptFrequency) {
 				throw new Error(
-					'PSG export requires all AY songs to use the same interrupt frequency'
+					'PSG export requires all AY chips to use the same interrupt frequency'
 				);
 			}
 		}
@@ -710,7 +711,7 @@ class PsgExportService {
 
 		const aySongIndices = listAySongIndices(project);
 		if (aySongIndices.length === 0) {
-			throw new Error('Project has no AY songs to export');
+			throw new Error('Project has no AY chips to export');
 		}
 
 		const exportSongIndex = resolveSingleAySongIndex(project, songIndex);
@@ -909,7 +910,7 @@ export async function exportToPSG(
 	abortSignal?: AbortSignal
 ): Promise<void> {
 	try {
-		await psgExportService.export(project, songIndex, onProgress, abortSignal);
+		await psgExportService.export(splitChipParts(project), songIndex, onProgress, abortSignal);
 	} catch (error) {
 		if (error instanceof Error && error.message === 'Export cancelled') {
 			onProgress?.(0, 'Export cancelled');

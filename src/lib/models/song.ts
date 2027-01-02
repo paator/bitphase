@@ -1,13 +1,24 @@
-import type { ChipSchema, ChipField, ChipSettingsTarget } from '../chips/base/schema';
-import { getDefaultForFieldType, resolveSchemaForSettings } from '../chips/base/schema';
+import type { ChipSchema, ChipField } from '../chips/base/schema';
+import {
+	getDefaultForFieldType,
+	partIndexForChannel,
+	partIndexForGlobals,
+	partSettingsScope
+} from '../chips/base/schema';
 import { DEFAULT_CHIP_TYPE } from '../chips/chip-registration';
 import { schemaForChip } from '../chips/chip-schemas';
+import { recomposeChipSchema } from '../chips/composite/schema';
 import {
 	applySharedEffectColumnCounts,
 	getSharedEffectColumnCounts
 } from '../chips/base/channel-effect-columns';
+import { ChipSetup, SongPart } from './chip-setup';
 import { CommandDelayStyle } from './command-delay-style';
-import { computeEffectiveChannelLabels, type VirtualChannelRoleMap } from './virtual-channels';
+import {
+	computeEffectiveChannelLabels,
+	getHardwareChannelIndex,
+	type VirtualChannelRoleMap
+} from './virtual-channels';
 
 enum NoteName {
 	None = 0,
@@ -192,54 +203,70 @@ export interface SongSequence {
 	patternOrderColors: Record<number, string>;
 }
 
-class Song implements ChipSettingsTarget {
+class Song extends ChipSetup {
 	public patterns: Pattern[];
 	public title?: string;
 	public author?: string;
 	public sequence?: SongSequence;
-	public tuningTable: number[];
 	public defaultPatternLength: number;
-	public chipType?: string;
-	public chipVariant?: string;
-	public chipFrequency?: number;
-	public interruptFrequency: number;
 	public commandDelayStyle: CommandDelayStyle = CommandDelayStyle.VortexTracker;
-	public tuningTableIndex?: number;
-	public a4TuningHz?: number;
 	public virtualChannelMap: Record<number, number> = {};
 	public virtualChannelRoles: VirtualChannelRoleMap = {};
-	#schema?: ChipSchema;
+	public parts?: SongPart[];
 
-	constructor(schema?: ChipSchema) {
-		this.#schema = schema;
+	constructor(schema?: ChipSchema, settingsScope?: string) {
+		super(schema, settingsScope);
 		this.defaultPatternLength = DEFAULT_PATTERN_LENGTH;
 		this.patterns = [new Pattern(0, this.defaultPatternLength, schema)];
-		this.tuningTable = [];
-		this.interruptFrequency = 50;
+		if (schema?.parts) {
+			this.parts = schema.parts.map(
+				({ role, schema: partSchema }) =>
+					new SongPart(role, partSchema, partSettingsScope(schema.chipType, role))
+			);
+		}
 	}
 
-	setSchema(schema: ChipSchema): void {
-		this.#schema = schema;
+	get setups(): readonly ChipSetup[] {
+		return this.parts ?? [this];
 	}
 
-	getSchema(): ChipSchema | undefined {
-		return this.#schema && resolveSchemaForSettings(this.#schema, this.settingValues());
+	part(role: string): SongPart | undefined {
+		return this.parts?.find((part) => part.role === role);
 	}
 
-	settingValues(): Record<string, unknown> {
-		return this as unknown as Record<string, unknown>;
+	setupForChannel(channelIndex: number): ChipSetup {
+		const schema = this.getSchema();
+		if (!schema || !this.parts) return this;
+		const hardwareChannelIndex = getHardwareChannelIndex(
+			channelIndex,
+			schema.channelLabels,
+			this.virtualChannelMap
+		);
+		return this.parts[partIndexForChannel(schema, hardwareChannelIndex)] ?? this;
 	}
 
-	getSetting(key: string): unknown {
-		return this.settingValues()[key];
+	setupForGlobals(): ChipSetup {
+		const schema = this.getSchema();
+		return (schema && this.parts?.[partIndexForGlobals(schema)]) ?? this;
 	}
 
-	setSetting(key: string, value: unknown): void {
-		this.settingValues()[key] = value;
+	shareSetting(key: string, value: unknown): void {
+		for (const setup of new Set<ChipSetup>([this, ...this.setups])) {
+			setup.setSetting(key, value);
+		}
 	}
 
-	applySettings(values: Readonly<Record<string, unknown>>): void {
-		Object.assign(this, values);
+	setInterruptFrequency(frequency: number): void {
+		this.shareSetting('interruptFrequency', frequency);
+	}
+
+	override getSchema(): ChipSchema | undefined {
+		const schema = super.getSchema();
+		if (!schema || !this.parts) return schema;
+		return recomposeChipSchema(
+			schema,
+			this.parts.map((part) => part.getSchema()!)
+		);
 	}
 
 	getEffectiveChannelLabels(): string[] {

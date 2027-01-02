@@ -89,8 +89,8 @@
 				<input
 					type="text"
 					class="h-7 pointer-coarse:h-9 w-8 rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface)] px-1.5 uppercase disabled:cursor-not-allowed disabled:opacity-50"
-					maxlength={1}
-					placeholder="F"
+					maxlength={playground.loudestVolume.length}
+					placeholder={playground.loudestVolume}
 					disabled={playground.isDisabled}
 					bind:value={playground.volume}
 					onblur={playground.clampVolume}

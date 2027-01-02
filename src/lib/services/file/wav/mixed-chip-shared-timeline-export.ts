@@ -79,11 +79,11 @@ export async function renderMixedChipSharedTimelineSlots(
 		for (const slot of slots) {
 			const song = project.songs[slot.songIndex];
 			if (!song?.chipType) {
-				throw new Error(`Song ${slot.songIndex + 1} has no chip type`);
+				throw new Error(`Chip ${slot.songIndex + 1} has no type`);
 			}
 			const chip = getChip(song.chipType);
 			if (!chip) {
-				throw new Error(`No chip available for song ${slot.songIndex + 1}`);
+				throw new Error(`No emulator available for chip ${slot.songIndex + 1}`);
 			}
 			const renderer = chip.createRenderer(resourceLoader, {
 				chipType: chip.type,

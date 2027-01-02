@@ -21,6 +21,7 @@ export interface GlobalStickyCarry {
 }
 
 export interface PlaybackCarryState {
+	parts?: readonly (PlaybackCarryState | null)[];
 	channelFields?: Array<Record<string, unknown>>;
 	globalFields?: Record<string, unknown>;
 	channelStickyEffects?: PlaybackEffectCommand[][];

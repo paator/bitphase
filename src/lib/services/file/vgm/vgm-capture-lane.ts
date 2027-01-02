@@ -86,7 +86,7 @@ export function patternsInOrder(
 		}
 	}
 	if (patterns.length === 0) {
-		throw new Error(`No patterns found for song ${songIndex + 1}`);
+		throw new Error(`No patterns found for chip ${songIndex + 1}`);
 	}
 	return patterns;
 }

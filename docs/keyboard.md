@@ -38,6 +38,7 @@ Shortcuts are customizable under **Settings → Keyboard**. Defaults below use `
 | Swap channels right   | `Mod+Alt+→`   |
 | Insert pattern row    | `Mod+I`       |
 | Remove pattern row    | `Mod+R`       |
+| Transpose Chip...     | `Mod+Shift+T` |
 | Apply script...       | `Mod+Shift+S` |
 | Change instrument…    | `Mod+Shift+I` |
 
@@ -62,11 +63,11 @@ Shortcuts are customizable under **Settings → Keyboard**. Defaults below use `
 
 ## Panels
 
-| Action               | Default |
-| -------------------- | ------- |
-| Toggle expand panel  | `Mod+\` |
+| Action              | Default |
+| ------------------- | ------- |
+| Toggle expand panel | `Mod+\` |
 
-Works from the pattern editor too. Expands/collapses the instruments & tables side panel. `Escape` also collapses when expanded.
+Works from the pattern editor too. It makes the instruments and tables panel wide, or narrow again. `Escape` also makes it narrow.
 
 ## Note entry (piano keyboard)
 
@@ -90,29 +91,29 @@ With the pattern editor focused on a note field, keys map like a tracker piano l
 With the default shortcuts, `/` is **octave down**, so it does not enter the piano **E** from the table above. Remap octave down under **Settings → Keyboard** if you want `/` for note entry.
 :::
 
-### Note off
+### Note off and release
 
-Press `A` for **OFF** (note cut / note off).
+Press `A` for **OFF**, or `\` for `===`, a [release](./pattern-editor.md#off-and-release).
 
 ### Lowest and highest note
 
-Press `]` for `0-0`, the [lowest pitch the chip can play](/pattern-editor#lowest-and-highest-notes), or `'` for `H-H`, the highest.
+Press `]` for `0-0`, the [lowest pitch the chip can play](./pattern-editor.md#lowest-and-highest-notes), or `'` for `H-H`, the highest.
 
 ### MIDI
 
-MIDI keyboards can also enter notes when MIDI input is enabled in settings.
+To enter notes from a MIDI keyboard, open **Settings → Keyboard**, click **Load MIDI devices**, and choose your keyboard under **MIDI device**.
 
 ## Piano roll
 
-The [piano roll](/piano-roll) is experimental. Once it is open, these shortcuts apply on the grid:
+The [piano roll](./piano-roll.md) is experimental. Once it is open, these shortcuts apply on the grid:
 
-| Action                         | Default                          |
-| ------------------------------ | -------------------------------- |
-| Play / pause                   | `Space`                          |
-| Move the selected note         | Arrow keys                       |
-| Move the selected note an octave | `Shift` + `↑` / `↓`            |
-| Delete the selection           | `Delete` / `Backspace`           |
-| Copy / cut / paste             | `Mod+C` / `Mod+X` / `Mod+V`      |
-| Select visible notes           | `Mod+A`                          |
+| Action                           | Default                     |
+| -------------------------------- | --------------------------- |
+| Play / pause                     | `Space`                     |
+| Move the selected note           | Arrow keys                  |
+| Move the selected note an octave | `Shift` + `↑` / `↓`         |
+| Delete the selection             | `Delete` / `Backspace`      |
+| Copy / cut / paste               | `Mod+C` / `Mod+X` / `Mod+V` |
+| Select visible notes             | `Mod+A`                     |
 
 Note keys use the same piano layout as the pattern editor, and land on the current row.

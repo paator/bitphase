@@ -1,4 +1,5 @@
 import type { Project } from '../../../models/project';
+import { splitChipParts } from '../split-chip-parts';
 import { projectForSong } from '../../playback/project-sequences';
 import { downloadFile, sanitizeFilename } from '../../../utils/file-download';
 import JSZip from 'jszip';
@@ -85,7 +86,7 @@ export async function generateSharedTaymFiles(
 }
 
 export async function exportToTaym(
-	project: Project,
+	source: Project,
 	songIndex: number = 0,
 	onProgress?: (progress: number, message: string) => void,
 	abortSignal?: AbortSignal
@@ -96,9 +97,10 @@ export async function exportToTaym(
 			throw new Error('Export cancelled');
 		}
 
+		const project = splitChipParts(source);
 		const aySongIndices = listAySongIndices(project);
 		if (aySongIndices.length === 0) {
-			throw new Error('Project has no AY songs to export');
+			throw new Error('Project has no AY chips to export');
 		}
 
 		onProgress?.(10, 'Loading processor modules...');

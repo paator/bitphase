@@ -13,6 +13,7 @@
 		resolveSchemaField
 	} from '../../chips/base/channel-effect-columns';
 	import { describePatternEffect, getEffectFromPattern } from '../../chips/base/effect-status';
+	import { chipForCell } from '../../chips/composite/chip';
 	import {
 		ACTION_REDO,
 		ACTION_SELECT_ALL,
@@ -72,21 +73,27 @@
 	const song = $derived(projectStore.songs[songIndex]);
 	const chip = $derived(chipProcessor && patternEditingChip(chipProcessor.chip, song));
 
+	const cursorChip = $derived(
+		chip && chipForCell(chip, cursor?.channelIndex ?? 0, song?.virtualChannelMap)
+	);
+
 	const pt3Mode = $derived(projectStore.pt3Mode);
 	const orderIndex = $derived(session.orderIndex(songIndex));
 	const patternOrder = $derived(projectStore.orderForSong(songIndex).patternOrder);
 
 	const field = $derived(
-		chip && cursor?.fieldKey ? resolveSchemaField(chip.schema, cursor.fieldKey) : undefined
+		cursorChip && cursor?.fieldKey
+			? resolveSchemaField(cursorChip.schema, cursor.fieldKey)
+			: undefined
 	);
 	const takesNotes = $derived(
 		field?.type === 'note' ||
 			(editorStateStore.envelopeAsNote &&
-				isNoteEquivalentFieldKey(chip?.schema, cursor?.fieldKey ?? ''))
+				isNoteEquivalentFieldKey(cursorChip?.schema, cursor?.fieldKey ?? ''))
 	);
 
 	const effectAtCursor = $derived.by(() => {
-		if (!chip || !cursor?.fieldKey) return null;
+		if (!cursorChip || !cursor?.fieldKey) return null;
 		const pattern = projectStore.patterns[songIndex]?.find(
 			({ id }) => id === patternOrder[orderIndex]
 		);
@@ -96,29 +103,31 @@
 			session.row(songIndex),
 			cursor.fieldKey,
 			cursor.channelIndex,
-			chip.schema
+			cursorChip.schema
 		);
 	});
-	const effectHint = $derived(chip ? describePatternEffect(effectAtCursor, chip.hints) : null);
+	const effectHint = $derived(
+		cursorChip ? describePatternEffect(effectAtCursor, cursorChip.hints) : null
+	);
 
 	const keys = $derived.by(() => {
-		if (!chip || !cursor?.fieldKey || !field) return [];
+		if (!cursorChip || !cursor?.fieldKey || !field) return [];
 		return patternKeys(
 			{
 				type: field.type,
-				isEffect: isEffectFieldKey(cursor.fieldKey, chip.schema),
+				isEffect: isEffectFieldKey(cursor.fieldKey, cursorChip.schema),
 				charOffset: cursor.charOffset,
 				usesTable: (effectAtCursor?.tableIndex ?? -1) >= 0,
 				allowsTables: !pt3Mode,
 				slots: pt3Mode ? PT3_FIELD_SLOTS[cursor.fieldKey] : undefined
 			},
-			patternEffectSections([chip], pt3Mode).flatMap(({ hints }) => hints),
-			chip.schema.excludedEffectCommands
+			patternEffectSections([cursorChip], pt3Mode).flatMap(({ hints }) => hints),
+			cursorChip.schema.excludedEffectCommands
 		);
 	});
 
 	const instrumentOptions = $derived(
-		filterInstrumentsForChip(projectStore.bankInstruments, chip?.type ?? '').map(
+		filterInstrumentsForChip(projectStore.bankInstruments, cursorChip?.type ?? '').map(
 			({ id, name }) => ({
 				value: id,
 				label: `${instrumentIdLabel(id, pt3Mode)} ${name}`
@@ -126,10 +135,10 @@
 		)
 	);
 	$effect(() => {
-		if (!chip || instrumentOptions.length === 0) return;
-		const current = editorStateStore.getCurrentInstrument(chip.type);
+		if (!cursorChip || instrumentOptions.length === 0) return;
+		const current = editorStateStore.getCurrentInstrument(cursorChip.type);
 		if (instrumentOptions.some(({ value }) => value === current)) return;
-		editorStateStore.setCurrentInstrumentForChip(chip.type, instrumentOptions[0].value);
+		editorStateStore.setCurrentInstrumentForChip(cursorChip.type, instrumentOptions[0].value);
 	});
 
 	const stepOptions = $derived(

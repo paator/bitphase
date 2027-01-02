@@ -36,7 +36,7 @@
 							<span style="color: {COLOR.code}">E</span><span
 								style="color: {COLOR.delay}">1</span
 							><span style="color: {COLOR.table}">T</span><span
-								style="color: {COLOR.table}">X</span>
+								style="color: {COLOR.table}">Y</span>
 						</code>
 					</div>
 					<div>
@@ -49,7 +49,7 @@
 					<div>
 						<span class="font-medium text-[var(--color-app-text-primary)]">Table:</span>
 						<span class="ml-2 text-[var(--color-app-text-secondary)]"
-							>TX - values from table X each tick (0 = instrument duty)</span>
+							>TY - values from table Y each tick (0 = instrument duty)</span>
 					</div>
 					<div>
 						<span class="font-medium text-[var(--color-app-text-primary)]"
@@ -76,7 +76,7 @@
 					<h3 class="font-bold text-[var(--color-app-text-primary)]">Sweep Up</h3>
 				</div>
 				<p class="mb-3 text-[var(--color-app-text-secondary)]">
-					Hardware pitch sweep up on Pulse 1 / Pulse 2 (E2XY / E2TX). A new note clears
+					Hardware pitch sweep up on Pulse 1 / Pulse 2 (E2XY / E2TY). A new note clears
 					the sweep unless that note has E2 or E3.
 				</p>
 				<div class="mb-2 space-y-1">
@@ -94,7 +94,7 @@
 							<span style="color: {COLOR.code}">E</span><span
 								style="color: {COLOR.delay}">2</span
 							><span style="color: {COLOR.table}">T</span><span
-								style="color: {COLOR.table}">X</span>
+								style="color: {COLOR.table}">Y</span>
 						</code>
 					</div>
 					<div>
@@ -128,7 +128,7 @@
 					<h3 class="font-bold text-[var(--color-app-text-primary)]">Sweep Down</h3>
 				</div>
 				<p class="mb-3 text-[var(--color-app-text-secondary)]">
-					Same format as E2, sweeping down (E3XY / E3TX). A new note clears it the same
+					Same format as E2, sweeping down (E3XY / E3TY). A new note clears it the same
 					way.
 				</p>
 				<div class="mb-2 space-y-1">
@@ -146,7 +146,7 @@
 							<span style="color: {COLOR.code}">E</span><span
 								style="color: {COLOR.delay}">3</span
 							><span style="color: {COLOR.table}">T</span><span
-								style="color: {COLOR.table}">X</span>
+								style="color: {COLOR.table}">Y</span>
 						</code>
 					</div>
 					<div>
@@ -193,7 +193,7 @@
 							<span style="color: {COLOR.code}">E</span><span
 								style="color: {COLOR.delay}">4</span
 							><span style="color: {COLOR.table}">T</span><span
-								style="color: {COLOR.table}">X</span>
+								style="color: {COLOR.table}">Y</span>
 						</code>
 					</div>
 					<div>
@@ -204,7 +204,7 @@
 					<div>
 						<span class="font-medium text-[var(--color-app-text-primary)]">Table:</span>
 						<span class="ml-2 text-[var(--color-app-text-secondary)]"
-							>TX - level from table X each tick</span>
+							>TY - level from table Y each tick</span>
 					</div>
 					<div>
 						<span class="font-medium text-[var(--color-app-text-primary)]"

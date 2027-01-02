@@ -343,10 +343,14 @@ class TrackerPatternProcessor {
 		this.state.channelOnOffCounter[channelIndex] = 0;
 		this.state.channelArpeggioCounter[channelIndex] = 0;
 		this.state.channelVibratoCounter[channelIndex] = 0;
+		this._resetChannelVibratoOffset(channelIndex);
+		clearAllEffectTableSlots(this.state.channelEffectTableSlots, channelIndex);
+	}
+
+	_resetChannelVibratoOffset(channelIndex) {
 		if (this.state.channelVibratoSliding) {
 			this.state.channelVibratoSliding[channelIndex] = 0;
 		}
-		clearAllEffectTableSlots(this.state.channelEffectTableSlots, channelIndex);
 	}
 
 	_resetChannelEffectsOnNewNote(channelIndex, effects) {
@@ -365,6 +369,7 @@ class TrackerPatternProcessor {
 		if (!hasEffectOfType(EffectAlgorithms.VIBRATO)) {
 			this.state.channelVibratoCounter[channelIndex] = 0;
 		}
+		this._resetChannelVibratoOffset(channelIndex);
 		if (!hasEffectOfType(EffectAlgorithms.ON_OFF)) {
 			this.state.channelOnOffCounter[channelIndex] = 0;
 		}
@@ -753,7 +758,11 @@ class TrackerPatternProcessor {
 			counters[channelIndex] = delay === 0 ? 1 : delay;
 			const param = slides[channelIndex] | 0;
 			if (!param) continue;
-			volumes[channelIndex] = EffectAlgorithms.slideVolume(volumes[channelIndex], param);
+			volumes[channelIndex] = EffectAlgorithms.slideVolume(
+				volumes[channelIndex],
+				param,
+				this.state.volumeMax
+			);
 			this.chipAudioDriver.applyVolumeSlide?.(this.state, channelIndex, param);
 		}
 	}

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { ChipProcessor } from '../../chips/base/processor';
+	import { partLanes } from '../../chips/composite/part-lanes';
 	import type { Chip } from '../../chips/types';
 	import { filterInstrumentsForChip } from '../../services/instrument/instrument-filter';
 	import { editorStateStore } from '../../stores/editor-state.svelte';
@@ -20,14 +21,23 @@
 	} = $props();
 
 	const rowRequest = $derived(chip.loadPreviewRow?.() ?? null);
+	const lane = $derived.by(() => {
+		const song = projectStore.songs[songIndex];
+		const schema = song?.getSchema();
+		const slots = chipProcessors[songIndex]?.slots ?? [];
+		const slot = slots.findIndex(({ processor }) => processor.chip.type === chip.type);
+		return schema && slot >= 0 ? partLanes(schema, song.virtualChannelMap)[slot] : undefined;
+	});
 	const channelLabels = $derived.by(() => {
-		if (chip.type !== chipProcessors[songIndex]?.chip.type) return undefined;
-		const labels = projectStore.songs[songIndex]?.getEffectiveChannelLabels();
-		return labels && labels.length > 0 ? labels : undefined;
+		if (!lane) return undefined;
+		const labels = projectStore.songs[songIndex]
+			.getEffectiveChannelLabels()
+			.slice(lane.start, lane.end);
+		return labels.length > 0 ? labels : undefined;
 	});
 	const previewChannelIndex = $derived.by(() => {
-		if (!channelLabels || channelIndex < 0) return 0;
-		return Math.min(channelIndex, channelLabels.length - 1);
+		if (!lane || !channelLabels) return 0;
+		return Math.max(0, Math.min(channelIndex - lane.start, channelLabels.length - 1));
 	});
 	const instrumentId = $derived.by(() => {
 		const instruments = filterInstrumentsForChip(projectStore.bankInstruments, chip.type);
@@ -39,8 +49,8 @@
 	});
 	const tuningTable = $derived.by(() => {
 		void tuningTableVersion;
-		const index = chipProcessors.findIndex((processor) => processor.chip.type === chip.type);
-		return projectStore.songs[index >= 0 ? index : songIndex]?.tuningTable ?? [];
+		const setup = projectStore.setupForChip(chip.type) ?? projectStore.songs[songIndex];
+		return setup?.tuningTable ?? [];
 	});
 </script>
 

@@ -1,7 +1,8 @@
 import type { EditingContext, FieldInfo, PatternEditingResult } from './editing-context';
 import { PatternValueUpdates } from './pattern-value-updates';
 import { editorStateStore } from '../../../stores/editor-state.svelte';
-import { formatNoteFromEnum, midiNoteToNoteString, nearestOctave } from '../../../utils/note-utils';
+import { formatNoteFromEnum, midiNoteToNoteString } from '../../../utils/note-utils';
+import { nearestOctave } from '../../../utils/octave-range';
 import { noteStringToEnvelopePeriod } from '../../../utils/envelope-note-conversion';
 import { PatternNoteInput } from './pattern-note-input';
 

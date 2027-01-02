@@ -38,9 +38,11 @@
 	} = $props();
 
 	const hasAutoEnvelopeSong = $derived(
-		projectStore.songs.some((song) =>
-			AutoEnvService.supports(getChipByType(song.chipType || DEFAULT_CHIP_TYPE))
-		)
+		projectStore.songs
+			.flatMap(({ setups }) => setups)
+			.some(({ chipType }) =>
+				AutoEnvService.supports(getChipByType(chipType || DEFAULT_CHIP_TYPE))
+			)
 	);
 	function handleVolumeChange(event: Event) {
 		const target = event.target as HTMLInputElement;

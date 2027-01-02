@@ -14,13 +14,15 @@ import { projectStore } from '@/lib/stores/project.svelte';
 import { makeTurboSoundProject } from '../../../helpers/turbosound-project';
 
 function makeProcessor(): ChipProcessor {
-	return new Proxy({} as Record<string, unknown>, {
+	const processor: ChipProcessor = new Proxy({} as Record<string, unknown>, {
 		get(target, key: string) {
 			if (key === 'chip') return getChipByType('ay');
+			if (key === 'slots') return [{ processor, settingsScope: 'ay' }];
 			if (key === 'isAudioNodeAvailable') return () => true;
 			return (target[key] ??= vi.fn());
 		}
 	}) as unknown as ChipProcessor;
+	return processor;
 }
 
 describe('SongSession', () => {

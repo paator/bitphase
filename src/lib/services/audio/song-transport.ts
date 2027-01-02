@@ -1,4 +1,5 @@
 import type { ChipSchema } from '../../chips/base/schema';
+import { partLanes, partPattern } from '../../chips/composite/part-lanes';
 import type { Pattern } from '../../models/song';
 import type { Table } from '../../models/project';
 import { getHardwareChannelIndex } from '../../models/virtual-channels';
@@ -203,6 +204,35 @@ function carryForChip(
 		);
 	}
 	const schema = chip.schema;
+	if (schema.parts) {
+		const lanes = partLanes(schema, chip.virtualChannelMap);
+		const songPatterns = patternsBySong[chipIndex] ?? [];
+		const patternsByPart = patternsBySong.toSpliced(
+			chipIndex,
+			1,
+			...lanes.map((lane) => songPatterns.map((pattern) => partPattern(pattern, lane)))
+		);
+		return {
+			parts: lanes.map((lane, index) =>
+				carryForChip(
+					{
+						schema: lane.schema,
+						virtualChannelMap: lane.virtualChannelMap,
+						patternById: (id) => {
+							const pattern = chip.patternById(id);
+							return pattern && partPattern(pattern, lane);
+						}
+					},
+					patternsByPart,
+					patternOrder,
+					tables,
+					orderIndex,
+					startRow,
+					chipIndex + index
+				)
+			)
+		};
+	}
 	return mergeSpeedCarry(
 		collectPlaybackCarry(
 			patternOrder,

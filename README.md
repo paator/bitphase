@@ -9,12 +9,13 @@
 
 [Bitphase](https://bitphase.app/)
 
-A modern web-based chiptune tracker for composing on retro sound chips. A project can hold several songs, and each song uses its own chip.
+A modern web-based chiptune tracker for composing on retro sound chips. A project can hold several chips that play together. It runs in the browser, on phones, and as a desktop app for macOS, Windows, and Linux.
 
-- **AY-3-8910 / YM2149F** - ZX Spectrum, MSX, Atari ST, and other 8-bit machines
-- **2A03 / 2A07** - NES / Famicom. Each song is NTSC, PAL, or Dendy
+- **AY-3-8910/YM2149F** - ZX Spectrum, MSX, Atari ST, and other 8-bit machines
+- **2A03/2A07** - NES / Famicom. NTSC, PAL, or Dendy
 - **SAA1099** - SAM Coupé and Creative Music System / Game Blaster
-- **YM2413 (MSX-MUSIC/FM-PAC)** (work in progress) - MSX
+- **YM2203** - TurboSound FM for ZX Spectrum, and PC-88 machines. Three FM and three SSG channels in one pattern editor, with extended channel 3 and CSM
+- **YM2413/OPLL** - MSX2+ (MSX-MUSIC, FM-PAC) and the Japanese Master System
 
 User documentation lives in [`docs/`](docs/index.md) (`pnpm docs:dev`).
 
@@ -36,8 +37,9 @@ User documentation lives in [`docs/`](docs/index.md) (`pnpm docs:dev`).
 - Timer effects (waveform, PWM, and related AY timer instruments)
 - NES instrument editor for the five 2A03 channels: two pulses, triangle, noise, and DPCM
 - SAA1099 instrument editor with stereo volume, tone, noise, and envelope macros
-- YM2413 (MSX-MUSIC/FM-PAC) instrument editor (work in progress) with the 15 built-in patches, a visual editor for the custom FM voice, and macros for every part of it
-- Tables (known as Ornaments in Vortex Tracker 2)
+- YM2203 FM instrument editor with four operators, eight algorithms, and macros for every part of the voice. The SSG uses the AY/YM instruments
+- YM2413/OPLL instrument editor with the 15 built-in patches, a visual editor for the custom FM voice, and macros for every part of it
+- Tables (known as Ornaments in Vortex Tracker II)
 - Built-in instrument presets
 - Instrument preview playground
 
@@ -50,13 +52,13 @@ User documentation lives in [`docs/`](docs/index.md) (`pnpm docs:dev`).
 ### Project I/O
 
 - Open and save Bitphase projects (`.btp`)
-- Import ProTracker 3 (`.pt3`), Vortex Tracker 2 (`.vt2`), TAYM (`.taym`), and PSG (`.psg`)
-- Import FamiTracker (`.ftm`) and 0CC-FamiTracker (`.0cc`) as a 2A03 song, and Dn-FamiTracker (`.dnm`) when the module is NES or NES plus Sunsoft 5B. A Sunsoft 5B module also adds an AY song.
-- Import E-Tracker SAA1099 modules (`.cop`, `.etc`, `.saa`, `.sng`, `.m`) as an SAA song
-- Export WAV for any project, PSG / TAYM / SNDH for AY songs, VGM for AY, NES, SAA, and the work in progress YM2413 (MSX-MUSIC/FM-PAC) (at most two of each), NSF when the project has at most one AY song and one NES song (SAA and YM2413 songs are not included in NSF), and a ZX Spectrum 128K TAP for AY songs
-- A TAP is one tape. The PSG player plays one AY chip, or two together as Turbosound. AYMax plays one AY chip from the TAYM stream. Both restart at the order-list loop point
-- AY timer effects are rendered in WAV and written into TAYM, VGM, and an AYMax TAP. PSG, SNDH, and a PSG TAP stay one register frame per interrupt
-- Several AY songs export as a ZIP of PSG or TAYM files
+- Import ProTracker 3 (`.pt3`), Vortex Tracker II (`.vt2`), TAYM (`.taym`), and PSG (`.psg`)
+- Import FamiTracker (`.ftm`) and 0CC-FamiTracker (`.0cc`) as a 2A03 chip, and Dn-FamiTracker (`.dnm`) when the module is NES or NES plus Sunsoft 5B. A Sunsoft 5B module also adds an AY chip.
+- Import E-Tracker SAA1099 modules (`.cop`, `.etc`, `.saa`, `.sng`, `.m`) as an SAA chip
+- Export WAV for any project, PT3 / PSG / TAYM / SNDH for AY chips, VGM for AY, NES, SAA, YM2203, and YM2413/OPLL (at most two of each), NSF when the project has at most one AY chip and one NES chip (SAA, YM2203, and YM2413 chips are not included in NSF), and a ZX Spectrum 128K TAP for AY and YM2203 chips
+- A TAP is one tape. The PSG player plays one AY chip, or two together as TurboSound. AYMax plays one AY chip from the TAYM stream. The TurboSound FM player plays one or two YM2203 chips. All restart at the order-list loop point
+- AY timer effects are rendered in WAV and written into TAYM, VGM, and an AYMax TAP. PSG, SNDH, and a PSG or TurboSound FM TAP stay one register frame per interrupt
+- Several AY chips export as a ZIP of PSG or TAYM files
 - Command-line export: `pnpm btp-to-wav`, `pnpm btp-to-psg`, `pnpm btp-to-taym`
 
 ### Workflow
@@ -74,8 +76,8 @@ The reference machine for the lowest supported specs is a **ThinkPad X220** with
 
 - **Node.js** (v18 or higher; v20 recommended)
 - **pnpm** (v10.11.0 or higher)
-- **Emscripten SDK** - required for building WebAssembly modules (AY, NES, SAA, and the work in progress YM2413 (MSX-MUSIC/FM-PAC))
-- **Git submodules** - the Ayumi emulator lives in `external/ayumi`. NES APU sources ship in `external/nsfplug`. SAA1099 sources ship in `external/saasound`. YM2413 (MSX-MUSIC/FM-PAC, work in progress) sources ship in `external/ymfm`
+- **Emscripten SDK** - required for building WebAssembly modules (AY, NES, SAA, YM2203, and YM2413/OPLL)
+- **Git submodules** - the Ayumi emulator lives in `external/ayumi`. NES APU sources ship in `external/nsfplug`. SAA1099 sources ship in `external/saasound`. YM2203 and YM2413/OPLL sources ship in `external/ymfm`
 
 ### Installing Emscripten
 
@@ -120,7 +122,7 @@ The reference machine for the lowest supported specs is a **ThinkPad X220** with
 
 - `pnpm dev` - build WASM and start the development server with hot module replacement
 - `pnpm build` - build WASM, the tracker production bundle, and the docs site into `dist/`
-- `pnpm build:wasm` - build only the WebAssembly modules (`public/ay/ayumi.wasm`, `public/nes/*.wasm`, `public/saa/saasound.wasm`)
+- `pnpm build:wasm` - build only the WebAssembly modules (`public/ay/ayumi.wasm`, `public/nes/*.wasm`, `public/saa/saasound.wasm`, `public/ymfm/ymfm.wasm`)
 - `pnpm docs:dev` - run the VitePress docs site locally
 - `pnpm docs:build` - build docs into `dist/docs`
 - `pnpm preview` - preview the production tracker build locally
@@ -179,15 +181,19 @@ bitphase/
 ├── docs/                    # User docs (VitePress) and format specs
 ├── external/
 │   ├── ayumi/               # AY-8910 emulator C source (git submodule)
+│   ├── chip_output_resampler/  # Output resampler shared by the emulators
 │   ├── nsfplug/             # NES APU C sources compiled to WASM
-│   └── saasound/            # SAA1099 emulator C++ sources compiled to WASM
+│   ├── saasound/            # SAA1099 emulator C++ sources compiled to WASM
+│   └── ymfm/                # YM2203 and YM2413 emulator C++ sources compiled to WASM
 ├── public/                  # Static assets and runtime audio code
 │   ├── audio/               # AudioWorklet processor
 │   ├── ay/                  # AY runtime and ayumi.wasm
 │   ├── nes/                 # 2A03 runtime and nes_apu.wasm
-│   ├── opll/                # YM2413 (MSX-MUSIC/FM-PAC) runtime, work in progress
+│   ├── opll/                # YM2413/OPLL runtime
+│   ├── opn/                 # YM2203 FM runtime
 │   ├── saa/                 # SAA1099 runtime and saasound.wasm
 │   ├── tracker/             # Shared tracker playback pipeline
+│   ├── ymfm/                # Shared FM runtime and ymfm.wasm
 │   ├── fonts/
 │   └── worklet/
 ├── src/
@@ -200,13 +206,17 @@ bitphase/
 │       ├── chips/           # Chip implementations and registry
 │       │   ├── ay/          # AY-8910 (schema, adapter, renderer, processor)
 │       │   ├── nes/         # 2A03 (schema, adapter, renderer, processor)
-│       │   ├── opll/        # YM2413 (MSX-MUSIC/FM-PAC), work in progress
+│       │   ├── opll/        # YM2413/OPLL
+│       │   ├── opn/         # YM2203 FM
+│       │   ├── ym2203/      # YM2203, made of the FM and the SSG
+│       │   ├── composite/   # Chips made of other chips
 │       │   ├── saa/         # SAA1099
+│       │   ├── ymfm/        # Shared FM schema, adapter, editor parts, and export
 │       │   └── base/        # Shared chip interfaces
 │       ├── components/      # Svelte UI components
 │       │   ├── AppLayout/
 │       │   ├── Menu/
-│       │   ├── Song/        # Pattern editor and song view
+│       │   ├── Song/        # Pattern editor and chip view
 │       │   ├── Instruments/
 │       │   ├── Modal/
 │       │   ├── Settings/
@@ -230,8 +240,8 @@ bitphase/
 │       │   ├── midi/        # MIDI input
 │       │   ├── modal/
 │       │   ├── pattern/     # Pattern editing, navigation, clipboard
-│       │   ├── piano-roll/  # Piano roll notes, lanes, and editing
 │       │   │   └── editing/ # Field-based editing strategies
+│       │   ├── piano-roll/  # Piano roll notes, lanes, and editing
 │       │   ├── project/     # Project management and migration
 │       │   ├── theme/
 │       │   └── user-scripts/  # Lua user scripts
@@ -239,6 +249,7 @@ bitphase/
 │       ├── types/
 │       ├── ui-rendering/    # Canvas renderers (pattern editor, order list, piano roll)
 │       └── utils/
+├── src-tauri/               # Desktop app (Tauri)
 └── tests/                   # Tests mirroring src/ structure
     ├── fixtures/
     ├── lib/

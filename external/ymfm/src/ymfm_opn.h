@@ -52,6 +52,7 @@ namespace ymfm
 //
 //      System-wide registers:
 //           21 xxxxxxxx Test register
+//              ----x--- Hold all phases in reset
 //           22 ----x--- LFO enable [OPNA+ only]
 //              -----xxx LFO rate [OPNA+ only]
 //           24 xxxxxxxx Timer A value (upper 8 bits)
@@ -121,6 +122,7 @@ public:
 	static constexpr uint32_t REG_MODE = 0x27;
 	static constexpr uint32_t DEFAULT_PRESCALE = 6;
 	static constexpr uint32_t EG_CLOCK_DIVIDER = 3;
+	static constexpr uint32_t EG_COUNTER_BITS = 12;
 	static constexpr bool EG_HAS_SSG = true;
 	static constexpr bool MODULATOR_DELAY = false;
 	static constexpr uint32_t CSM_TRIGGER_MASK = 1 << 2;
@@ -191,6 +193,7 @@ public:
 
 	// system-wide registers
 	uint32_t test() const                       { return byte(0x21, 0, 8); }
+	uint32_t phase_reset() const                { return bitfield(test(), 3); }
 	uint32_t lfo_enable() const                 { return IsOpnA ? byte(0x22, 3, 1) : 0; }
 	uint32_t lfo_rate() const                   { return IsOpnA ? byte(0x22, 0, 3) : 0; }
 	uint32_t timer_a_value() const              { return word(0x24, 0, 8, 0x25, 0, 2); }
@@ -528,6 +531,9 @@ public:
 	}
 	uint32_t ssg_effective_clock(uint32_t input_clock) const { uint32_t scale = m_fm.clock_prescale() * 2 / 3; return input_clock / scale; }
 	void invalidate_caches() { m_fm.invalidate_caches(); }
+
+	// the ROM/RAM bit of the ADPCM-B memory
+	uint32_t adpcm_b_rom_ram() const { return m_adpcm_b.regs().rom_ram(); }
 
 	// read access
 	uint8_t read_status();

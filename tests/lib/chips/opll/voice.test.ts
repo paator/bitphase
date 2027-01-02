@@ -15,12 +15,8 @@ import {
 	selectOpllPatch,
 	shownOpllVoice
 } from '@/lib/chips/opll/voice-edit';
-import {
-	envelopeShape,
-	opllWaveform,
-	rateFromSpan,
-	sustainFromY
-} from '@/lib/chips/opll/voice-shape';
+import { OPLL_RATE_MAX, opllWaveform } from '@/lib/chips/opll/voice-shape';
+import { envelopeShape, rateFromSpan, sustainFromY } from '@/lib/chips/ymfm/envelope-shape';
 import { cloneInstrument } from '@/lib/services/instrument/instrument-copy';
 import { Instrument } from '@/lib/models/song';
 
@@ -105,11 +101,17 @@ describe('OPLL voices', () => {
 describe('OPLL voice graphs', () => {
 	it('reads back the values that an envelope was drawn from', () => {
 		for (let value = 0; value <= 15; value++) {
-			const operator = { ar: value, dr: value, sl: value, rr: value, sustained: true };
-			const { attack, decay, keyOff, release } = envelopeShape(operator, 220, 64);
-			expect(rateFromSpan(attack.x, 220)).toBe(value);
-			expect(rateFromSpan(decay.x - attack.x, 220)).toBe(value);
-			expect(rateFromSpan(release.x - keyOff.x, 220)).toBe(value);
+			const operator = { ar: value, dr: value, sl: value, rr: value };
+			const { attack, decay, keyOff, release } = envelopeShape(
+				operator,
+				OPLL_RATE_MAX,
+				null,
+				220,
+				64
+			);
+			expect(rateFromSpan(attack.x, 15, 220)).toBe(value);
+			expect(rateFromSpan(decay.x - attack.x, 15, 220)).toBe(value);
+			expect(rateFromSpan(release.x - keyOff.x, 15, 220)).toBe(value);
 			expect(sustainFromY(decay.y, 64)).toBe(value);
 			expect(release.x).toBeLessThanOrEqual(220);
 		}

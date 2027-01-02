@@ -122,7 +122,7 @@
 							<span style="color: {COLOR.code}">E</span><span
 								style="color: {COLOR.delay}">6</span
 							><span style="color: {COLOR.table}">T</span><span
-								style="color: {COLOR.table}">X</span>
+								style="color: {COLOR.table}">Y</span>
 						</code>
 					</div>
 					<div>
@@ -134,7 +134,7 @@
 					<div>
 						<span class="font-medium text-[var(--color-app-text-primary)]">Table:</span>
 						<span class="ml-2 text-[var(--color-app-text-secondary)]"
-							>TX - mixer bits from table X each tick</span>
+							>TY - mixer bits from table Y each tick</span>
 					</div>
 					<div>
 						<span class="font-medium text-[var(--color-app-text-primary)]"
@@ -176,7 +176,7 @@
 							<span style="color: {COLOR.code}">E</span><span
 								style="color: {COLOR.delay}">A</span
 							><span style="color: {COLOR.table}">T</span><span
-								style="color: {COLOR.table}">X</span>
+								style="color: {COLOR.table}">Y</span>
 						</code>
 					</div>
 					<div>
@@ -188,7 +188,7 @@
 					<div>
 						<span class="font-medium text-[var(--color-app-text-primary)]">Table:</span>
 						<span class="ml-2 text-[var(--color-app-text-secondary)]"
-							>TX - ratio from table X each tick. 00 in the table turns the group off</span>
+							>TY - ratio from table Y each tick. 00 in the table turns the group off</span>
 					</div>
 					<div>
 						<span class="font-medium text-[var(--color-app-text-primary)]"

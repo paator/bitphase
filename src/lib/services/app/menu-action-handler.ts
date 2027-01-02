@@ -27,7 +27,7 @@ import {
 	ACTION_FULL_EDITOR,
 	ACTION_PHONE_VIEW,
 	ACTION_RECOVER_SESSION,
-	chipTypeFromNewSongAction
+	songTypeFromNewSongAction
 } from '../../config/app-menu';
 import { getExportFormatByAction } from '../../config/export-formats';
 import { ACTION_OPEN_ANY } from '../file/project/file-import';
@@ -45,8 +45,8 @@ import { instrumentIdLabel } from '../../utils/instrument-id';
 import { filterInstrumentsForChip } from '../instrument/instrument-filter';
 
 async function createNewSongFromMenu(ctx: MenuActionContext, chip: Chip): Promise<void> {
-	if (!projectStore.canAddSong(chip.type)) {
-		historyFeedbackStore.show('PT3 mode allows up to three AY songs.', 'blocked');
+	if (!projectStore.canAddSong({ chipType: chip.type })) {
+		historyFeedbackStore.show('PT3 mode allows up to three AY chips.', 'blocked');
 		return;
 	}
 	ctx.container.audioService.stop();
@@ -64,7 +64,7 @@ async function createNewSongFromMenu(ctx: MenuActionContext, chip: Chip): Promis
 			return new Pattern(id, length, schema);
 		});
 	}
-	if (!projectStore.canAddSong(chip.type)) {
+	if (!projectStore.canAddSong(newSong)) {
 		ctx.container.audioService.removeChipProcessor(project.songs.length);
 		ctx.syncChipProcessors();
 		return;
@@ -227,7 +227,7 @@ export function createMenuActionHandler(ctx: MenuActionContext) {
 				const confirmed = await ctx.open(ctx.modals.confirm, {
 					message: projectStore.hasSongBanks
 						? `Remove AY ${index + 1} with its patterns, instruments, and ornaments? This cannot be undone.`
-						: `Remove song (${index + 1})? This cannot be undone.`
+						: `Remove chip (${index + 1}) with its patterns? This cannot be undone.`
 				});
 				if (!confirmed) return;
 				ctx.container.audioService.stop();
@@ -241,12 +241,10 @@ export function createMenuActionHandler(ctx: MenuActionContext) {
 				return;
 			}
 
-			const newSongChipType = chipTypeFromNewSongAction(data.action);
-			if (newSongChipType !== null) {
-				const chip = getChipByType(newSongChipType);
-				if (chip) {
-					await createNewSongFromMenu(ctx, chip);
-				}
+			const newSongType = songTypeFromNewSongAction(data.action);
+			if (newSongType !== null) {
+				const chip = getChipByType(newSongType);
+				if (chip) await createNewSongFromMenu(ctx, chip);
 				return;
 			}
 
@@ -321,7 +319,8 @@ export function createMenuActionHandler(ctx: MenuActionContext) {
 				if (ctx.playbackStore.isPlaying) return;
 				if (!canRunPatternEditCommand(data.action, currentPatternEditTarget())) return;
 				const song = ctx.getCurrentProject().songs[ctx.getActiveSongIndex()];
-				const chipType = song?.chipType ?? '';
+				const channelIndex = patternEditor?.getSelectedChannelIndex?.() ?? 0;
+				const chipType = song?.setupForChannel(channelIndex).chipType ?? '';
 				const instruments = filterInstrumentsForChip(projectStore.bankInstruments, chipType).map(
 					(instrument) => ({
 						id: instrument.id,

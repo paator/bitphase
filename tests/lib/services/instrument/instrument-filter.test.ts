@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Instrument } from '@/lib/models/song';
+import type { ChipProcessor } from '@/lib/chips/base/processor';
+import { Instrument, Song } from '@/lib/models/song';
 import {
 	filterInstrumentsForActiveChipTypes,
 	filterInstrumentsForChip,
@@ -9,6 +10,8 @@ import {
 	resolvePaletteChipType,
 	shouldSyncSelectedChipToActiveEditor
 } from '@/lib/services/instrument/instrument-filter';
+
+const songOf = (chipType: string) => Object.assign(new Song(), { chipType });
 
 describe('instrument-filter', () => {
 	it('defaults missing chipType to ay', () => {
@@ -26,15 +29,19 @@ describe('instrument-filter', () => {
 		expect(filterInstrumentsForChip(instruments, 'nes').map((inst) => inst.id)).toEqual(['02']);
 	});
 
-	it('returns ordered chip types from active songs only', () => {
-		const chipProcessors = [{ chip: { type: 'ay' } }, { chip: { type: 'nes' } }];
+	const processorOf = (...types: string[]) =>
+		({ slots: types.map((type) => ({ processor: { chip: { type } } })) }) as ChipProcessor;
 
+	it('returns ordered chip types from active songs and their parts only', () => {
+		const chipProcessors = [processorOf('ay'), processorOf('nes')];
+
+		expect(getOrderedProjectChipTypes([processorOf('opn', 'ay')])).toEqual(['opn', 'ay']);
 		expect(getOrderedProjectChipTypes(chipProcessors)).toEqual(['ay', 'nes']);
-		expect(getOrderedProjectChipTypes([{ chip: { type: 'nes' } }])).toEqual(['nes']);
+		expect(getOrderedProjectChipTypes([processorOf('nes')])).toEqual(['nes']);
 		expect(
-			getOrderedProjectChipTypes([{ chip: { type: 'nes' } }, { chip: { type: 'ay' } }])
+			getOrderedProjectChipTypes([processorOf('nes'), processorOf('ay')])
 		).toEqual(['nes', 'ay']);
-		expect(getOrderedProjectChipTypes([{ chip: { type: 'sid' } }])).toEqual(['sid']);
+		expect(getOrderedProjectChipTypes([processorOf('sid')])).toEqual(['sid']);
 	});
 
 	it('resolves preview chip from the instruments tab over the active song chip', () => {
@@ -65,10 +72,10 @@ describe('instrument-filter', () => {
 			new Instrument('01', 'AY', 'ay'),
 			new Instrument('02', 'NES', 'nes')
 		];
-		const songsAfterRemovingLastAy = [{ chipType: 'nes' } as import('@/lib/models/song').Song];
+		const songsAfterRemovingLastAy = [songOf('nes')];
 		const songsWithRemainingAy = [
-			{ chipType: 'ay' } as import('@/lib/models/song').Song,
-			{ chipType: 'nes' } as import('@/lib/models/song').Song
+			songOf('ay'),
+			songOf('nes')
 		];
 
 		expect(

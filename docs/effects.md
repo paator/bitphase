@@ -5,7 +5,7 @@ where `A` indicates the effect type and `XYZ` are its parameters.
 
 Each channel starts with one effect column. Use **+** / **−** on the channel header to add or remove extra effect columns on that channel (up to 4). Commands in the same row are applied left to right.
 
-They can also use tables as a source of parameter values: **`AXTY`** (`T` + table id (`Y`)).
+They can also use [tables](./tables.md) as a source of parameter values: **`AXTY`** (`T`, then the table id `Y`).
 For example, rather than manually alternating `S.03`, `S.05`, `S.03` to create a groove tempo,
 you can put the tempo values in table 1 and simply use `S.T1`.
 Commands that can run together on the same row can each use their own table (`V1T1` next to `A0T2`).
@@ -25,7 +25,7 @@ The **Commands delay style** setting decides what `0` (or `.`) means:
 
 To change it, click **Advanced module settings** in **Details**. The setting applies to every chip in the project, and to slides in the AY envelope effect column.
 
-New songs use **Bitphase**. Imported modules, and projects saved before this setting existed, use **VortexTracker**, so they sound the same as before. [PT3 compatibility mode](/import-export#pt3) always uses **VortexTracker**.
+New projects use **Bitphase**. Imported modules, and projects saved before this setting existed, use **VortexTracker**, so they sound the same as before. [PT3 compatibility mode](./import-export.md#pt3) always uses **VortexTracker**.
 
 ## General
 
@@ -147,10 +147,9 @@ Goes to the next pattern after this row (`J.XY`). `XY` is the row it starts from
 
 **Example:** `J.10` - go to row 16 of the next pattern.
 
-## AY-3-8910 / YM2149F
+## AY-3-8910/YM2149F
 
-Envelope effects use the same codes but are entered in the **envelope effect** column.
-On top of that, there are special effects only targeted towards envelopes:
+In the envelope effect (**Efx**) column, `A`, `V`, `1`, `2`, `P`, `6`, and `D` change the envelope period instead of a channel. `EA` also goes there. `E1` to `E6` go in a channel effect column.
 
 ### EA - Auto-envelope
 
@@ -158,9 +157,9 @@ Automatically calculates the envelope period from channel notes using a ratio. W
 
 |                |                                                                                         |
 | -------------- | --------------------------------------------------------------------------------------- |
-| **Format**     | `EAXY` or `EATX`                                                                        |
+| **Format**     | `EAXY` or `EATY`                                                                        |
 | **Parameter**  | `X` numerator (`1`-`F`), `Y` denominator (`1`-`F`) → ratio `X:Y`                        |
-| **With table** | `EATX` - ratio from table `X` each tick. `00` turns auto-envelope off until a later row |
+| **With table** | `EATY` - ratio from table `Y` each tick. `00` turns auto-envelope off until a later row |
 | **Example**    | `EA32` - ratio 3:2; `EAT1` table 1                                                      |
 | **Shapes**     | Works with repeating shapes `8`, `A`, `C`, `E`. Divisor 16 for `8`/`C`, 32 for `A`/`E`  |
 
@@ -172,9 +171,9 @@ Sets the PWM sweep minimum duty for SID / syncbuzzer / FM timer effects that use
 
 |                |                                            |
 | -------------- | ------------------------------------------ |
-| **Format**     | `E1XY` or `E1TX`                           |
+| **Format**     | `E1XY` or `E1TY`                           |
 | **Parameter**  | `XY` - duty percent mapped from `00`-`FF`  |
-| **With table** | `E1TX` - min duty from table `X` each tick |
+| **With table** | `E1TY` - min duty from table `Y` each tick |
 | **Example**    | `E180` - about 50% min; `E1T1` - table 1   |
 
 Persists until a new note, note off, or a new `E1`.
@@ -185,9 +184,9 @@ Sets the PWM maximum duty (static pulse width when sweep is `0`). Same eligibili
 
 |                |                                            |
 | -------------- | ------------------------------------------ |
-| **Format**     | `E2XY` or `E2TX`                           |
+| **Format**     | `E2XY` or `E2TY`                           |
 | **Parameter**  | `XY` - duty percent mapped from `00`-`FF`  |
-| **With table** | `E2TX` - max duty from table `X` each tick |
+| **With table** | `E2TY` - max duty from table `Y` each tick |
 | **Example**    | `E29E` - about 62% max; `E2T1` - table 1   |
 
 ### E3 - Timer PWM sweep
@@ -196,9 +195,9 @@ Sets PWM sweep speed between min and max. Same eligibility and mapping as `E1`. 
 
 |                |                                               |
 | -------------- | --------------------------------------------- |
-| **Format**     | `E3XY` or `E3TX`                              |
+| **Format**     | `E3XY` or `E3TY`                              |
 | **Parameter**  | `XY` - sweep speed mapped from `00`-`FF`      |
-| **With table** | `E3TX` - sweep speed from table `X` each tick |
+| **With table** | `E3TY` - sweep speed from table `Y` each tick |
 | **Example**    | `E310` - slow sweep; `E3T1` - table 1         |
 
 ### E4 - Timer PWM sweep shape
@@ -207,9 +206,9 @@ Selects the PWM sweep automation curve. Same eligibility as `E1`.
 
 |                |                                                                                               |
 | -------------- | --------------------------------------------------------------------------------------------- |
-| **Format**     | `E4XY` or `E4TX`                                                                              |
+| **Format**     | `E4XY` or `E4TY`                                                                              |
 | **Parameter**  | `XY` - shape index: `00` triangle, `01` sine, `02` saw up, `03` saw down, `04` square (wraps) |
-| **With table** | `E4TX` - shape index from table `X` each tick                                                 |
+| **With table** | `E4TY` - shape index from table `Y` each tick                                                 |
 | **Example**    | `E401` - sine; `E4T1` - table 1                                                               |
 
 ### E5 - Timer PWM sweep start
@@ -218,9 +217,9 @@ Sets the start position on the PWM sweep automation curve (`0`-`1000`, shown as 
 
 |                |                                                                       |
 | -------------- | --------------------------------------------------------------------- |
-| **Format**     | `E5XY` or `E5TX`                                                      |
+| **Format**     | `E5XY` or `E5TY`                                                      |
 | **Parameter**  | `XY` - start phase mapped from `00`-`FF` → `0`-`1000`                 |
-| **With table** | `E5TX` - start phase from table `X` each tick (also jumps live sweep) |
+| **With table** | `E5TY` - start phase from table `Y` each tick (also jumps live sweep) |
 | **Example**    | `E580` - about halfway (`50%`); `E5T1` - table 1                      |
 
 ### E6 - Waveform
@@ -229,156 +228,12 @@ Forces this channel's tone, noise, and envelope outputs. Stays until the next `E
 
 |                |                                                                                         |
 | -------------- | --------------------------------------------------------------------------------------- |
-| **Format**     | `E6XY` or `E6TX`                                                                        |
+| **Format**     | `E6XY` or `E6TY`                                                                        |
 | **Parameter**  | `XY` bits: `1` tone, `2` noise, `4` envelope. Combine them. `08` follows the instrument |
-| **With table** | `E6TX` - mixer bits from table `X` each tick                                            |
+| **With table** | `E6TY` - mixer bits from table `Y` each tick                                            |
 | **Example**    | `E601` tone; `E603` tone and noise; `E607` all three; `E608` instrument; `E6T1` table 1 |
 
-## SAA1099
-
-Chip commands are entered in the channel effect column. `E1`, `E2`, and `E6` stay until the next command of the same kind. `EA` stays until a newer `EA` in the same channel group. `E6` and `EA` can step a table (`E6TX`, `EATX`). The table value replaces `XY` on each tick, starting with the first row. A later command of the same kind replaces the running table.
-
-### E1 - Stereo invert
-
-Swaps this channel's left and right levels.
-
-|               |                   |
-| ------------- | ----------------- |
-| **Format**    | `E1XY`            |
-| **Parameter** | `00` off, `01` on |
-| **Example**   | `E101`            |
-
-### E2 - Noise lock
-
-Locks the noise clock of this channel's group to the same setting as noise column `3`. A command on A, B, or C locks the first group. A command on D, E, or F locks the second.
-
-|               |                     |
-| ------------- | ------------------- |
-| **Format**    | `E2XY`              |
-| **Parameter** | `00` off, `01` lock |
-| **Example**   | `E201`              |
-
-### E6 - Waveform
-
-Forces this channel's tone and noise instead of the instrument. `04` and above follow the instrument again.
-
-|                |                                                                           |
-| -------------- | ------------------------------------------------------------------------- |
-| **Format**     | `E6XY` or `E6TX`                                                          |
-| **Parameter**  | `XY` bits: `1` tone, `2` noise. Combine them. `04` follows the instrument |
-| **With table** | `E6TX` - mixer bits from table `X` each tick                              |
-| **Example**    | `E601` tone; `E602` noise; `E603` both; `E604` instrument; `E6T1` table 1 |
-
-### EA - Auto-envelope
-
-Uses this channel's note as the envelope clock for its group. A–C clock channel B. D–F clock channel E. Both halves of the ratio must be `1`-`F`. A zero half turns auto-envelope off for that group. The clock channel is rewritten to `source period * X / Y`, and its tone and noise are silenced while a clocked envelope shape is running.
-
-|                |                                                    |
-| -------------- | -------------------------------------------------- |
-| **Format**     | `EAXY` or `EATX`                                   |
-| **Parameter**  | `X` numerator (`1`-`F`), `Y` denominator (`1`-`F`) |
-| **With table** | `EATX` - ratio from table `X` each tick            |
-| **Example**    | `EA32` - ratio 3:2; `EA00` off; `EAT1` table 1     |
-
-## YM2413 (MSX-MUSIC/FM-PAC)
-
-YM2413 support is still work in progress. Chip commands are entered in the channel effect column and stay until the next command of the same kind. Each of them can step a table (`E1TX`), which replaces `XY` on each tick, starting with the first row. The sound of a drum ignores all of them except `E4`.
-
-### E1 - Patch
-
-Plays a built-in patch instead of the instrument's own.
-
-|                |                                                       |
-| -------------- | ----------------------------------------------------- |
-| **Format**     | `E1XY` or `E1TX`                                      |
-| **Parameter**  | `01`-`0F` built-in patch, `00` follows the instrument |
-| **With table** | `E1TX` - patch from table `X` each tick               |
-| **Example**    | `E103` piano; `E100` instrument; `E1T1` table 1       |
-
-### E2 - Sustain
-
-Lets notes ring after key off, instead of the **Long release** setting and macro of the instrument.
-
-|                |                                                |
-| -------------- | ---------------------------------------------- |
-| **Format**     | `E2XY` or `E2TX`                               |
-| **Parameter**  | `00` off, `01` on, `02` follows the instrument |
-| **With table** | `E2TX` - on or off from table `X` each tick    |
-| **Example**    | `E201` on; `E202` instrument; `E2T1` table 1   |
-
-### E3 - Modulator level
-
-Sets how bright the custom voice is. Built-in patches ignore it. The chip holds one custom voice, so all channels that play it change.
-
-|                |                                                                            |
-| -------------- | -------------------------------------------------------------------------- |
-| **Format**     | `E3XY` or `E3TX`                                                           |
-| **Parameter**  | `00` the brightest, `3F` the dullest, `40` and above follow the instrument |
-| **With table** | `E3TX` - level from table `X` each tick                                    |
-| **Example**    | `E310` bright; `E340` instrument; `E3T1` table 1                           |
-
-### E4 - Drum mode
-
-In a song with **6 FM + 5 drums**, switches between the drums and FM 7 to FM 9. It works from any channel and changes the whole chip. In a song with 9 FM channels it does nothing.
-
-|                |                                             |
-| -------------- | ------------------------------------------- |
-| **Format**     | `E4XY` or `E4TX`                            |
-| **Parameter**  | `00` FM 7 to FM 9, `01` drums               |
-| **With table** | `E4TX` - on or off from table `X` each tick |
-| **Example**    | `E400` FM 7 to FM 9; `E401` drums           |
-
-While the drums are off, the **Bass drum**, **Snare**, and **Tom** channels play as FM 7, FM 8, and FM 9, and **Cymbal** and **Hi-hat** stay silent. A drum note that is still held when they go off starts again as an FM note, so end it with `OFF` first if you don't want that. `E401` cuts the FM notes on those channels.
-
-### E5 - Feedback and half sine
-
-Sets how much the modulator of the custom voice feeds back into itself, or switches an operator to a half sine wave. The two keep separate values, so `E507` and `E521` work together.
-
-|                |                                                         |
-| -------------- | ------------------------------------------------------- |
-| **Format**     | `E5XY` or `E5TX`                                        |
-| **Parameter**  | See the table below                                     |
-| **With table** | `E5TX` - feedback or half sine from table `X` each tick |
-| **Example**    | `E507` harsh; `E521` carrier half sine; `E5T1` table 1  |
-
-| Parameter   | Effect                                             |
-| ----------- | -------------------------------------------------- |
-| `00` - `07` | Feedback, `00` none, `07` the most                 |
-| `08`        | Feedback follows the instrument                    |
-| `10` / `11` | Modulator half sine off / on                       |
-| `20` / `21` | Carrier half sine off / on                         |
-| `30`        | Half sine of both operators follows the instrument |
-| `40` / `41` | Half sine of both operators off / on               |
-
-### E6 to EF - Operators
-
-Each of these sets one value of the custom voice, for one operator or for both.
-
-|                |                                                                                           |
-| -------------- | ----------------------------------------------------------------------------------------- |
-| **Format**     | `E6XY` or `E6TX`, same for `E7` to `EF`                                                   |
-| **Parameter**  | `X` operator: `0` both, `1` modulator, `2` carrier, `3` follows the instrument. `Y` value |
-| **With table** | `E6TX` - operator and value from table `X` each tick                                      |
-| **Example**    | `E612` modulator at twice the note; `E630` instrument; `E6T1` table 1                     |
-
-| Code | Name          | `Y`                                                                             |
-| ---- | ------------- | ------------------------------------------------------------------------------- |
-| `E6` | Multiplier    | `0`-`F`, pitch as a multiple of the note. `0` is half the note                  |
-| `E7` | Attack        | `0` never sounds, `F` the fastest                                               |
-| `E8` | Decay         | `0` stays at the peak, `F` the fastest                                          |
-| `E9` | Sustain level | `0` the loudest, `F` the quietest, in steps of 3 dB                             |
-| `EA` | Release       | `0`-`F`, `F` the fastest                                                        |
-| `EB` | Hold          | `1` stays at the sustain level until key off, `0` off                           |
-| `EC` | Key rate      | `1` runs higher notes through the envelope faster, `0` off                      |
-| `ED` | Key scale     | Higher notes are quieter by `0` none, `1` 1.5 dB, `2` 3 dB, `3` 6 dB per octave |
-| `EE` | Tremolo       | `1` wobbles the level at 3.7 Hz, `0` off                                        |
-| `EF` | Vibrato       | `1` wobbles the pitch at 6.4 Hz, `0` off                                        |
-
-The two operators keep separate values, so `E612` and `E621` work together. A table runs for the whole command, so the next command of the same kind stops it, also for the other operator. In `E5` that covers feedback and half sine.
-
-`E5` to `EF` win over the instrument and its macros while a note is held. Built-in patches ignore them. The chip holds one custom voice, and the channel that started it last sets it for all channels that play it.
-
-## 2A03 / 2A07 (NES)
+## 2A03/2A07 (NES)
 
 ### E1 - Pulse width
 
@@ -386,14 +241,14 @@ Sets or automates square pulse width on Pulse 1 and Pulse 2. Persists through no
 
 |               |                                                                                        |
 | ------------- | -------------------------------------------------------------------------------------- |
-| **Format**    | `E1XY` or `E1TX`                                                                       |
+| **Format**    | `E1XY` or `E1TY`                                                                       |
 | **Parameter** | `00` restores instrument duty; `01`-`04` select duty cycles 1-4 (12.5%, 25%, 50%, 75%) |
-| **Table**     | `TX` - values from table `X` each tick (`0` = instrument duty)                         |
+| **Table**     | `TY` - values from table `Y` each tick (`0` = instrument duty)                         |
 | **Examples**  | `E100`, `E102`, `E1T1`                                                                 |
 
 ### E2 - Sweep up
 
-Hardware pitch sweep up on Pulse 1 / Pulse 2 (`E2XY` / `E2TX`).
+Hardware pitch sweep up on Pulse 1 / Pulse 2 (`E2XY` / `E2TY`).
 
 `X` = sweep time (`0`-`7`), `Y` = shift (`0`-`7`). `Y = 0` disables. A new note clears the sweep unless that note has `E2` or `E3`.
 
@@ -401,7 +256,7 @@ Hardware pitch sweep up on Pulse 1 / Pulse 2 (`E2XY` / `E2TX`).
 
 ### E3 - Sweep down
 
-Same format as `E2`, sweeping down (`E3XY` / `E3TX`). A new note clears it the same way.
+Same format as `E2`, sweeping down (`E3XY` / `E3TY`). A new note clears it the same way.
 
 **Examples:** `E317`, `E3T1`, `E300`.
 
@@ -411,9 +266,9 @@ Writes the DPCM delta counter (`$4011`) on the DPCM channel. Values above the ce
 
 |               |                                                                 |
 | ------------- | --------------------------------------------------------------- |
-| **Format**    | `E4XY` or `E4TX`                                                |
+| **Format**    | `E4XY` or `E4TY`                                                |
 | **Parameter** | `XY` - delta counter, `00`-`7F`                                 |
-| **Table**     | `TX` - level from table `X` each tick                           |
+| **Table**     | `TY` - level from table `Y` each tick                           |
 | **Example**   | `E400` restores the mix; `E47F` attenuates it; `E4T1` - table 1 |
 
 ### E5 - Length counter
@@ -457,3 +312,221 @@ Writes the triangle linear-counter register (`$4008`). The value stays until the
 | **Format**    | `E8XY`                                                    |
 | **Parameter** | `XY` - `$4008`. `00`-`7F` loads and runs, `80`-`FF` halts |
 | **Example**   | `E840` runs for 64 clocks; `E8FF` holds the triangle on   |
+
+## SAA1099
+
+Chip commands are entered in the channel effect column. `E1`, `E2`, and `E6` stay until the next command of the same kind. `EA` stays until a newer `EA` in the same channel group. `E6` and `EA` can step a table (`E6TY`, `EATY`). The table value replaces `XY` on each tick, starting with the first row. A later command of the same kind replaces the running table.
+
+### E1 - Stereo invert
+
+Swaps this channel's left and right levels.
+
+|               |                   |
+| ------------- | ----------------- |
+| **Format**    | `E1XY`            |
+| **Parameter** | `00` off, `01` on |
+| **Example**   | `E101`            |
+
+### E2 - Noise lock
+
+Locks the noise clock of this channel's group to the same setting as noise column `3`. A command on A, B, or C locks the first group. A command on D, E, or F locks the second.
+
+|               |                     |
+| ------------- | ------------------- |
+| **Format**    | `E2XY`              |
+| **Parameter** | `00` off, `01` lock |
+| **Example**   | `E201`              |
+
+### E6 - Waveform
+
+Forces this channel's tone and noise instead of the instrument. `04` and above follow the instrument again.
+
+|                |                                                                           |
+| -------------- | ------------------------------------------------------------------------- |
+| **Format**     | `E6XY` or `E6TY`                                                          |
+| **Parameter**  | `XY` bits: `1` tone, `2` noise. Combine them. `04` follows the instrument |
+| **With table** | `E6TY` - mixer bits from table `Y` each tick                              |
+| **Example**    | `E601` tone; `E602` noise; `E603` both; `E604` instrument; `E6T1` table 1 |
+
+### EA - Auto-envelope
+
+Uses this channel's note as the envelope clock for its group. A–C clock channel B. D–F clock channel E. Both halves of the ratio must be `1`-`F`. A zero half turns auto-envelope off for that group. The clock channel is rewritten to `source period * X / Y`, and its tone and noise are silenced while a clocked envelope shape is running.
+
+|                |                                                    |
+| -------------- | -------------------------------------------------- |
+| **Format**     | `EAXY` or `EATY`                                   |
+| **Parameter**  | `X` numerator (`1`-`F`), `Y` denominator (`1`-`F`) |
+| **With table** | `EATY` - ratio from table `Y` each tick            |
+| **Example**    | `EA32` - ratio 3:2; `EA00` off; `EAT1` table 1     |
+
+## YM2413/OPLL
+
+Chip commands are entered in the channel effect column and stay until the next command of the same kind. Each of them can step a table (`E1TY`), which replaces `XY` on each tick, starting with the first row. The sound of a drum ignores all of them except `E4`.
+
+### E1 - Patch
+
+Plays a built-in patch instead of the instrument's own.
+
+|                |                                                       |
+| -------------- | ----------------------------------------------------- |
+| **Format**     | `E1XY` or `E1TY`                                      |
+| **Parameter**  | `01`-`0F` built-in patch, `00` follows the instrument |
+| **With table** | `E1TY` - patch from table `Y` each tick               |
+| **Example**    | `E103` piano; `E100` instrument; `E1T1` table 1       |
+
+### E2 - Sustain
+
+Lets notes ring after key off, instead of the **Long release** setting and macro of the instrument.
+
+|                |                                                |
+| -------------- | ---------------------------------------------- |
+| **Format**     | `E2XY` or `E2TY`                               |
+| **Parameter**  | `00` off, `01` on, `02` follows the instrument |
+| **With table** | `E2TY` - on or off from table `Y` each tick    |
+| **Example**    | `E201` on; `E202` instrument; `E2T1` table 1   |
+
+### E3 - Modulator level
+
+Sets how bright the custom voice is. Built-in patches ignore it. The chip holds one custom voice, so all channels that play it change.
+
+|                |                                                                            |
+| -------------- | -------------------------------------------------------------------------- |
+| **Format**     | `E3XY` or `E3TY`                                                           |
+| **Parameter**  | `00` the brightest, `3F` the dullest, `40` and above follow the instrument |
+| **With table** | `E3TY` - level from table `Y` each tick                                    |
+| **Example**    | `E310` bright; `E340` instrument; `E3T1` table 1                           |
+
+### E4 - Drum mode
+
+On a chip with **6 FM + 5 drums**, switches between the drums and FM 7 to FM 9. It works from any channel and changes the whole chip. On a chip with 9 FM channels it does nothing.
+
+|                |                                             |
+| -------------- | ------------------------------------------- |
+| **Format**     | `E4XY` or `E4TY`                            |
+| **Parameter**  | `00` FM 7 to FM 9, `01` drums               |
+| **With table** | `E4TY` - on or off from table `Y` each tick |
+| **Example**    | `E400` FM 7 to FM 9; `E401` drums           |
+
+While the drums are off, the **Bass drum**, **Snare**, and **Tom** channels play as FM 7, FM 8, and FM 9, and **Cymbal** and **Hi-hat** stay silent. A drum note that is still held when they go off starts again as an FM note, so end it with `OFF` first if you don't want that. `E401` cuts the FM notes on those channels.
+
+### E5 - Feedback and half sine
+
+Sets how much the modulator of the custom voice feeds back into itself, or switches an operator to a half sine wave. The two keep separate values, so `E507` and `E521` work together.
+
+|                |                                                         |
+| -------------- | ------------------------------------------------------- |
+| **Format**     | `E5XY` or `E5TY`                                        |
+| **Parameter**  | See the table below                                     |
+| **With table** | `E5TY` - feedback or half sine from table `Y` each tick |
+| **Example**    | `E507` harsh; `E521` carrier half sine; `E5T1` table 1  |
+
+| Parameter   | Effect                                             |
+| ----------- | -------------------------------------------------- |
+| `00` - `07` | Feedback, `00` none, `07` the most                 |
+| `08`        | Feedback follows the instrument                    |
+| `10` / `11` | Modulator half sine off / on                       |
+| `20` / `21` | Carrier half sine off / on                         |
+| `30`        | Half sine of both operators follows the instrument |
+| `40` / `41` | Half sine of both operators off / on               |
+
+### E6 to EF - Operators
+
+Each of these sets one value of the custom voice, for one operator or for both.
+
+|                |                                                                                           |
+| -------------- | ----------------------------------------------------------------------------------------- |
+| **Format**     | `E6XY` or `E6TY`, same for `E7` to `EF`                                                   |
+| **Parameter**  | `X` operator: `0` both, `1` modulator, `2` carrier, `3` follows the instrument. `Y` value |
+| **With table** | `E6TY` - operator and value from table `Y` each tick                                      |
+| **Example**    | `E612` modulator at twice the note; `E630` instrument; `E6T1` table 1                     |
+
+| Code | Name          | `Y`                                                                             |
+| ---- | ------------- | ------------------------------------------------------------------------------- |
+| `E6` | Multiplier    | `0`-`F`, pitch as a multiple of the note. `0` is half the note                  |
+| `E7` | Attack        | `0` never sounds, `F` the fastest                                               |
+| `E8` | Decay         | `0` stays at the peak, `F` the fastest                                          |
+| `E9` | Sustain level | `0` the loudest, `F` the quietest, in steps of 3 dB                             |
+| `EA` | Release       | `0`-`F`, `F` the fastest                                                        |
+| `EB` | Hold          | `1` stays at the sustain level until key off, `0` off                           |
+| `EC` | Key rate      | `1` runs higher notes through the envelope faster, `0` off                      |
+| `ED` | Key scale     | Higher notes are quieter by `0` none, `1` 1.5 dB, `2` 3 dB, `3` 6 dB per octave |
+| `EE` | Tremolo       | `1` wobbles the level at 3.7 Hz, `0` off                                        |
+| `EF` | Vibrato       | `1` wobbles the pitch at 6.4 Hz, `0` off                                        |
+
+The two operators keep separate values, so `E612` and `E621` work together. A table runs for the whole command, so the next command of the same kind stops it, also for the other operator. In `E5` that covers feedback and half sine.
+
+`E5` to `EF` win over the instrument and its macros while a note is held. Built-in patches ignore them. The chip holds one custom voice, and the channel that started it last sets it for all channels that play it.
+
+## YM2203 FM
+
+Chip commands work as on the YM2413: they stay until the next command of the same kind, and each of them can step a table (`E1TY`). Every channel has its own voice, so a command changes only the channel it is on. The **SSG** channels use the AY effects.
+
+### E1 - Algorithm
+
+Sets how the four operators are connected.
+
+|                |                                                  |
+| -------------- | ------------------------------------------------ |
+| **Format**     | `E1XY` or `E1TY`                                 |
+| **Parameter**  | `00`-`07` algorithm, `08` follows the instrument |
+| **With table** | `E1TY` - algorithm from table `Y` each tick      |
+| **Example**    | `E107` four carriers; `E108` instrument          |
+
+### E2 - Feedback
+
+Sets how much operator 1 feeds back into itself.
+
+|                |                                                       |
+| -------------- | ----------------------------------------------------- |
+| **Format**     | `E2XY` or `E2TY`                                      |
+| **Parameter**  | `00` none, `07` the most, `08` follows the instrument |
+| **With table** | `E2TY` - feedback from table `Y` each tick            |
+| **Example**    | `E207` harsh; `E208` instrument                       |
+
+### E3 to E6 - Operator level
+
+`E3` sets the level of operator 1, `E4` operator 2, `E5` operator 3, and `E6` operator 4. On a modulator this is brightness, on a carrier it is loudness.
+
+|                |                                                                     |
+| -------------- | ------------------------------------------------------------------- |
+| **Format**     | `E3XY` or `E3TY`, same for `E4` to `E6`                             |
+| **Parameter**  | `00` the loudest, `7F` silent, `80` and above follow the instrument |
+| **With table** | `E3TY` - level from table `Y` each tick                             |
+| **Example**    | `E310` bright; `E380` instrument; `E3T1` table 1                    |
+
+### E7, E8 and EC to EF - Operators
+
+|                |                                                                                   |
+| -------------- | --------------------------------------------------------------------------------- |
+| **Format**     | `E7XY` or `E7TY`, same for the others                                             |
+| **Parameter**  | `X` operator: `0` all, `1`-`4` one of them, `5` follows the instrument. `Y` value |
+| **With table** | `E7TY` - operator and value from table `Y` each tick                              |
+| **Example**    | `E712` operator 1 at twice the note; `E750` instrument; `E7T1` table 1            |
+
+| Code | Name            | `Y`                                                            |
+| ---- | --------------- | -------------------------------------------------------------- |
+| `E7` | Multiplier      | `0`-`F`, pitch as a multiple of the note. `0` is half the note |
+| `E8` | Operator detune | `0`-`6`, `3` in tune                                           |
+| `EC` | Sustain level   | `0` the loudest, `F` the quietest                              |
+| `ED` | Release         | `0`-`F`, `F` the fastest                                       |
+| `EE` | Key scale       | `0`-`3`, runs higher notes through the envelope faster         |
+| `EF` | SSG-EG          | `0` off, `1`-`8` [envelope shapes](./instruments.md#ssg-eg)    |
+
+### E9 to EB - Rates
+
+Rates go from `00` to `1F`, so the operator is added to the value.
+
+|                |                                                                                                                   |
+| -------------- | ----------------------------------------------------------------------------------------------------------------- |
+| **Format**     | `E9XY` or `E9TY`, same for `EA` and `EB`                                                                          |
+| **Parameter**  | `00`-`1F` all operators. Add `20` for operator 1, `40` for 2, `60` for 3, `80` for 4. `A0` follows the instrument |
+| **With table** | `E9TY` - operator and rate from table `Y` each tick                                                               |
+| **Example**    | `E91F` fastest attack; `E92A` operator 1 at `0A`; `E9A0` instrument                                               |
+
+| Code | Name         | Value                                                                                   |
+| ---- | ------------ | --------------------------------------------------------------------------------------- |
+| `E9` | Attack       | `00` never sounds, `1F` the fastest                                                     |
+| `EA` | Decay        | `00` stays at the peak, `1F` the fastest                                                |
+| `EB` | Sustain rate | How fast the held note fades after the decay. `00` holds it. **Fade** in the instrument |
+
+The operators keep separate values, so `E712` and `E721` work together. Commands win over the instrument and its macros while a note is held.

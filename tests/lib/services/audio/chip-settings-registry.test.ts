@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { ChipSettingsRegistry } from '../../../../src/lib/services/audio/chip-settings';
 
 describe('ChipSettingsRegistry', () => {
-	it('shares one store across every processor of a chip type', () => {
+	it('shares one store across every processor of a settings scope', () => {
 		const registry = new ChipSettingsRegistry();
-		registry.forChip('ay').set('chipFrequency', 1_773_400);
-		expect(registry.forChip('ay').get('chipFrequency')).toBe(1_773_400);
-		registry.forChip('nes').set('chipFrequency', 1_789_773);
-		expect(registry.forChip('ay').get('chipFrequency')).toBe(1_773_400);
-		expect(registry.forChip('nes').get('chipFrequency')).toBe(1_789_773);
+		registry.forScope('ay').set('chipFrequency', 1_773_400);
+		expect(registry.forScope('ay').get('chipFrequency')).toBe(1_773_400);
+		registry.forScope('nes').set('chipFrequency', 1_789_773);
+		expect(registry.forScope('ay').get('chipFrequency')).toBe(1_773_400);
+		expect(registry.forScope('nes').get('chipFrequency')).toBe(1_789_773);
 	});
 });

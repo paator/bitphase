@@ -7,7 +7,7 @@ import {
 	type PianoEffectGesture
 } from '../../chips/base/piano-effect-gesture';
 import type { GenericRow } from '../../models/song/generic';
-import type { OctaveRange } from '../../utils/note-utils';
+import type { OctaveRange } from '../../utils/octave-range';
 import { MAX_TABLE_ID } from '../../utils/table-id';
 import type { EffectLike } from '../../utils/type-guards';
 import { isGateKind, nextNoteEvent, noteEventKind, notePitchIndex } from './piano-note-events';

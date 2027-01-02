@@ -1,6 +1,7 @@
 // Bitphase's C API to ymfm
 
 #include "ymfm_opll_voices.h"
+#include "ymfm_opn_voices.h"
 #include "ymfm_opl.h"
 #include "ymfm_opm.h"
 #include "ymfm_opn.h"
@@ -33,6 +34,7 @@ enum ymfm_chip_type {
 	YMF276,
 
 	YM2413_VOICES,
+	YM2203_VOICES,
 
 	YMFM_CHIP_TYPE_MAX
 };
@@ -200,6 +202,7 @@ ymfm_ptr ymfm_create(ymfm_chip_type type) {
 		case(YM3438): return (ymfm_ptr)(new ymfm_chip<ymfm::ym3438>(type));
 		case(YMF276): return (ymfm_ptr)(new ymfm_chip<ymfm::ymf276>(type));
 		case(YM2413_VOICES): return (ymfm_ptr)(new ymfm_chip<ym2413_voices>(type));
+		case(YM2203_VOICES): return (ymfm_ptr)(new ymfm_chip<ym2203_voices>(type));
 		default: return nullptr;
 	}
 }
@@ -228,6 +231,7 @@ void ymfm_delete(ymfm_ptr obj) {
 		case(YM3438): delete (ymfm_chip<ymfm::ym3438>*)obj; break;
 		case(YMF276): delete (ymfm_chip<ymfm::ymf276>*)obj; break;
 		case(YM2413_VOICES): delete (ymfm_chip<ym2413_voices>*)obj; break;
+		case(YM2203_VOICES): delete (ymfm_chip<ym2203_voices>*)obj; break;
 		default: break;
 	}
 }

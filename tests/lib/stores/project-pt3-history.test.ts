@@ -91,7 +91,7 @@ describe('project history in PT3 mode', () => {
 	it('reports too many patterns before turning the mode on', () => {
 		projectStore.applyProject(makeProject([makeSong(90), makeSong(90)]));
 		expect(projectStore.pt3ActivationIssues()).toEqual([
-			'Use at most 85 patterns per AY song.'
+			'Use at most 85 patterns per AY chip.'
 		]);
 		expect(projectStore.setPt3Mode(true)).toBe(false);
 		expect(projectStore.pt3Mode).toBe(false);

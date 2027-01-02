@@ -1,4 +1,5 @@
 import { EffectType, NoteName, type Instrument, type Pattern, type Song } from '../../models/song';
+import type { ChipSetup } from '../../models/chip-setup';
 import { hasSongBanks, type SongBankItem } from '../../utils/song-bank';
 import { hasVirtualChannels } from '../../models/virtual-channels';
 import { instrumentIdToNumber } from '../../utils/instrument-id';
@@ -34,7 +35,7 @@ function largestBank(items: readonly SongBankItem[]): number {
 	return Math.max(0, ...sizes.values());
 }
 
-export function isPt3Song(song: Song | undefined): boolean {
+export function isPt3Song(song: ChipSetup | undefined): boolean {
 	return song?.chipType === 'ay' && song.getSetting(PT3_MODE_SETTING) === true;
 }
 
@@ -57,9 +58,9 @@ export function getPt3CompatibilityIssues({
 	if (
 		songs.length < 1 ||
 		songs.length > MAX_PT3_SONGS ||
-		songs.some((song) => song.chipType !== 'ay')
+		songs.some(({ settingsScope }) => settingsScope !== 'ay')
 	) {
-		return ['Use one AY song for PT3 or two or three AY songs for TurboSound.'];
+		return ['Use one AY chip for PT3 or two or three AY chips for TurboSound.'];
 	}
 	const turboSound = songs.length > 1 && !hasSongBanks(instruments);
 
@@ -76,7 +77,7 @@ export function getPt3CompatibilityIssues({
 		const songPatterns = patterns[index] ?? [];
 		const order = song.sequence?.patternOrder ?? patternOrder;
 		const orderedPatterns = new Set(order);
-		if (order.length > 255) issues.add('Use at most 255 order positions per AY song.');
+		if (order.length > 255) issues.add('Use at most 255 order positions per AY chip.');
 		const usedInstruments = new Set<number>();
 		const usedOrnaments = new Set<number>();
 		if (hasVirtualChannels(song.virtualChannelMap)) issues.add('Remove AY virtual channels.');
@@ -84,7 +85,7 @@ export function getPt3CompatibilityIssues({
 		if (Number(song.tuningTableIndex ?? 2) > MAX_PT3_TUNING_TABLE)
 			issues.add('Choose a built-in PT3 tuning table.');
 		if (songPatterns.length > MAX_PT3_PATTERNS)
-			issues.add(`Use at most ${MAX_PT3_PATTERNS} patterns per AY song.`);
+			issues.add(`Use at most ${MAX_PT3_PATTERNS} patterns per AY chip.`);
 		const patternIds = new Set(songPatterns.map((pattern) => pattern.id));
 		if ([...orderedPatterns].some((id) => !patternIds.has(id))) {
 			issues.add('Give every order position an existing pattern.');

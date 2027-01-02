@@ -20,8 +20,8 @@ Converts a Bitphase project (.btp) to a Bulba .psg register dump.
 
   input.btp    Path to the BTP file to convert
   output-base  Optional output base path (default: input name without extension).
-               Produces <base>.psg; for multi-AY-song projects, produces
-               <base>_ayN.psg per AY song.`);
+               Produces <base>.psg; for projects with several AY chips, produces
+               <base>_ayN.psg per AY chip.`);
 }
 
 async function loadModulesFromPublic(
@@ -89,7 +89,7 @@ async function main(): Promise<void> {
 		const aySongIndices = listAySongIndices(project);
 
 		if (aySongIndices.length === 0) {
-			console.error('Error: Project has no AY songs to export.');
+			console.error('Error: Project has no AY chips to export.');
 			process.exit(1);
 		}
 

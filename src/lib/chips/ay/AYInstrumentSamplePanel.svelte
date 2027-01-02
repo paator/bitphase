@@ -14,6 +14,7 @@
 	import AudioSampleRegionEditor from '../../components/Audio/AudioSampleRegionEditor.svelte';
 	import type { Instrument } from '../../models/song';
 	import type { AudioService } from '../../services/audio/audio-service';
+	import { projectStore } from '../../stores/project.svelte';
 	import type { AyInstrumentFields } from './instrument';
 	import {
 		buildWaveformPeaksFromUint8MonoWithLut,
@@ -86,8 +87,10 @@
 		return (sampleValue: number) => sampleByteToDisplayFloat(sampleValue, variant);
 	});
 
+	const settingsScope = $derived(projectStore.setupForChip('ay')?.settingsScope ?? 'ay');
+
 	$effect(() => {
-		const chipSettings = containerContext.audioService.chipSettings.forChip('ay');
+		const chipSettings = containerContext.audioService.chipSettings.forScope(settingsScope);
 		return chipSettings.subscribe('chipVariant', (value) => {
 			chipVariant = resolveAyChipVariant(value);
 		});

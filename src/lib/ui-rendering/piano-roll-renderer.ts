@@ -1,6 +1,7 @@
 import { getColors } from '../utils/colors';
 import { numberToInstrumentId } from '../utils/instrument-id';
-import { formatNoteFromEnum, tuningTableIndexToNote, type OctaveRange } from '../utils/note-utils';
+import { formatNoteFromEnum, tuningTableIndexToNote } from '../utils/note-utils';
+import { type OctaveRange } from '../utils/octave-range';
 import { NoteName } from '../models/song';
 import { EFFECT_FORMAT_COLORS, getEffectFormatCharColors } from '../chips/base/effect-format-color';
 import {

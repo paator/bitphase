@@ -1,4 +1,4 @@
-export const TAP_PLAYERS = ['psg', 'aymax'] as const;
+export const TAP_PLAYERS = ['psg', 'aymax', 'tsfm'] as const;
 
 export type TapPlayerId = (typeof TAP_PLAYERS)[number];
 
@@ -25,6 +25,7 @@ export interface TapExportSettings {
 	player: TapPlayerId;
 	border: number;
 	noiseBorder: boolean;
+	meters: boolean;
 	loop: boolean;
 	screen: TapScreen | null;
 	message: string;
@@ -34,6 +35,7 @@ export const defaultTapExportSettings: TapExportSettings = {
 	player: 'psg',
 	border: 0,
 	noiseBorder: false,
+	meters: true,
 	loop: true,
 	screen: null,
 	message: ''

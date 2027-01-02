@@ -1,13 +1,11 @@
 import type { Project } from '../../../models/project';
+import type { Song } from '../../../models/song';
 import { DEFAULT_CHIP_TYPE } from '../../../chips/chip-registration';
+import { splitChipParts } from '../split-chip-parts';
 import { downloadFile, sanitizeFilename } from '../../../utils/file-download';
 import { appendWait, encodeVgm, samplesPerInterrupt, VGM_HEADER_SIZE } from './vgm-encoder';
-import type { VgmStreamEvent } from './vgm-chip-codec';
-import {
-	unsupportedVgmChipTypes,
-	VGM_CHIP_CODECS,
-	VGM_MAX_CHIPS_PER_TYPE
-} from './vgm-chip-codecs';
+import { vgmCodecScope, type VgmStreamEvent } from './vgm-chip-codec';
+import { unsupportedVgmScopes, VGM_CHIP_CODECS, VGM_MAX_CHIPS_PER_TYPE } from './vgm-chip-codecs';
 import {
 	captureVgmProject,
 	type VgmChipSelection,
@@ -15,30 +13,25 @@ import {
 	type VgmProjectCaptureOptions
 } from './vgm-shared-capture';
 
-function songIndicesForChip(project: Project, chipType: string): number[] {
-	const indices: number[] = [];
-	project.songs.forEach((song, index) => {
-		if (song && (song.chipType || DEFAULT_CHIP_TYPE) === chipType) {
-			indices.push(index);
-		}
-	});
-	return indices;
+function songScope({ settingsScope = DEFAULT_CHIP_TYPE }: Song): string {
+	return settingsScope;
+}
+
+function songIndicesForScope(project: Project, scope: string): number[] {
+	return project.songs.flatMap((song, index) => (songScope(song) === scope ? [index] : []));
 }
 
 function selectVgmChips(project: Project): VgmChipSelection[] {
-	const chipTypes = project.songs.flatMap((song) =>
-		song ? [song.chipType || DEFAULT_CHIP_TYPE] : []
-	);
-	const unsupported = unsupportedVgmChipTypes(chipTypes);
+	const unsupported = unsupportedVgmScopes(project.songs.map(songScope));
 	if (unsupported.length > 0) {
 		throw new Error(`VGM export does not support chip "${unsupported[0]}"`);
 	}
 	const selections = VGM_CHIP_CODECS.map((codec) => ({
 		codec,
-		songIndices: songIndicesForChip(project, codec.chipType)
+		songIndices: songIndicesForScope(project, vgmCodecScope(codec))
 	}));
 	if (selections.every((selection) => selection.songIndices.length === 0)) {
-		throw new Error('No songs with a VGM-compatible chip to export');
+		throw new Error('No VGM-compatible chips to export');
 	}
 	if (selections.some((selection) => selection.songIndices.length > VGM_MAX_CHIPS_PER_TYPE)) {
 		throw new Error(`VGM supports at most ${VGM_MAX_CHIPS_PER_TYPE} chips of the same type`);
@@ -103,6 +96,8 @@ export function encodeCapturedVgm(project: Project, captured: VgmProjectCapture)
 		: (captured.loopFrame ??
 			findLoopFrameIndex(captured.orderIndices, project.loopPointId, patternOrder.length));
 
+	const systemNames = [...new Set(chips.map((chip) => chip.codec.systemName))];
+
 	const commands: number[] = [];
 	let totalSamples = 0;
 	let loopDataOffset: number | undefined;
@@ -123,11 +118,12 @@ export function encodeCapturedVgm(project: Project, captured: VgmProjectCapture)
 	const loopSamples = loopDataOffset != null ? totalSamples - samplesBeforeLoop : undefined;
 
 	return encodeVgm({
-		chips: chips.map((chip) =>
-			chip.codec.headerChip(
-				chip.captures,
-				chip.songIndices.flatMap((index) => project.songs[index] ?? [])
-			)
+		chips: chips.flatMap(
+			(chip) =>
+				chip.codec.headerChip(
+					chip.captures,
+					chip.songIndices.flatMap((index) => project.songs[index] ?? [])
+				) ?? []
 		),
 		totalSamples,
 		loopDataOffset,
@@ -137,18 +133,19 @@ export function encodeCapturedVgm(project: Project, captured: VgmProjectCapture)
 		gd3: {
 			trackName: project.name || 'Untitled',
 			author: project.author || '',
-			systemName: chips.length > 1 ? 'Multi-chip' : (chips[0]?.codec.systemName ?? ''),
+			systemName: systemNames.length > 1 ? 'Multi-chip' : (systemNames[0] ?? ''),
 			converter: 'bitphase'
 		}
 	});
 }
 
 export async function generateVgmBuffer(
-	project: Project,
+	source: Project,
 	options?: VgmProjectCaptureOptions
 ): Promise<ArrayBuffer> {
 	options?.onProgress?.(0, 'Preparing VGM export...');
 
+	const project = splitChipParts(source);
 	const selections = selectVgmChips(project);
 
 	if (options?.abortSignal?.aborted) {

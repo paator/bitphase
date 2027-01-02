@@ -180,7 +180,7 @@ describe('projectStore .pt3 module mode', () => {
 		const second = new Song(AY_CHIP_SCHEMA);
 		second.chipType = 'ay';
 		projectStore.addSong(second);
-		projectStore.setEnvelopePitchDithering(true);
+		projectStore.setEnvelopePitchDithering('ay', true);
 		projectStore.patterns[0][0].patternRows[0].envelopeValue = 10.25;
 		projectStore.patterns[1][0].patternRows[0].envelopeValue = 10.75;
 		const state = () =>
@@ -191,7 +191,7 @@ describe('projectStore .pt3 module mode', () => {
 		const rounded = [[false, 10], [false, 11]];
 		expect(projectStore.setPt3Mode(true)).toBe(true);
 		expect(state()).toEqual(rounded);
-		projectStore.setEnvelopePitchDithering(true);
+		projectStore.setEnvelopePitchDithering('ay', true);
 		expect(state()).toEqual(rounded);
 		undoRedoStore.undo();
 		expect(projectStore.pt3Mode).toBe(false);
@@ -230,7 +230,7 @@ describe('projectStore .pt3 module mode', () => {
 		expect(projectStore.songs).toHaveLength(2);
 		expect(second.getSetting(PT3_MODE_SETTING)).toBe(true);
 		expect(projectStore.pt3ActivationIssues()).toEqual([]);
-		expect(projectStore.canAddSong('ay')).toBe(true);
+		expect(projectStore.canAddSong({ chipType: 'ay' })).toBe(true);
 
 		projectStore.setSongOrderField(0, 'initialSpeed', 5);
 		const third = new Song(AY_CHIP_SCHEMA);
@@ -239,7 +239,7 @@ describe('projectStore .pt3 module mode', () => {
 		expect(projectStore.songs).toHaveLength(3);
 		expect(projectStore.orderForSong(2)).toEqual(projectStore.orderForSong(0));
 		expect(projectStore.orderForSong(2).initialSpeed).toBe(5);
-		expect(projectStore.canAddSong('ay')).toBe(false);
+		expect(projectStore.canAddSong({ chipType: 'ay' })).toBe(false);
 	});
 
 	it('keeps PT3 mode on when opening an imported module with out-of-profile content', () => {

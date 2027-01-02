@@ -1,3 +1,4 @@
+import { YmfmRegisterState } from '../ymfm/ymfm-register-state.js';
 import { OPLL_FM_CHANNEL_COUNT, OPLL_LEVEL_MAX } from './opll-constants.js';
 
 /**
@@ -33,7 +34,7 @@ export function createOpllChannel() {
  * @param {OpllChannelState} source
  * @param {OpllChannelState} target
  */
-export function copyOpllChannel(source, target) {
+function copyOpllChannel(source, target) {
 	target.key = source.key;
 	target.keyId = source.keyId;
 	target.fnum = source.fnum;
@@ -45,33 +46,22 @@ export function copyOpllChannel(source, target) {
 	for (let i = 0; i < target.voice.length; i++) target.voice[i] = source.voice[i];
 }
 
-const SILENT_CHANNEL = createOpllChannel();
-
-class OpllRegisterState {
+/** @extends {YmfmRegisterState<OpllChannelState>} */
+class OpllRegisterState extends YmfmRegisterState {
 	constructor(channelCount = OPLL_FM_CHANNEL_COUNT) {
-		this.channelCount = channelCount;
+		super({ create: createOpllChannel, copy: copyOpllChannel }, channelCount);
 		this.drumsOff = false;
-		this.channels = Array.from({ length: channelCount }, () => createOpllChannel());
 	}
 
 	reset() {
+		super.reset();
 		this.drumsOff = false;
-		for (const channel of this.channels) copyOpllChannel(SILENT_CHANNEL, channel);
-	}
-
-	/** @param {number} newChannelCount */
-	resize(newChannelCount) {
-		while (this.channels.length < newChannelCount) this.channels.push(createOpllChannel());
-		this.channels.length = newChannelCount;
-		this.channelCount = newChannelCount;
 	}
 
 	clone() {
 		const copy = new OpllRegisterState(this.channelCount);
 		copy.drumsOff = this.drumsOff;
-		for (let i = 0; i < this.channelCount; i++) {
-			copyOpllChannel(this.channels[i], copy.channels[i]);
-		}
+		this.copyChannelsTo(copy);
 		return copy;
 	}
 }

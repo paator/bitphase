@@ -1,6 +1,11 @@
 <script lang="ts">
-	import type { OpllOperator } from './patch';
-	import { envelopeShape, rateFromSpan, sustainFromY } from './voice-shape';
+	import {
+		envelopeShape,
+		rateFromSpan,
+		sustainFromY,
+		type FmEnvelope,
+		type FmEnvelopeRates
+	} from './envelope-shape';
 
 	const WIDTH = 220;
 	const HEIGHT = 64;
@@ -9,21 +14,25 @@
 	type Corner = 'attack' | 'decay' | 'release';
 
 	let {
-		operator,
+		envelope,
+		rateMax,
+		fade,
 		color,
 		label,
 		onChange
 	}: {
-		operator: OpllOperator;
+		envelope: FmEnvelope;
+		rateMax: FmEnvelopeRates;
+		fade: number | null;
 		color: string;
 		label: string;
-		onChange: (change: Partial<OpllOperator>) => void;
+		onChange: (change: Partial<FmEnvelope>) => void;
 	} = $props();
 
 	let svg = $state<SVGSVGElement>();
 	let dragged = $state<Corner | null>(null);
 
-	const shape = $derived(envelopeShape(operator, WIDTH, HEIGHT));
+	const shape = $derived(envelopeShape(envelope, rateMax, fade, WIDTH, HEIGHT));
 	const line = $derived(
 		[{ x: 0, y: HEIGHT }, shape.attack, shape.decay, shape.keyOff, shape.release]
 			.map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`)
@@ -41,10 +50,14 @@
 		dragged = corner;
 	}
 
-	function changeFor(corner: Corner, x: number, y: number): Partial<OpllOperator> {
-		if (corner === 'attack') return { ar: rateFromSpan(x, WIDTH) };
-		if (corner === 'release') return { rr: rateFromSpan(x - shape.keyOff.x, WIDTH) };
-		return { dr: rateFromSpan(x - shape.attack.x, WIDTH), sl: sustainFromY(y, HEIGHT) };
+	function changeFor(corner: Corner, x: number, y: number): Partial<FmEnvelope> {
+		if (corner === 'attack') return { ar: rateFromSpan(x, rateMax.ar, WIDTH) };
+		if (corner === 'release')
+			return { rr: rateFromSpan(x - shape.keyOff.x, rateMax.rr, WIDTH) };
+		return {
+			dr: rateFromSpan(x - shape.attack.x, rateMax.dr, WIDTH),
+			sl: sustainFromY(y, HEIGHT)
+		};
 	}
 
 	function drag(event: PointerEvent): void {
@@ -54,8 +67,8 @@
 			matrix.inverse()
 		);
 		const change = changeFor(dragged, x, y);
-		const keys = Object.keys(change) as (keyof OpllOperator)[];
-		if (keys.some((key) => change[key] !== operator[key])) onChange(change);
+		const keys = Object.keys(change) as (keyof FmEnvelope)[];
+		if (keys.some((key) => change[key] !== envelope[key])) onChange(change);
 	}
 </script>
 

@@ -6,6 +6,7 @@
 	import IconCarbonRenew from '~icons/carbon/renew';
 	import IconCarbonWaveform from '~icons/carbon/waveform';
 	import { tableTerm } from '../../chips/ay/pt3-names';
+	import { getProjectChips } from '../../services/instrument/instrument-filter';
 	import { open } from '../../services/modal/modal-service';
 	import TouchControls from './TouchControls.svelte';
 	import { ACTION_TOUCH_CONTROLS } from '../../config/app-menu';
@@ -76,7 +77,7 @@
 	});
 
 	$effect(() => {
-		for (const { chip } of session.chipProcessors) {
+		for (const chip of getProjectChips(session.chipProcessors)) {
 			void Promise.allSettled([chip.loadPreviewRow?.(), chip.loadInstrumentEditor?.()]);
 		}
 	});

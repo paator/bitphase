@@ -1,4 +1,4 @@
-import type { Song } from '../../models/song';
+import type { ChipSetup } from '../../models/chip-setup';
 import type { PatternColumnTooltip } from '../base/column-tooltip';
 import type {
 	InstrumentMacroTooltipLegend,
@@ -133,7 +133,7 @@ export function ayEnvelopeSyncbuzzerTooltip(value: number): InstrumentMacroValue
 export function describeAyEnvelopePeriod(
 	fieldKey: string,
 	value: unknown,
-	song?: Pick<Song, 'getSetting'>
+	setup?: Pick<ChipSetup, 'getSetting'>
 ): string | null {
 	if (
 		fieldKey !== 'envelopeValue' ||
@@ -146,7 +146,7 @@ export function describeAyEnvelopePeriod(
 
 	const low = Math.floor(value);
 	const target = Number(value.toFixed(5));
-	if (song?.getSetting('envelopePitchDithering') !== true) {
+	if (setup?.getSetting('envelopePitchDithering') !== true) {
 		return `Period ${target} · Dithering off · Rounded to ${Math.round(value)}`;
 	}
 	const highPercent = Number(((value - low) * 100).toFixed(3));
@@ -156,9 +156,9 @@ export function describeAyEnvelopePeriod(
 export function ayPatternColumnTooltip(
 	fieldKey: string,
 	value: number,
-	song?: Pick<Song, 'getSetting'>
+	setup?: Pick<ChipSetup, 'getSetting'>
 ): PatternColumnTooltip | null {
-	const detail = describeAyEnvelopePeriod(fieldKey, value, song);
+	const detail = describeAyEnvelopePeriod(fieldKey, value, setup);
 	if (detail) {
 		return {
 			label: 'Envelope period (decimal)',

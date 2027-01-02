@@ -44,7 +44,7 @@
 						<span style="color: {COLOR.code}">E</span><span style="color: {COLOR.delay}"
 							>A</span
 						><span style="color: {COLOR.table}">T</span><span
-							style="color: {COLOR.table}">X</span>
+							style="color: {COLOR.table}">Y</span>
 					</code>
 				</div>
 				<div>
@@ -55,7 +55,7 @@
 				<div>
 					<span class="font-medium text-[var(--color-app-text-primary)]">Table:</span>
 					<span class="ml-2 text-[var(--color-app-text-secondary)]"
-						>TX - ratio from table X each tick. 00 turns auto-envelope off until a later
+						>TY - ratio from table Y each tick. 00 turns auto-envelope off until a later
 						row</span>
 				</div>
 				<div>
@@ -105,7 +105,7 @@
 						<span style="color: {COLOR.code}">E</span><span style="color: {COLOR.delay}"
 							>1</span
 						><span style="color: {COLOR.table}">T</span><span
-							style="color: {COLOR.table}">X</span>
+							style="color: {COLOR.table}">Y</span>
 					</code>
 				</div>
 				<div>
@@ -116,7 +116,7 @@
 				<div>
 					<span class="font-medium text-[var(--color-app-text-primary)]">Table:</span>
 					<span class="ml-2 text-[var(--color-app-text-secondary)]"
-						>TX - min duty from table X each tick</span>
+						>TY - min duty from table Y each tick</span>
 				</div>
 				<div>
 					<span class="font-medium text-[var(--color-app-text-primary)]">Example:</span>
@@ -153,7 +153,7 @@
 						<span style="color: {COLOR.code}">E</span><span style="color: {COLOR.delay}"
 							>2</span
 						><span style="color: {COLOR.table}">T</span><span
-							style="color: {COLOR.table}">X</span>
+							style="color: {COLOR.table}">Y</span>
 					</code>
 				</div>
 				<div>
@@ -164,7 +164,7 @@
 				<div>
 					<span class="font-medium text-[var(--color-app-text-primary)]">Table:</span>
 					<span class="ml-2 text-[var(--color-app-text-secondary)]"
-						>TX - max duty from table X each tick</span>
+						>TY - max duty from table Y each tick</span>
 				</div>
 				<div>
 					<span class="font-medium text-[var(--color-app-text-primary)]">Example:</span>
@@ -201,7 +201,7 @@
 						<span style="color: {COLOR.code}">E</span><span style="color: {COLOR.delay}"
 							>3</span
 						><span style="color: {COLOR.table}">T</span><span
-							style="color: {COLOR.table}">X</span>
+							style="color: {COLOR.table}">Y</span>
 					</code>
 				</div>
 				<div>
@@ -212,7 +212,7 @@
 				<div>
 					<span class="font-medium text-[var(--color-app-text-primary)]">Table:</span>
 					<span class="ml-2 text-[var(--color-app-text-secondary)]"
-						>TX - sweep speed from table X each tick</span>
+						>TY - sweep speed from table Y each tick</span>
 				</div>
 				<div>
 					<span class="font-medium text-[var(--color-app-text-primary)]">Example:</span>
@@ -251,7 +251,7 @@
 						<span style="color: {COLOR.code}">E</span><span style="color: {COLOR.delay}"
 							>4</span
 						><span style="color: {COLOR.table}">T</span><span
-							style="color: {COLOR.table}">X</span>
+							style="color: {COLOR.table}">Y</span>
 					</code>
 				</div>
 				<div>
@@ -262,7 +262,7 @@
 				<div>
 					<span class="font-medium text-[var(--color-app-text-primary)]">Table:</span>
 					<span class="ml-2 text-[var(--color-app-text-secondary)]"
-						>TX - shape index from table X each tick</span>
+						>TY - shape index from table Y each tick</span>
 				</div>
 				<div>
 					<span class="font-medium text-[var(--color-app-text-primary)]">Example:</span>
@@ -302,7 +302,7 @@
 						<span style="color: {COLOR.code}">E</span><span style="color: {COLOR.delay}"
 							>5</span
 						><span style="color: {COLOR.table}">T</span><span
-							style="color: {COLOR.table}">X</span>
+							style="color: {COLOR.table}">Y</span>
 					</code>
 				</div>
 				<div>
@@ -313,7 +313,7 @@
 				<div>
 					<span class="font-medium text-[var(--color-app-text-primary)]">Table:</span>
 					<span class="ml-2 text-[var(--color-app-text-secondary)]"
-						>TX - start phase from table X each tick (also jumps the live sweep)</span>
+						>TY - start phase from table Y each tick (also jumps the live sweep)</span>
 				</div>
 				<div>
 					<span class="font-medium text-[var(--color-app-text-primary)]">Example:</span>
@@ -350,7 +350,7 @@
 						<span style="color: {COLOR.code}">E</span><span style="color: {COLOR.delay}"
 							>6</span
 						><span style="color: {COLOR.table}">T</span><span
-							style="color: {COLOR.table}">X</span>
+							style="color: {COLOR.table}">Y</span>
 					</code>
 				</div>
 				<div>
@@ -362,7 +362,7 @@
 				<div>
 					<span class="font-medium text-[var(--color-app-text-primary)]">Table:</span>
 					<span class="ml-2 text-[var(--color-app-text-secondary)]"
-						>TX - mixer bits from table X each tick</span>
+						>TY - mixer bits from table Y each tick</span>
 				</div>
 				<div>
 					<span class="font-medium text-[var(--color-app-text-primary)]">Example:</span>

@@ -1,4 +1,5 @@
 import type { ChipSchema } from './schema';
+import { formatHexLevel, hexDigitCount, volumeMaxForSchema } from './field-range';
 import type { Pattern } from '../../models/song';
 import { Pattern as PatternModel, Note } from '../../models/song';
 import { parseNoteFromString } from '../../utils/note-utils';
@@ -31,22 +32,24 @@ export function sanitizeTableInput(s: string): string {
 	return '';
 }
 
-export function filterVolumeInput(s: string, previous: string): string {
-	const v = sanitizeHexInput(s, 1);
-	if (!v) return '';
-	const n = parseInt(v, 16);
-	return n >= 1 && n <= 15 ? v : previous;
+function isPlayableVolume(digits: string, max: number): boolean {
+	const level = parseInt(digits, 16);
+	return level >= 1 && level <= max;
 }
 
-export function clampVolumeInput(s: string): string {
-	const v = sanitizeHexInput(s, 1);
-	if (!v) return 'F';
-	const n = parseInt(v, 16);
-	return n >= 1 && n <= 15 ? v : 'F';
+export function filterVolumeInput(s: string, previous: string, max: number): string {
+	const digits = sanitizeHexInput(s, hexDigitCount(max));
+	if (!digits || /^0+$/.test(digits.slice(0, hexDigitCount(max) - 1))) return digits;
+	return isPlayableVolume(digits, max) ? digits : previous;
 }
 
-export function previewVolumeValue(volume: string): number {
-	return volume ? Math.max(1, Math.min(15, parseClampedHex(volume, 1, 15))) : 15;
+export function clampVolumeInput(s: string, max: number): string {
+	const digits = sanitizeHexInput(s, hexDigitCount(max));
+	return formatHexLevel(isPlayableVolume(digits, max) ? parseInt(digits, 16) : max, max);
+}
+
+export function previewVolumeValue(volume: string, max: number): number {
+	return volume ? Math.max(1, parseClampedHex(volume, hexDigitCount(max), max)) : max;
 }
 
 type PreviewMacro = { values: unknown[]; loop: number; release?: number };
@@ -131,9 +134,10 @@ export function buildPreviewPattern(options: {
 }): Pattern {
 	const pattern = new PatternModel(0, 1, options.schema, options.channelLabels) as Pattern;
 	const instNum = instrumentIdToNumber(options.instrumentId || '01') || 1;
-	const vol = previewVolumeValue(options.volume);
-	const left = previewVolumeValue(options.left ?? options.volume);
-	const right = previewVolumeValue(options.right ?? options.volume);
+	const volumeMax = volumeMaxForSchema(options.schema);
+	const vol = previewVolumeValue(options.volume, volumeMax);
+	const left = previewVolumeValue(options.left ?? options.volume, volumeMax);
+	const right = previewVolumeValue(options.right ?? options.volume, volumeMax);
 	const tbl = parseTableChar(options.table);
 	const hasTable = Boolean(options.schema.fields?.table);
 	const hasVolume = Boolean(options.schema.fields?.volume);

@@ -11,7 +11,7 @@ export interface Pt3ModeGuide {
 	confirmLabel: string;
 }
 
-const UNDO_NOTE = 'You can undo this until you add or remove a song, or close the project.';
+const UNDO_NOTE = 'You can undo this until you add or remove a chip, or close the project.';
 
 function enableGuide(songCount: number): Pt3ModeGuide {
 	return {
@@ -21,7 +21,7 @@ function enableGuide(songCount: number): Pt3ModeGuide {
 			{
 				title: 'Not available in this mode',
 				items: [
-					'Chips other than AY. A project can have up to three AY songs.',
+					'Chips other than AY. A project can have up to three AY chips.',
 					'Samples, timer effects (such as PWM), virtual channels, and ST mixing.',
 					'Vibrato, arpeggio, volume slide, detune, note delay, auto-envelope, song end, and effects that read from a table.',
 					'More than one effect per channel on a row.',

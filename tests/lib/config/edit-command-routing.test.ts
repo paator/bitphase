@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Song } from '@/lib/models/song';
 import {
 	buildEditMenuItems,
 	canRunPatternEditCommand,
@@ -60,7 +61,7 @@ describe('pattern edit command routing', () => {
 		const open = vi.fn().mockResolvedValue(4);
 		const handle = createMenuActionHandler({
 			getPatternEditor: () => patternEditor,
-			getCurrentProject: () => ({ songs: [{ chipType: 'ay' }] }),
+			getCurrentProject: () => ({ songs: [Object.assign(new Song(), { chipType: 'ay' })] }),
 			getActiveSongIndex: () => 0,
 			playbackStore: { isPlaying: false },
 			modals: { changeInstrument: 'change-instrument-modal' },

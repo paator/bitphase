@@ -1,9 +1,10 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { Knob } from '../../components/Knob';
-	import OPLLEnvelopeGraph from './OPLLEnvelopeGraph.svelte';
+	import FmOperatorPanel from '../ymfm/FmOperatorPanel.svelte';
+	import FmSwitch from '../ymfm/FmSwitch.svelte';
 	import type { OpllOperator } from './patch';
-	import { opllMultiplierLabel } from './voice-shape';
+	import { OPLL_RATE_MAX, opllMultiplierLabel } from './voice-shape';
 
 	type OperatorFlag = 'am' | 'vib' | 'sustained' | 'ksr';
 
@@ -40,74 +41,39 @@
 		onChange: (change: Partial<OpllOperator>) => void;
 		children?: Snippet;
 	} = $props();
+
+	const fade = $derived(operator.sustained ? null : operator.rr / OPLL_RATE_MAX.rr);
 </script>
 
-<section
-	class="flex min-w-0 flex-col gap-2 rounded border border-t-2 border-[var(--color-app-border)] bg-[var(--color-app-surface)] p-2"
-	style:border-top-color={color}
-	aria-label={title}>
-	<header class="flex phone:flex-wrap items-start justify-between gap-2">
-		<div class="min-w-0">
-			<h3 class="text-xs font-semibold text-[var(--color-app-text-primary)]">{title}</h3>
-			<p class="text-[10px] text-[var(--color-app-text-muted)]">{subtitle}</p>
-		</div>
-		<div class="flex shrink-0 gap-1">
-			{#each WAVES as wave (wave.label)}
-				{@const active = operator.halfSine === wave.halfSine}
-				<button
-					type="button"
-					title={wave.label}
-					aria-label={wave.label}
-					aria-pressed={active}
-					class="cursor-pointer rounded border px-1 py-0.5 pointer-coarse:py-2 {active
-						? 'border-current bg-[var(--color-app-surface-hover)]'
-						: 'border-[var(--color-app-border)] text-[var(--color-app-text-muted)] hover:bg-[var(--color-app-surface-hover)]'}"
-					style:color={active ? color : undefined}
-					onclick={() => onChange({ halfSine: wave.halfSine })}>
-					<svg viewBox="0 0 26 16" class="h-3.5 w-6" aria-hidden="true">
-						<path d={wave.path} fill="none" stroke="currentColor" stroke-width="1.5" />
-					</svg>
-				</button>
-			{/each}
-		</div>
-	</header>
-
-	<OPLLEnvelopeGraph {operator} {color} {onChange} label="{title} envelope" />
-
-	<div class="grid grid-cols-4">
-		<Knob
-			label="Attack"
-			title="Attack rate. 15 is the fastest and 0 never sounds."
-			value={operator.ar}
-			max={15}
-			{asHex}
-			{color}
-			onChange={(ar) => onChange({ ar })} />
-		<Knob
-			label="Decay"
-			title="Decay rate. 15 is the fastest and 0 stays at the peak."
-			value={operator.dr}
-			max={15}
-			{asHex}
-			{color}
-			onChange={(dr) => onChange({ dr })} />
-		<Knob
-			label="Sustain"
-			title="Sustain level. 0 is the loudest and each step is 3 dB quieter."
-			value={operator.sl}
-			max={15}
-			inverted
-			{asHex}
-			{color}
-			onChange={(sl) => onChange({ sl })} />
-		<Knob
-			label="Release"
-			title="Release rate. 15 is the fastest."
-			value={operator.rr}
-			max={15}
-			{asHex}
-			{color}
-			onChange={(rr) => onChange({ rr })} />
+<FmOperatorPanel
+	{title}
+	{subtitle}
+	{color}
+	envelope={operator}
+	rateMax={OPLL_RATE_MAX}
+	{fade}
+	{asHex}
+	onEnvelopeChange={onChange}>
+	{#snippet header()}
+		{#each WAVES as wave (wave.label)}
+			{@const active = operator.halfSine === wave.halfSine}
+			<button
+				type="button"
+				title={wave.label}
+				aria-label={wave.label}
+				aria-pressed={active}
+				class="cursor-pointer rounded border px-1 py-0.5 pointer-coarse:py-2 {active
+					? 'border-current bg-[var(--color-app-surface-hover)]'
+					: 'border-[var(--color-app-border)] text-[var(--color-app-text-muted)] hover:bg-[var(--color-app-surface-hover)]'}"
+				style:color={active ? color : undefined}
+				onclick={() => onChange({ halfSine: wave.halfSine })}>
+				<svg viewBox="0 0 26 16" class="h-3.5 w-6" aria-hidden="true">
+					<path d={wave.path} fill="none" stroke="currentColor" stroke-width="1.5" />
+				</svg>
+			</button>
+		{/each}
+	{/snippet}
+	{#snippet knobs()}
 		<Knob
 			label="Multi"
 			title="Pitch of this operator as a multiple of the note. Now {opllMultiplierLabel(
@@ -127,24 +93,15 @@
 			{color}
 			onChange={(ksl) => onChange({ ksl })} />
 		{@render children?.()}
-	</div>
-
-	<div class="mt-auto grid grid-cols-2 gap-1">
-		{#each FLAGS as flag (flag.key)}
-			{@const active = operator[flag.key]}
-			<button
-				type="button"
-				title={flag.title}
-				aria-pressed={active}
-				class="flex cursor-pointer items-center gap-1.5 phone:gap-1 rounded border border-[var(--color-app-border)] px-2 phone:px-1 py-1 text-[10px] pointer-coarse:min-h-9 hover:bg-[var(--color-app-surface-hover)] {active
-					? 'bg-[var(--color-app-surface-hover)] text-[var(--color-app-text-primary)]'
-					: 'text-[var(--color-app-text-muted)]'}"
-				onclick={() => onChange({ [flag.key]: !active })}>
-				<span
-					class="h-1.5 w-1.5 shrink-0 rounded-full"
-					style:background={active ? color : 'var(--color-app-surface-active)'}></span>
-				{flag.label}
-			</button>
+	{/snippet}
+	{#snippet footer()}
+		{#each FLAGS as { key, label, title } (key)}
+			<FmSwitch
+				{label}
+				{title}
+				{color}
+				active={operator[key]}
+				onToggle={() => onChange({ [key]: !operator[key] })} />
 		{/each}
-	</div>
-</section>
+	{/snippet}
+</FmOperatorPanel>

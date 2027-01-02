@@ -1,18 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import {
-	clampVirtualChannelCount,
 	computeEffectiveChannelLabels,
 	getHardwareChannelIndex,
 	getVirtualChannelGroups,
 	getVirtualIndicesForHardwareChannel,
 	getTotalVirtualChannelCount,
 	hasVirtualChannels,
-	MAX_VIRTUAL_CHANNELS_PER_HARDWARE_CHANNEL,
 	normalizeVirtualChannelMap,
 	normalizeVirtualChannelRoles,
 	selectChannelsWithinVirtualLimit,
 	shiftVirtualChannelRolesForRemoval,
 	toggleVirtualChannelRole,
+	virtualChannelLimit,
 	virtualChannelRoleMarks
 } from '../../../src/lib/models/virtual-channels';
 
@@ -41,11 +40,6 @@ describe('computeEffectiveChannelLabels', () => {
 		]);
 	});
 
-	it('should cap a hardware channel at 3 virtual channels', () => {
-		expect(computeEffectiveChannelLabels(HW_LABELS, { 1: 9 })).toEqual([
-			'A', 'B1', 'B2', 'B3', 'C'
-		]);
-	});
 });
 
 describe('getHardwareChannelIndex', () => {
@@ -125,20 +119,17 @@ describe('getTotalVirtualChannelCount', () => {
 	it('should treat missing entries as 1', () => {
 		expect(getTotalVirtualChannelCount(3, { 1: 2 })).toBe(4);
 	});
-
-	it('should cap each hardware channel at the virtual channel limit', () => {
-		expect(getTotalVirtualChannelCount(3, { 1: 9 })).toBe(5);
-	});
 });
 
 describe('virtual channel limit', () => {
-	it('clamps counts into the range 1..3', () => {
-		expect(MAX_VIRTUAL_CHANNELS_PER_HARDWARE_CHANNEL).toBe(3);
-		expect(clampVirtualChannelCount(undefined)).toBe(1);
-		expect(clampVirtualChannelCount(0)).toBe(1);
-		expect(clampVirtualChannelCount(2.9)).toBe(2);
-		expect(clampVirtualChannelCount(3)).toBe(3);
-		expect(clampVirtualChannelCount(4)).toBe(3);
+	const ROLES = ['a', 'b', 'c', 'd'].map((id) => ({ id, channels: [2] }));
+
+	it('is 3, or one more than the roles of a channel', () => {
+		expect(virtualChannelLimit(undefined, 0)).toBe(3);
+		expect(virtualChannelLimit([{ id: 'timer' }], 0)).toBe(3);
+		expect(virtualChannelLimit(ROLES, 1)).toBe(3);
+		expect(virtualChannelLimit(ROLES, 2)).toBe(5);
+		expect(normalizeVirtualChannelMap({ 1: 9, 2: 9 }, 3, ROLES)).toEqual({ 1: 3, 2: 5 });
 	});
 
 	it('drops unsplit channels and caps the stored map', () => {
@@ -192,9 +183,17 @@ describe('virtual channel roles', () => {
 				{ 0: { 0: 'nope', 1: 'timer' }, 1: { 0: 'timer' } },
 				{ 0: 2 },
 				3,
-				['timer']
+				[{ id: 'timer' }]
 			)
 		).toEqual({ 0: { 1: 'timer' } });
+	});
+
+	it('drops a role from a channel that does not offer it', () => {
+		expect(
+			normalizeVirtualChannelRoles({ 0: { 1: 'a' }, 2: { 1: 'a' } }, { 0: 2, 2: 2 }, 3, [
+				{ id: 'a', channels: [2] }
+			])
+		).toEqual({ 2: { 1: 'a' } });
 	});
 
 	it('marks the header of the column that owns a role', () => {

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import IconCarbonVolumeMute from '~icons/carbon/volume-mute';
+	import type { ChannelScopeGroup } from '../../services/song-session/hardware-channels';
 	import { waveformStore } from '../../stores/waveform.svelte';
 
 	const channelMinRem = 3.8;
@@ -8,25 +9,16 @@
 	const MIN_REDRAW_INTERVAL_MS = 30;
 	const ZERO_SAMPLES = new Float32Array(512);
 
-	type OscilloscopeChannel = {
-		label: string;
-		title: string;
-		muted: boolean;
-	};
-
-	type OscilloscopeGroup = {
-		title: string;
-		channels: OscilloscopeChannel[];
-	};
-
-	const defaultGroups: OscilloscopeGroup[] = [
+	const defaultGroups: ChannelScopeGroup[] = [
 		{
 			title: '',
-			channels: [
-				{ label: 'A', title: 'A', muted: false },
-				{ label: 'B', title: 'B', muted: false },
-				{ label: 'C', title: 'C', muted: false }
-			]
+			channels: ['A', 'B', 'C'].map((label, slotChannelIndex) => ({
+				label,
+				title: label,
+				muted: false,
+				slotIndex: 0,
+				slotChannelIndex
+			}))
 		}
 	];
 
@@ -38,7 +30,7 @@
 		escapeBoundary = false,
 		onChannelClick
 	}: {
-		groups?: OscilloscopeGroup[];
+		groups?: ChannelScopeGroup[];
 		height?: number;
 		zoom?: number;
 		amplify?: number;
@@ -231,10 +223,12 @@
 			lastDrawSignature = signature;
 			lastDrawTime = now;
 
-			const waveforms = scopeGroups.flatMap((group, chipIndex) => {
-				const chipWaveforms = waveformStore.getChannels(chipIndex);
-				return group.channels.map((_, channelIndex) => chipWaveforms[channelIndex]);
-			});
+			const waveforms = scopeGroups.flatMap((group) =>
+				group.channels.map(
+					({ slotIndex, slotChannelIndex }) =>
+						waveformStore.getChannels(slotIndex)[slotChannelIndex]
+				)
+			);
 
 			for (let index = 0; index < canvases.length; index++) {
 				const canvas = canvases[index];

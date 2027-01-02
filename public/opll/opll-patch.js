@@ -1,3 +1,4 @@
+import { clampVoiceInteger } from '../ymfm/ymfm-voice-values.js';
 import { OPLL_MODULATOR_LEVEL_MAX } from './opll-constants.js';
 
 /**
@@ -50,16 +51,6 @@ export const OPLL_ROM_PATCHES = [
 	{ name: 'Acoustic Bass', bytes: [0x01, 0x01, 0x54, 0x03, 0xc3, 0x92, 0x03, 0x02] },
 	{ name: 'Electric Guitar', bytes: [0x41, 0x41, 0x89, 0x03, 0xf1, 0xe5, 0x11, 0x13] }
 ];
-
-/**
- * @param {unknown} value
- * @param {number} max
- * @param {number} fallback
- */
-export function clampOpllInteger(value, max, fallback) {
-	const parsed = typeof value === 'number' ? Math.round(value) : NaN;
-	return Number.isFinite(parsed) ? Math.max(0, Math.min(max, parsed)) : fallback;
-}
 
 /**
  * @param {ArrayLike<number>} bytes
@@ -143,13 +134,13 @@ function normalizeOperator(value, fallback) {
 		vib: flag('vib'),
 		sustained: flag('sustained'),
 		ksr: flag('ksr'),
-		mult: clampOpllInteger(source.mult, 15, fallback.mult),
-		ksl: clampOpllInteger(source.ksl, 3, fallback.ksl),
+		mult: clampVoiceInteger(source.mult, 15, fallback.mult),
+		ksl: clampVoiceInteger(source.ksl, 3, fallback.ksl),
 		halfSine: flag('halfSine'),
-		ar: clampOpllInteger(source.ar, 15, fallback.ar),
-		dr: clampOpllInteger(source.dr, 15, fallback.dr),
-		sl: clampOpllInteger(source.sl, 15, fallback.sl),
-		rr: clampOpllInteger(source.rr, 15, fallback.rr)
+		ar: clampVoiceInteger(source.ar, 15, fallback.ar),
+		dr: clampVoiceInteger(source.dr, 15, fallback.dr),
+		sl: clampVoiceInteger(source.sl, 15, fallback.sl),
+		rr: clampVoiceInteger(source.rr, 15, fallback.rr)
 	};
 }
 
@@ -163,7 +154,7 @@ export function normalizeOpllInstrument(value) {
 	const source = /** @type {Record<string, any>} */ (
 		value && typeof value === 'object' ? value : {}
 	);
-	const patch = clampOpllInteger(source.patch, OPLL_DRUMS_PATCH, DEFAULT_PATCH);
+	const patch = clampVoiceInteger(source.patch, OPLL_DRUMS_PATCH, DEFAULT_PATCH);
 	const isRomPatch = patch !== OPLL_CUSTOM_PATCH && patch !== OPLL_DRUMS_PATCH;
 	const fallback = opllRomVoice(isRomPatch ? patch : DEFAULT_PATCH);
 	const voice = source.voice && typeof source.voice === 'object' ? source.voice : {};
@@ -172,8 +163,8 @@ export function normalizeOpllInstrument(value) {
 		sustain: source.sustain === true,
 		drumPitch: source.drumPitch === 'note' ? 'note' : 'fixed',
 		voice: {
-			feedback: clampOpllInteger(voice.feedback, 7, fallback.feedback),
-			level: clampOpllInteger(voice.level, OPLL_MODULATOR_LEVEL_MAX, fallback.level),
+			feedback: clampVoiceInteger(voice.feedback, 7, fallback.feedback),
+			level: clampVoiceInteger(voice.level, OPLL_MODULATOR_LEVEL_MAX, fallback.level),
 			modulator: normalizeOperator(voice.modulator, fallback.modulator),
 			carrier: normalizeOperator(voice.carrier, fallback.carrier)
 		}

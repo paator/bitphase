@@ -82,6 +82,16 @@ export class VirtualChannelMixer {
 		return selected;
 	}
 
+	getContributingVirtualChannelIndices(virtualRegisterState) {
+		return this.groups.map((group) => {
+			const { voiceIndices, roleChannels } = this._partitionGroup(group);
+			const roles = roleChannels
+				.map(({ vch }) => vch)
+				.filter((vch) => this._isChannelActive(vch, virtualRegisterState));
+			return [this._selectVoice(voiceIndices, virtualRegisterState), ...roles];
+		});
+	}
+
 	merge(virtualRegisterState, state) {
 		this.adapters.resetHardwareState(this.hardwareRegisterState);
 		this.adapters.copyGlobals?.(virtualRegisterState, this.hardwareRegisterState, state);

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Chip } from '@/lib/chips/types';
-import type { ChipProcessor } from '@/lib/chips/base/processor';
+import type { ChipProcessor, SlotProcessor } from '@/lib/chips/base/processor';
 import { AudioService } from '@/lib/services/audio/audio-service';
 
 class FakeAudioContext {
@@ -56,7 +56,7 @@ function wasmResponse(): Response {
 	} as Response;
 }
 
-function createChip(): { chip: Chip; indexes: number[] } {
+function createChip(settingsScope = 'ay'): { chip: Chip; indexes: number[] } {
 	const indexes: number[] = [];
 	const chip = {
 		type: 'ay',
@@ -65,7 +65,7 @@ function createChip(): { chip: Chip; indexes: number[] } {
 		schema: { channelLabels: ['A'] },
 		processorMap: () => {
 			let chipIndex = -1;
-			return {
+			const processor = {
 				chip,
 				bindChipIndex: (index: number) => {
 					chipIndex = index;
@@ -80,7 +80,8 @@ function createChip(): { chip: Chip; indexes: number[] } {
 				setChannelLevelsCallback: vi.fn(),
 				setChannelDebugCallback: vi.fn(),
 				setChannelDebugUpdateCallback: vi.fn()
-			} as unknown as ChipProcessor;
+			} as unknown as SlotProcessor;
+			return Object.assign(processor, { slots: [{ processor, settingsScope }] });
 		}
 	} as unknown as Chip;
 	return { chip, indexes };
@@ -236,6 +237,21 @@ describe('AudioService chip setup', () => {
 		expect(service.chipProcessors).toHaveLength(1);
 		expect(second.indexes.at(-1)).toBe(0);
 		expect(initCount).toBe(initsBeforeRemove + 1);
+	});
+
+	it('keeps the settings scope of a processor when the mixer is rebuilt', async () => {
+		await service.addChipProcessor(createChip().chip);
+		await service.addChipProcessor(createChip('ym2203/ssg').chip);
+		const [first, second] = service.chipProcessors.map(({ slots }) => slots[0]!.processor);
+		const { chipSettings } = service;
+		expect(first!.subscribeToSettings).toHaveBeenLastCalledWith(chipSettings.forScope('ay'));
+
+		service.removeChipProcessor(0);
+		await vi.waitUntil(() => vi.mocked(second!.subscribeToSettings).mock.calls.length === 2);
+
+		expect(second!.subscribeToSettings).toHaveBeenLastCalledWith(
+			chipSettings.forScope('ym2203/ssg')
+		);
 	});
 
 	it('does not stop playback when a late slot failure has no waiter', async () => {

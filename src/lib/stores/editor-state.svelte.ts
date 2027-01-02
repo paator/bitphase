@@ -1,5 +1,5 @@
 import { settingsStore } from './settings.svelte';
-import { DEFAULT_OCTAVE_RANGE, nearestOctave, type OctaveRange } from '../utils/note-utils';
+import { DEFAULT_OCTAVE_RANGE, nearestOctave, type OctaveRange } from '../utils/octave-range';
 import { DEFAULT_CHIP_TYPE } from '../chips/chip-registration';
 
 const EDITOR_STATE_STORAGE_KEY = 'editorState';

@@ -2,7 +2,7 @@ import type { Chip } from '../types';
 import type { Pattern, Instrument } from '../../models/song';
 import type { Table } from '../../models/project';
 import { COMMAND_DELAY_STYLE_SETTING } from '../../models/command-delay-style';
-import type { ChipProcessor } from './processor';
+import type { ProcessorSlot, SlotProcessor } from './processor';
 import type { ChipPlaybackDebugState, ChipPlaybackDebugUpdate } from './playback-debug';
 import type { ChipSettings } from '../../services/audio/chip-settings';
 import type { PlaybackCarryState } from '../../services/audio/play-from-position';
@@ -59,15 +59,17 @@ export function onBoolean(handler: (value: boolean) => void): ParameterHandler {
 }
 
 export abstract class MixerWorkletChipProcessor<TChipCommand extends MixerChipCommand = never>
-	implements ChipProcessor
+	implements SlotProcessor
 {
 	readonly chip: Chip;
+	readonly slots: readonly ProcessorSlot[];
 	protected readonly bridge: MixerWorkletBridge<TChipCommand>;
 	private settingsUnsubscribers: (() => void)[] = [];
 	private handlers: Readonly<Record<string, ParameterHandler>> | null = null;
 
 	constructor(chip: Chip) {
 		this.chip = chip;
+		this.slots = [{ processor: this, settingsScope: chip.type }];
 		this.bridge = new MixerWorkletBridge<TChipCommand>(chip);
 	}
 

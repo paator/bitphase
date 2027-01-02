@@ -23,16 +23,31 @@ export interface ChipNewSongOption {
 	examples: string;
 }
 
+export interface ChipPart {
+	role: string;
+	chip: Chip;
+}
+
+export interface LinkedSetting {
+	key: string;
+	from: string;
+	to: string;
+	convert?: (value: number) => number;
+	mutual?: boolean;
+}
+
 export interface Chip {
 	type: string;
 	name: string;
 	shortName?: string;
-	newSong: ChipNewSongOption;
+	newSong?: ChipNewSongOption;
+	parts?: readonly ChipPart[];
+	linkedSettings?: readonly LinkedSetting[];
 	wasmUrl: string;
 	audioSlotKind: string;
 	processorMap: (chip: Chip) => ChipProcessor;
 	schema: ChipSchema;
-	createConverter: () => PatternConverter;
+	createConverter: (virtualChannelMap?: Record<number, number>) => PatternConverter;
 	createFormatter: () => PatternFormatter;
 	createRenderer: (loader?: ResourceLoader, binding?: ChipRendererBinding) => ChipRenderer;
 	loadInstrumentEditor?: () => Promise<ChipViewModule>;

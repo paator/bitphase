@@ -27,14 +27,27 @@ export default defineConfig({
 				]
 			},
 			{
-				text: 'Reference',
+				text: 'Writing music',
 				items: [
-					{ text: 'Keyboard', link: '/keyboard' },
-					{ text: 'Effects', link: '/effects' },
 					{ text: 'Pattern editor', link: '/pattern-editor' },
-					{ text: 'Piano roll', link: '/piano-roll' },
 					{ text: 'Order list', link: '/order-list' },
+					{ text: 'Effects', link: '/effects' },
+					{ text: 'Keyboard', link: '/keyboard' },
+					{ text: 'Piano roll', link: '/piano-roll' },
+					{ text: 'Lua scripts', link: '/scripts' }
+				]
+			},
+			{
+				text: 'Making sounds',
+				items: [
 					{ text: 'Instruments', link: '/instruments' },
+					{ text: 'Tables', link: '/tables' }
+				]
+			},
+			{
+				text: 'Project and app',
+				items: [
+					{ text: 'Chip settings', link: '/chip-settings' },
 					{ text: 'Import & export', link: '/import-export' },
 					{ text: 'Settings', link: '/settings' }
 				]

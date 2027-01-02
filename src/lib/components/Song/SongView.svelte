@@ -51,10 +51,12 @@
 	import { isEditableElement } from '../../utils/shortcut-input-exclusion';
 	import { ACTION_REDO, ACTION_TOGGLE_PLAYBACK, ACTION_UNDO } from '../../config/keybindings';
 	import {
-		getOrderedProjectChipTypes,
+		getProjectChips,
 		resolveInstrumentPreviewChip
 	} from '../../services/instrument/instrument-filter';
 	import { EmptyState } from '../EmptyState';
+	import type { Chip } from '../../chips/types';
+	import { chipForCell } from '../../chips/composite/chip';
 	import { newSongOptions } from '../../config/app-menu';
 	import IconCarbonChevronRight from '~icons/carbon/chevron-right';
 	import EmptySongPatternBackdrop from './EmptySongPatternBackdrop.svelte';
@@ -184,14 +186,16 @@
 		)
 	);
 	const activeChipProcessor = $derived(chipProcessors[activeEditorIndex]);
-	const paletteChips = $derived.by(() => {
-		const byType = new Map(
-			chipProcessors.map((processor) => [processor.chip.type, processor.chip])
+	const activeChip = $derived(activeChipProcessor && chipAtCursor(activeChipProcessor.chip));
+	const paletteChips = $derived(getProjectChips(chipProcessors));
+
+	function chipAtCursor(chip: Chip): Chip {
+		return chipForCell(
+			chip,
+			selectedChannelIndex,
+			projectStore.songs[activeEditorIndex]?.virtualChannelMap
 		);
-		return getOrderedProjectChipTypes(chipProcessors)
-			.map((type) => byType.get(type))
-			.filter((chip) => chip != null);
-	});
+	}
 
 	function wrappedEditorIndex(direction: PatternEditorDirection): number {
 		if (direction === 'next') {
@@ -253,11 +257,7 @@
 	}
 
 	const previewChip = $derived(
-		resolveInstrumentPreviewChip(
-			chipProcessors.map((processor) => processor.chip),
-			instrumentsChipType,
-			activeChipProcessor?.chip
-		)
+		resolveInstrumentPreviewChip(paletteChips, instrumentsChipType, activeChip)
 	);
 	const services: { audioService: AudioService } = getContext('container');
 
@@ -406,6 +406,10 @@
 		return lengthDraft?.lane === lane && lengthDraft.patternId === lanePatternId(lane)
 			? lengthDraft.value
 			: null;
+	}
+
+	function removeSongTitle(index: number): string {
+		return projectStore.hasSongBanks ? `Remove AY ${index + 1}` : 'Remove chip';
 	}
 
 	function patternLengthText(lane: number): string {
@@ -581,8 +585,8 @@
 									class="pointer-events-auto relative z-10 flex items-center justify-center p-8">
 									<EmptyState
 										icon={IconCarbonChip}
-										title="No songs yet"
-										message="Add a song to start tracking."
+										title="No chips yet"
+										message="Add a chip to start tracking."
 										class="w-full max-w-sm gap-3 border-[var(--color-app-border)] bg-[var(--color-app-surface)]/90 px-8 py-10 shadow-lg backdrop-blur-sm">
 										<div class="flex flex-col gap-2">
 											{#each newSongOptions as option (option.action)}
@@ -717,9 +721,7 @@
 													type="button"
 													disabled={playbackStore.isPlaying}
 													class="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-[var(--color-pattern-note-off)] transition-colors hover:bg-[var(--color-app-surface-hover)] disabled:cursor-not-allowed disabled:opacity-50"
-													title={projectStore.hasSongBanks
-														? `Remove AY ${i + 1}`
-														: 'Remove song'}
+													title={removeSongTitle(i)}
 													onclick={() =>
 														onaction?.({
 															action: 'remove-song',
@@ -829,10 +831,9 @@
 								{chipProcessors}
 								{activeEditorIndex}
 								onSelectSong={activateEditor}
-								syncChipType={activeChipProcessor?.chip.type} />
+								syncChipType={activeChip?.type} />
 						{:else if tabId === 'details'}
 							<DetailsView
-								{chipProcessors}
 								onChipSettingsApplied={() => {
 									tuningTableVersion++;
 								}} />
@@ -868,6 +869,6 @@
 			{selectedFieldKey}
 			{selectedChannelIndex}
 			currentPatternOrderIndex={session.orderIndex(orderSongIndex)}
-			chip={patternChips[activeEditorIndex] ?? activeChipProcessor.chip} />
+			chip={chipAtCursor(patternChips[activeEditorIndex] ?? activeChipProcessor.chip)} />
 	{/if}
 </div>

@@ -26,14 +26,14 @@ void ym2413_voices::generate_rhythm(output_data *output) {
 	auto const &cymbal = *m_fm.debug_operator(17);
 	uint32_t am = m_fm.regs().lfo_am_offset(0);
 	uint32_t noise = bit(m_fm.regs().noise_state(), 0);
-	uint32_t op13 = m_fm.debug_operator(13)->phase();
-	uint32_t op17 = cymbal.phase();
-	uint32_t select = (bit(op13, 2) ^ bit(op13, 7)) | bit(op13, 3) | (bit(op17, 5) ^ bit(op17, 3));
+	uint32_t hihat_phase = hihat.phase();
+	uint32_t cymbal_phase = cymbal.phase();
+	uint32_t select = (bit(hihat_phase, 2) ^ bit(hihat_phase, 7)) | (bit(hihat_phase, 3) ^ bit(cymbal_phase, 5)) | (bit(cymbal_phase, 5) ^ bit(cymbal_phase, 3));
 
 	auto drum = [am](auto const &op, uint32_t phase) {
 		return (op.compute_volume(phase, am) >> RSHIFT) * 2;
 	};
-	output->data[7] = drum(snare, (0x100 << bit(hihat.phase(), 8)) ^ (noise << 8));
+	output->data[7] = drum(snare, (0x100 << bit(hihat_phase, 8)) ^ (noise << 8));
 	output->data[8] = drum(tom, tom.phase());
 	output->data[9] = drum(cymbal, 0x100 | (select << 9));
 	output->data[10] = drum(hihat, (select << 9) | (0xd0 >> (2 * (noise ^ select))));

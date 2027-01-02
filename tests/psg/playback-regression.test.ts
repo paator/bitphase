@@ -5,6 +5,7 @@ import fs from 'fs';
 import { gunzipSync } from 'zlib';
 import { generatePSGBuffer } from '@/lib/services/file/ay/psg-export';
 import { generateTaymFile } from '@/lib/services/file/taym/taym-export';
+import { loadOpnRuntimeModules } from '@/lib/chips/opn/runtime';
 import { generateVgmBuffer } from '@/lib/services/file/vgm/vgm-export';
 import { VGM_DUAL_CHIP_CLOCK_BIT, VGM_VERSION_1_71 } from '@/lib/services/file/vgm/vgm-encoder';
 import { readTaym } from '@/lib/services/file/taym/codec';
@@ -34,6 +35,7 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEMO_DIR = path.resolve(__dirname, '../../src/demo');
+const VGM_DIR = path.resolve(__dirname, '../vgm');
 
 const psgProcessorModules = {
 	AyumiState,
@@ -59,6 +61,9 @@ const saaProcessorModules = {
 	saaPeriodFromCode
 };
 
+const loadPublicModule = <T>(file: string): Promise<T> =>
+	import(path.resolve(__dirname, '../../public', file));
+
 const ANGEL_ISLAND_SAA_CLOCK = 7159090;
 
 function listDemoTracks(): string[] {
@@ -68,10 +73,14 @@ function listDemoTracks(): string[] {
 		.sort();
 }
 
-async function loadDemoProject(btpFilename: string): Promise<Project> {
-	const gzipped = fs.readFileSync(path.join(DEMO_DIR, btpFilename));
+async function loadProject(directory: string, btpFilename: string): Promise<Project> {
+	const gzipped = fs.readFileSync(path.join(directory, btpFilename));
 	const text = gunzipSync(gzipped).toString('utf-8');
 	return FileImportService.reconstructFromJsonAsync(text);
+}
+
+function loadDemoProject(btpFilename: string): Promise<Project> {
+	return loadProject(DEMO_DIR, btpFilename);
 }
 
 function readReference(filePath: string, kind: string): Buffer {
@@ -112,12 +121,16 @@ async function assertVgmMatchesReference(
 	vgmFilename: string
 ): Promise<void> {
 	const generated = await generateVgmBuffer(project, {
-		modules: { saa: saaProcessorModules }
+		modules: {
+			ay: psgProcessorModules,
+			saa: saaProcessorModules,
+			opn: await loadOpnRuntimeModules(loadPublicModule)
+		}
 	});
 	if (btpFilename === 'angel_island.btp') {
 		assertAngelIslandVgm(generated);
 	}
-	const expected = readReference(path.resolve(__dirname, '../vgm', vgmFilename), 'VGM');
+	const expected = readReference(path.join(VGM_DIR, vgmFilename), 'VGM');
 	expect(
 		Buffer.from(generated).equals(expected),
 		`Generated VGM (${generated.byteLength} bytes) must match reference (${expected.length} bytes) byte-for-byte`
@@ -174,6 +187,13 @@ describe('demo track reference dumps', () => {
 			}
 		});
 	}
+});
+
+describe('YM2203 reference dump', () => {
+	it('two_chips: dynamically generated VGM matches reference dump', async () => {
+		const project = await loadProject(VGM_DIR, 'two_chips.btp');
+		await assertVgmMatchesReference(project, 'two_chips.btp', 'two_chips.vgm');
+	});
 });
 
 describe('demo TAYM exports', () => {

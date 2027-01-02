@@ -1,5 +1,6 @@
 import type { Chip } from '../types';
 import type { ChipEditorHints } from './editor-hints';
+import { formatEffectStatusHint, type EffectStatusHint } from './effect-status-hint';
 import type { Pattern } from '../../models/song';
 import { isEffectLike, type EffectLike } from '../../utils/type-guards';
 import { PatternEffectHandling } from '../../services/pattern/editing/pattern-effect-handling';
@@ -10,11 +11,7 @@ import {
 	resolveSchemaField
 } from './channel-effect-columns';
 
-export type EffectStatusHint = {
-	format: string;
-	name: string;
-	params: string;
-};
+export { formatEffectStatusHint, type EffectStatusHint };
 
 const GENERAL_EFFECT_HINTS: Record<number, EffectStatusHint> = {
 	['A'.charCodeAt(0)]: {
@@ -85,10 +82,6 @@ const GENERAL_EFFECT_CODE_ORDER = [
 	'Q'.charCodeAt(0),
 	'J'.charCodeAt(0)
 ];
-
-export function formatEffectStatusHint(hint: EffectStatusHint): string {
-	return `${hint.format}: ${hint.name} (${hint.params})`;
-}
 
 function usesTableSyntax(effect: EffectLike): boolean {
 	return effect.tableIndex !== undefined && effect.tableIndex >= 0;

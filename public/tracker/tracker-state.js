@@ -6,10 +6,10 @@ import {
 } from './tracker-effect-tables.js';
 
 const BITPHASE_DELAY_STYLE = 'bitphase';
+const DEFAULT_VOLUME_MAX = 15;
 
 /** @type {Array<[string, number | boolean]>} */
-const CHANNEL_ARRAY_SPECS = [
-	['channelPatternVolumes', 15],
+const COMMON_CHANNEL_ARRAY_SPECS = [
 	['channelTables', -1],
 	['tablePositions', 0],
 	['tableCounters', 0],
@@ -52,15 +52,21 @@ const CHANNEL_ARRAY_SPECS = [
 ];
 
 class TrackerState {
-	constructor(channelCount = 3, sharedTimeline = null) {
+	constructor(channelCount = 3, sharedTimeline = null, volumeMax = DEFAULT_VOLUME_MAX) {
 		this.currentPattern = null;
 		this.currentTuningTable = [];
 		this.tuningLimits = { lowest: 0, highest: 0 };
 		this.lowestOctave = 1;
 		this.timeline = sharedTimeline ?? new SongTimeline();
 		this.repeatsZeroDelaySlides = false;
+		this.volumeMax = volumeMax;
+		/** @type {Array<[string, number | boolean]>} */
+		this.channelArraySpecs = [
+			['channelPatternVolumes', volumeMax],
+			...COMMON_CHANNEL_ARRAY_SPECS
+		];
 
-		for (const [name, defaultVal] of CHANNEL_ARRAY_SPECS) {
+		for (const [name, defaultVal] of this.channelArraySpecs) {
 			/** @type {Record<string, any>} */ (this)[name] = Array(channelCount).fill(defaultVal);
 		}
 
@@ -74,7 +80,7 @@ class TrackerState {
 	}
 
 	resizeChannels(newCount) {
-		for (const [name, defaultVal] of CHANNEL_ARRAY_SPECS) {
+		for (const [name, defaultVal] of this.channelArraySpecs) {
 			const arr = /** @type {any[]} */ (/** @type {Record<string, any>} */ (this)[name]);
 			while (arr.length < newCount) arr.push(defaultVal);
 			if (arr.length > newCount) arr.length = newCount;
@@ -88,7 +94,7 @@ class TrackerState {
 			this.timeline.reset();
 		}
 
-		for (const [name, defaultVal] of CHANNEL_ARRAY_SPECS) {
+		for (const [name, defaultVal] of this.channelArraySpecs) {
 			/** @type {any[]} */ (/** @type {Record<string, any>} */ (this)[name]).fill(defaultVal);
 		}
 

@@ -38,7 +38,8 @@
 	} from '../../services/audio/preview-service';
 	import {
 		CHANNEL_LEVEL_STRIP_HEIGHT,
-		PatternEditorRenderer
+		PatternEditorRenderer,
+		type PartSpan
 	} from '../../ui-rendering/pattern-editor-renderer';
 	import { PatternEditorTextParser } from '../../ui-rendering/pattern-editor-text-parser';
 	import { createPatternGridRows } from '../../ui-rendering/pattern-grid-rows';
@@ -47,6 +48,9 @@
 	import { columnHoverFieldAtX, getColumnAtX } from '../../ui-rendering/pattern-editor-hit-test';
 	import { gridTouchGestures, type PointerPosition } from '../../utils/grid-touch-gestures';
 	import { Cache } from '../../utils/memoize';
+	import { chipForCell, chipParts } from '../../chips/composite/chip';
+	import { partLanes } from '../../chips/composite/part-lanes';
+	import { sendSoundSetup } from '../../services/song-session/sound-setup';
 	import { channelMuteStore } from '../../stores/channel-mute.svelte';
 	import {
 		channelCountForMute,
@@ -60,7 +64,6 @@
 		type GenericFieldUpdate
 	} from '../../services/pattern/editing/pattern-value-updates';
 
-	import { EffectField } from '../../services/pattern/editing/effect-field';
 	import { undoRedoStore } from '../../stores/undo-redo.svelte';
 	import type { ProjectHistorySelection } from '../../models/history';
 	import { editorStateStore } from '../../stores/editor-state.svelte';
@@ -131,11 +134,12 @@
 		getHardwareChannelIndex,
 		computeEffectiveChannelLabels,
 		getTotalVirtualChannelCount,
-		clampVirtualChannelCount,
+		virtualChannelCount,
+		virtualChannelLimit,
+		virtualChannelRolesFor,
 		cloneVirtualChannelRoles,
 		toggleVirtualChannelRole,
 		virtualChannelRoleMarks,
-		MAX_VIRTUAL_CHANNELS_PER_HARDWARE_CHANNEL,
 		type VirtualChannelRoleMap
 	} from '../../models/virtual-channels';
 	import { VirtualChannelService } from '../../services/pattern/virtual-channel-service';
@@ -187,15 +191,17 @@
 	const patterns = $derived(projectStore.patterns[songIndex] ?? []);
 	const patternOrder = $derived(projectStore.orderForSong(songIndex).patternOrder);
 	const fractionalEnvelope = $derived(
-		projectStore.songs[songIndex]?.getSetting('envelopePitchDithering') === true
+		projectStore.songs[songIndex]?.setupForGlobals().getSetting('envelopePitchDithering') === true
 	);
 	const tuningTable = $derived.by(() => {
 		void tuningTableVersion;
-		return projectStore.songs[songIndex]?.tuningTable ?? [];
+		return projectStore.songs[songIndex]?.setupForGlobals().tuningTable ?? [];
 	});
 	const speed = $derived(projectStore.orderForSong(songIndex).initialSpeed);
 	const instruments = $derived(
-		filterInstrumentsForChip(projectStore.instruments, chip.type, songIndex)
+		chipParts(chip).flatMap(({ type }) =>
+			filterInstrumentsForChip(projectStore.instruments, type, songIndex)
+		)
 	);
 	const instrumentColorFingerprint = $derived(
 		[...instrumentColorsById(instruments)].map(([id, color]) => `${id}:${color}`).join('|')
@@ -214,6 +220,7 @@
 	const editContextMenuItems = $derived(buildEditMenuItems());
 
 	const MIN_VISIBLE_ROWS = 4;
+	const PART_LABEL_HEIGHT = 16;
 	const CHANNEL_LEVEL_DECAY = 0.82;
 	const CHANNEL_LEVEL_EPSILON = 0.01;
 
@@ -228,16 +235,25 @@
 
 	const services: { audioService: AudioService } = getContext('container');
 
+	const virtualChannelMap = $derived(projectStore.songs[songIndex]?.virtualChannelMap ?? {});
 	const formatter = $derived.by(() => {
 		const next = getFormatter(chip);
-		next.virtualChannelMap = projectStore.songs[songIndex]?.virtualChannelMap ?? {};
+		next.virtualChannelMap = virtualChannelMap;
 		return next;
 	});
-	const converter = $derived.by(() => getConverter(chip));
+	const converter = $derived(getConverter(chip, virtualChannelMap));
 	const schema = $derived(chip.schema);
+	const partLabelHeight = $derived(schema.parts ? PART_LABEL_HEIGHT : 0);
+	let partSpans = $state.raw<PartSpan[]>([]);
+	let shownPartSpansKey = '[]';
+	const lanes = $derived(partLanes(schema, virtualChannelMap));
 	const previewService = new PreviewService();
 	const pressedKeyChannels = new Map<string, number>();
 	let previewInitialized = false;
+
+	function chipAt(channelIndex: number): Chip {
+		return chipForCell(chip, channelIndex, virtualChannelMap);
+	}
 
 	function createEmptyPatternForSong(
 		patternId: number,
@@ -259,10 +275,9 @@
 	}
 
 	$effect(() => {
+		void tuningTableVersion;
 		if (chipProcessor && chipProcessor.isAudioNodeAvailable()) {
-			chipProcessor.sendInitTuningTable(tuningTable);
-			chipProcessor.sendInitInstruments(instruments);
-			chipProcessor.sendInitTables(tables);
+			sendSoundSetup(chipProcessor, songIndex);
 			previewInitialized = true;
 		}
 	});
@@ -715,7 +730,7 @@
 		if (!isActive || !onCursorChange || !textParser) return;
 		const column = selectedColumn;
 		const fieldKey = getSelectedFieldKey();
-		const channelIndex = currentPattern ? getChannelIndexAtCursor() : -1;
+		const channelIndex = currentPattern ? channelIndexAtCursor(currentPattern) : -1;
 		onCursorChange({ column, fieldKey, channelIndex, charOffset: getSelectedCharOffset() });
 	});
 
@@ -753,7 +768,8 @@
 	}
 
 	export function getSelectedChannelIndex(): number {
-		return getChannelIndexAtCursor();
+		const channels = currentPattern ? instrumentChannels(currentPattern) : [];
+		return channels[0] ?? getChannelIndexAtCursor();
 	}
 
 	export function getCurrentPatternLength(): number | null {
@@ -900,7 +916,8 @@
 				bounds,
 				converter,
 				selectedChannels,
-				schema
+				schema,
+				virtualChannelMap
 			});
 
 			if (!recordBulkPatternEdit(originalPattern, updatedPattern)) return;
@@ -920,9 +937,7 @@
 		if (!originalPattern) return;
 
 		const bounds = hasSelection() ? getSelectionBounds() : null;
-		const channelIndexes = bounds
-			? [...getSelectedChannels(originalPattern, bounds)]
-			: [channelIndexAtCursor(originalPattern)].filter((index) => index >= 0);
+		const channelIndexes = instrumentChannels(originalPattern);
 		if (channelIndexes.length === 0) return;
 
 		const minRow = bounds ? bounds.minRow : selectedRow;
@@ -946,6 +961,14 @@
 		draw();
 	}
 
+	function instrumentChannels(pattern: Pattern): number[] {
+		const bounds = hasSelection() ? getSelectionBounds() : null;
+		const channels = bounds
+			? [...getSelectedChannels(pattern, bounds)]
+			: [channelIndexAtCursor(pattern)].filter((index) => index >= 0);
+		return channels.filter((index) => chipAt(index).type === chipAt(channels[0]).type);
+	}
+
 	function getSelectedChannels(pattern: Pattern, bounds: SelectionBounds): Set<number> {
 		const channels = new Set<number>();
 		const rowString = getPatternRowData(pattern, bounds.minRow);
@@ -963,7 +986,8 @@
 				cell.charIndex,
 				rowString,
 				schema,
-				getPatternEffectColumnCounts(pattern)
+				getPatternEffectColumnCounts(pattern),
+				virtualChannelMap
 			);
 			channels.add(channelIndex);
 		}
@@ -1155,12 +1179,24 @@
 		);
 	}
 
+	function channelLevelsOf(chipIndex: number): number[] {
+		const firstSlot = services.audioService.firstSlotIndex(chipIndex);
+		const levels: number[] = [];
+		lanes.forEach(({ start }, lane) =>
+			waveformStore.getChannelLevels(firstSlot + lane).forEach((level, channel) => {
+				levels[start + channel] = level;
+			})
+		);
+		return levels;
+	}
+
 	function computeDisplayChannelLevels(): { levels: number[]; active: boolean } {
 		const chipIndex = getChipIndex();
-		const logicalLevels = chipIndex >= 0 ? waveformStore.getChannelLevels(chipIndex) : [];
-		const hwLabels = schema.channelLabels;
-		const vcMap = projectStore.songs[songIndex]?.virtualChannelMap ?? {};
-		const virtualCount = getTotalVirtualChannelCount(hwLabels.length, vcMap);
+		const logicalLevels = chipIndex >= 0 ? channelLevelsOf(chipIndex) : [];
+		const virtualCount = getTotalVirtualChannelCount(
+			schema.channelLabels.length,
+			virtualChannelMap
+		);
 		const prev = channelLevels;
 		const levels = new Array<number>(virtualCount);
 		let anyLevel = false;
@@ -1323,6 +1359,13 @@
 		}
 	}
 
+	function showPartSpans(spans: PartSpan[]): void {
+		const key = JSON.stringify(spans);
+		if (key === shownPartSpansKey) return;
+		shownPartSpansKey = key;
+		partSpans = spans;
+	}
+
 	function drawHeaderOverlay(): void {
 		if (!ctx || !renderer || !textParser) return;
 		if (document.hidden) return;
@@ -1336,6 +1379,7 @@
 		levelStripHeader = header;
 
 		applyChannelEffectColumnCounts(patternToDraw);
+		showPartSpans(renderer.partSpans(header.rowString));
 		headerRouteTracker ??= chip.headerRoutes?.createTracker();
 		renderer.drawChannelLabels({
 			rowString: header.rowString,
@@ -1774,7 +1818,7 @@
 
 		if (didMutate) {
 			finalPattern = AutoEnvService.applyAutoEnvelopeIfEligible(
-				chip,
+				fieldInfoBeforeEdit && chipAt(fieldInfoBeforeEdit.channelIndex),
 				finalPattern,
 				selectedRow,
 				fieldInfoBeforeEdit,
@@ -2124,16 +2168,15 @@
 		}
 	}
 
-	function columnCellAt(
-		x: number,
-		y: number
-	): {
+	type ColumnHit = {
 		pattern: Pattern;
 		row: number;
 		fieldKey: string;
 		charIndex: number;
 		rowString: string;
-	} | null {
+	};
+
+	function columnCellAt(x: number, y: number): ColumnHit | null {
 		if (!canvas || !currentPattern || !renderer || !textParser) return null;
 		if (y <= lineHeight) return null;
 		const visibleRows = getVisibleRows(currentPattern);
@@ -2163,31 +2206,30 @@
 		};
 	}
 
+	function columnChannelIndex({ pattern, fieldKey, charIndex, rowString }: ColumnHit): number {
+		if (schema.globalFields?.[fieldKey]) return -1;
+		return PatternTemplateParser.calculateChannelIndexForField(
+			fieldKey,
+			charIndex,
+			rowString,
+			schema,
+			getPatternEffectColumnCounts(pattern),
+			virtualChannelMap
+		);
+	}
+
 	function columnHoverValue(
-		pattern: Pattern,
-		row: number,
-		fieldKey: string,
-		charIndex: number,
-		rowString: string
+		{ pattern, row, fieldKey }: ColumnHit,
+		channelIndex: number
 	): unknown {
-		const global = Boolean(schema.globalFields?.[fieldKey]);
-		if (global && !isEffectFieldKey(fieldKey, schema)) {
-			return pattern.patternRows[row]?.[fieldKey] ?? null;
-		}
-		const channelIndex = global
-			? 0
-			: PatternTemplateParser.calculateChannelIndexForField(
-					fieldKey,
-					charIndex,
-					rowString,
-					schema,
-					getPatternEffectColumnCounts(pattern),
-					projectStore.songs[songIndex]?.virtualChannelMap
-				);
 		if (isEffectFieldKey(fieldKey, schema)) {
 			return getEffectFromPattern(pattern, row, fieldKey, channelIndex, schema);
 		}
-		return pattern.channels[channelIndex]?.rows[row]?.[fieldKey] ?? null;
+		const source =
+			channelIndex < 0
+				? pattern.patternRows[row]
+				: pattern.channels[channelIndex]?.rows[row];
+		return source?.[fieldKey] ?? null;
 	}
 
 	function updateColumnHover(clientX: number, clientY: number, x: number, y: number): void {
@@ -2200,22 +2242,20 @@
 			clearColumnHover();
 			return;
 		}
-		const value = columnHoverValue(
-			hit.pattern,
-			hit.row,
-			hit.fieldKey,
-			hit.charIndex,
-			hit.rowString
-		);
+		const channelIndex = columnChannelIndex(hit);
+		const { hints, schema: columnSchema } = chipAt(channelIndex);
+		const value = columnHoverValue(hit, channelIndex);
 		const numeric = typeof value === 'number' ? value : 0;
+		const song = projectStore.songs[songIndex];
+		const setup = channelIndex < 0 ? song?.setupForGlobals() : song?.setupForChannel(channelIndex);
 		const tip =
-			chip.hints.patternColumnTooltip?.(hit.fieldKey, numeric, projectStore.songs[songIndex]) ??
-			patternFieldTooltip(schema, hit.fieldKey, value, {
+			hints.patternColumnTooltip?.(hit.fieldKey, numeric, setup) ??
+			patternFieldTooltip(columnSchema, hit.fieldKey, value, {
 				tables,
 				instruments,
 				asHex: settingsStore.hexNumerals,
-				describeEffect: chip.hints.describeEffect,
-				displayEffect: chip.hints.displayEffect
+				describeEffect: hints.describeEffect,
+				displayEffect: hints.displayEffect
 			});
 		columnHover = { ...tip, x: clientX, y: clientY };
 	}
@@ -2391,7 +2431,10 @@
 					: '';
 				const instrumentId = normalizeInstrumentId(instrumentValue);
 				if (isValidInstrumentId(instrumentId)) {
-					editorStateStore.requestSelectInstrument(instrumentId, schema.chipType);
+					editorStateStore.requestSelectInstrument(
+						instrumentId,
+						chipAt(channelIndexAtCell(patternToRender, cell)).type
+					);
 					event.preventDefault();
 					canvas.focus();
 					draw();
@@ -2579,13 +2622,20 @@
 	}
 
 	function channelIndexAtCursor(pattern: Pattern): number {
-		const rowString = getPatternRowData(pattern, selectedRow);
-		const cellPositions = getCellPositions(rowString, selectedRow);
-		const segments = textParser ? textParser.parseRowString(rowString, selectedRow) : undefined;
+		return channelIndexAtCell(pattern, { row: selectedRow, column: selectedColumn });
+	}
+
+	function channelIndexAtCell(
+		pattern: Pattern,
+		{ row, column }: { row: number; column: number }
+	): number {
+		const rowString = getPatternRowData(pattern, row);
+		const cellPositions = getCellPositions(rowString, row);
+		const segments = textParser ? textParser.parseRowString(rowString, row) : undefined;
 		const fieldInfo = PatternFieldDetection.detectFieldAtCursor({
 			pattern,
-			selectedRow,
-			selectedColumn,
+			selectedRow: row,
+			selectedColumn: column,
 			cellPositions,
 			segments,
 			converter,
@@ -2736,7 +2786,7 @@
 		const song = projectStore.songs[songIndex];
 		const hwLabels = schema.channelLabels;
 		const hwIndex = channelContextMenuHwIndex;
-		const currentCount = clampVirtualChannelCount(song?.virtualChannelMap?.[hwIndex]);
+		const currentCount = virtualChannelCount(song?.virtualChannelMap?.[hwIndex]);
 		const hwLabel = hwLabels[hwIndex] ?? '?';
 		const effectiveLabels = computeEffectiveChannelLabels(
 			hwLabels,
@@ -2760,7 +2810,9 @@
 			items.push({
 				label: `Add virtual channel to ${hwLabel}`,
 				action: 'add_virtual_channel',
-				disabled: isPlaying || currentCount >= MAX_VIRTUAL_CHANNELS_PER_HARDWARE_CHANNEL
+				disabled:
+					isPlaying ||
+					currentCount >= virtualChannelLimit(schema.virtualChannelRoles, hwIndex)
 			});
 			if (currentCount > 1) {
 				items.push({
@@ -2773,12 +2825,12 @@
 					channelContextMenuVirtualIndex
 				);
 				const groupRoles = song?.virtualChannelRoles?.[hwIndex] ?? {};
-				for (const role of schema.virtualChannelRoles ?? []) {
+				for (const role of virtualChannelRolesFor(schema.virtualChannelRoles, hwIndex)) {
 					const active = groupRoles[indexInGroup] === role.id;
 					items.push({
 						label: active
-							? `Stop using ${clickedLabel} for ${role.label.toLowerCase()}`
-							: `Use ${clickedLabel} for ${role.label.toLowerCase()}`,
+							? `Stop using ${clickedLabel} for ${role.label}`
+							: `Use ${clickedLabel} for ${role.label}`,
 						action: `toggle_virtual_role:${role.id}`,
 						disabled: isPlaying || indexInGroup < 0
 					});
@@ -2941,7 +2993,8 @@
 			getPatternRowData: clipboardCtx.getPatternRowData,
 			createEditingContext: clipboardCtx.createEditingContext,
 			converter,
-			schema
+			schema,
+			virtualChannelMap
 		};
 	}
 
@@ -3034,123 +3087,29 @@
 		const rowString = getPatternRowData(pattern, row);
 		const cellPositions = getCellPositions(rowString, row);
 		const segments = textParser ? textParser.parseRowString(rowString, row) : undefined;
-
-		const fieldDefinition = PatternValueUpdates.getFieldDefinition(
-			{
-				pattern,
-				selectedRow: row,
-				selectedColumn: col,
-				cellPositions,
-				segments,
-				converter,
-				formatter,
-				schema
-			},
-			fieldInfo.fieldKey
+		const context: EditingContext = {
+			pattern,
+			selectedRow: row,
+			selectedColumn: col,
+			cellPositions,
+			segments,
+			converter,
+			formatter,
+			schema: chipAt(fieldInfo.channelIndex).schema
+		};
+		const newValue = PatternValueUpdates.computeIncrementValue(
+			fieldInfo,
+			currentValue,
+			delta,
+			isOctaveIncrement,
+			PatternValueUpdates.getFieldDefinition(context, fieldInfo.fieldKey),
+			tuningTable,
+			editorStateStore.envelopeAsNote,
+			context.schema
 		);
-
-		let adjustedDelta = delta;
-		if (fieldInfo.fieldType === 'note' && isOctaveIncrement) {
-			adjustedDelta = delta * 12;
-		}
-
-		if (fieldInfo.fieldType === 'note') {
-			if (currentValue === null || currentValue === undefined || currentValue === '') {
-				return pattern;
-			}
-			const newValue = PatternValueUpdates.incrementNoteValue(
-				currentValue as string,
-				adjustedDelta,
-				schema.octaveRange
-			);
-			return PatternValueUpdates.updateFieldValue(
-				{
-					pattern,
-					selectedRow: row,
-					selectedColumn: col,
-					cellPositions,
-					segments,
-					converter,
-					formatter,
-					schema
-				},
-				fieldInfo,
-				newValue
-			);
-		} else if (
-			isNoteEquivalentFieldKey(schema, fieldInfo.fieldKey) ||
-			EffectField.isEffectField(fieldInfo.fieldKey, schema)
-		) {
-			const newValue = PatternValueUpdates.computeIncrementValue(
-				fieldInfo,
-				currentValue,
-				delta,
-				isOctaveIncrement,
-				fieldDefinition,
-				tuningTable,
-				editorStateStore.envelopeAsNote,
-				schema
-			);
-			if (newValue === null) {
-				return pattern;
-			}
-			return PatternValueUpdates.updateFieldValue(
-				{
-					pattern,
-					selectedRow: row,
-					selectedColumn: col,
-					cellPositions,
-					segments,
-					converter,
-					formatter,
-					schema
-				},
-				fieldInfo,
-				newValue
-			);
-		} else if (
-			(fieldInfo.fieldType === 'hex' ||
-				fieldInfo.fieldType === 'dec' ||
-				fieldInfo.fieldType === 'symbol') &&
-			!EffectField.isEffectField(fieldInfo.fieldKey, schema)
-		) {
-			if (currentValue !== null && typeof currentValue === 'object') {
-				return pattern;
-			}
-			if (
-				PatternValueUpdates.isDisplayedAsEmpty(
-					currentValue,
-					fieldInfo.fieldType,
-					fieldDefinition?.length ?? 1,
-					fieldDefinition?.allowZeroValue
-				)
-			) {
-				return pattern;
-			}
-			const newValue = PatternValueUpdates.incrementNumericValue(
-				currentValue as number,
-				delta,
-				fieldInfo.fieldType,
-				fieldDefinition?.length,
-				fieldDefinition?.allowZeroValue
-			);
-			return PatternValueUpdates.updateFieldValue(
-				{
-					pattern,
-					selectedRow: row,
-					selectedColumn: col,
-					cellPositions,
-					segments,
-					converter,
-					formatter,
-					schema
-				},
-				fieldInfo,
-				newValue
-			);
-		} else {
-			return pattern;
-		}
+		return newValue === null
+			? pattern
+			: PatternValueUpdates.updateFieldValue(context, fieldInfo, newValue);
 	}
 
 	function incrementFieldValue(
@@ -3216,6 +3175,7 @@
 			const updates: GenericFieldUpdate[] = [];
 
 			for (const { row, col, fieldInfo } of filteredCells) {
+				const fieldSchema = chipAt(fieldInfo.channelIndex).schema;
 				const currentValue = PatternValueUpdates.getValueFromGeneric(
 					genericPattern,
 					row,
@@ -3229,7 +3189,7 @@
 						cellPositions: [],
 						converter,
 						formatter,
-						schema
+						schema: fieldSchema
 					},
 					fieldInfo.fieldKey
 				);
@@ -3241,7 +3201,7 @@
 					fieldDefinition,
 					tuningTable,
 					editorStateStore.envelopeAsNote,
-					schema
+					fieldSchema
 				);
 				if (newValue !== null) {
 					updates.push({ row, fieldInfo, newValue });
@@ -3298,7 +3258,7 @@
 			);
 
 			const finalPattern = AutoEnvService.applyAutoEnvelopeIfEligible(
-				chip,
+				chipAt(fieldInfo.channelIndex),
 				updatedPattern,
 				selectedRow,
 				fieldInfo,
@@ -3342,7 +3302,10 @@
 			const availableHeight = containerDiv.clientHeight;
 			const gap = 8;
 
-			canvasHeight = Math.max(MIN_VISIBLE_ROWS * lineHeight, availableHeight - gap);
+			canvasHeight = Math.max(
+				MIN_VISIBLE_ROWS * lineHeight,
+				availableHeight - gap - partLabelHeight
+			);
 		} else {
 			canvasHeight = Math.max(
 				PATTERN_EDITOR_CONSTANTS.MIN_CANVAS_HEIGHT,
@@ -3589,7 +3552,14 @@
 		class="relative flex transition-opacity duration-150"
 		class:opacity-0={!fontReady}
 		class:pointer-events-none={!fontReady}
-		style="max-height: {canvasHeight}px">
+		style="max-height: {canvasHeight + partLabelHeight}px; padding-top: {partLabelHeight}px">
+		{#each partSpans as { label, x, width } (label)}
+			<span
+				class="pointer-events-none absolute top-0 truncate border-l-2 border-[var(--color-pattern-row-num)] px-1.5 text-[10px] font-semibold leading-4 text-[var(--color-pattern-row-num)]"
+				style="left: {x}px; width: {width}px">
+				{label}
+			</span>
+		{/each}
 		<canvas
 			bind:this={canvas}
 			{@attach touchGestures}
@@ -3609,7 +3579,7 @@
 		<canvas
 			bind:this={levelStripCanvas}
 			class="pointer-events-none absolute left-px z-[1]"
-			style="top: calc({lineHeight}px + 1px); width: {canvasWidth}px; height: {CHANNEL_LEVEL_STRIP_HEIGHT}px;">
+			style="top: calc({lineHeight + partLabelHeight}px + 1px); width: {canvasWidth}px; height: {CHANNEL_LEVEL_STRIP_HEIGHT}px;">
 		</canvas>
 
 		<InstrumentMacroHoverTooltip

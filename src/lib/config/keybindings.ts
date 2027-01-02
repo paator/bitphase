@@ -70,7 +70,7 @@ export const BINDABLE_ACTIONS: BindableAction[] = [
 	},
 	{
 		id: ACTION_TRANSPOSE_SONG,
-		label: 'Transpose Song…',
+		label: 'Transpose Chip…',
 		defaultShortcut: 'Mod+Shift+T'
 	},
 	{

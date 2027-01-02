@@ -38,11 +38,11 @@
 	}
 </script>
 
-<ModalPanel title="Transpose Song" width="w-96" compact>
+<ModalPanel title="Transpose Chip" width="w-96" compact>
 	<FormField
 		id="{uid}-semitones"
 		label="Semitones"
-		description="Transposes every note in the current song.">
+		description="Transposes every note of the current chip.">
 		<Input
 			id="{uid}-semitones"
 			type="number"

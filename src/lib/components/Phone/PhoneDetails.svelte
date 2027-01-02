@@ -2,7 +2,7 @@
 	import { DetailsView } from '../Details';
 	import type { PhoneScreenProps } from './types';
 
-	let { session }: PhoneScreenProps = $props();
+	let {}: PhoneScreenProps = $props();
 </script>
 
-<DetailsView chipProcessors={session.chipProcessors} />
+<DetailsView />

@@ -1,3 +1,9 @@
+import {
+	type OctaveRange,
+	DEFAULT_OCTAVE_RANGE,
+	octaveRangeNoteCount,
+	nearestOctave
+} from './octave-range';
 import { NoteName } from '../models/song';
 
 const MIDI_PITCH_TO_NOTE_NAME: NoteName[] = [
@@ -36,17 +42,6 @@ const UNPITCHED_NOTE_NAMES = new Map<string, NoteName>([
 
 export const TUNING_TABLE_NOTE_COUNT = 96;
 
-export interface OctaveRange {
-	min: number;
-	max: number;
-}
-
-export const DEFAULT_OCTAVE_RANGE: OctaveRange = { min: 1, max: 8 };
-
-export function octaveRangeNoteCount(range: OctaveRange): number {
-	return (range.max - range.min + 1) * 12;
-}
-
 export function noteToTuningTableIndex(
 	noteName: NoteName,
 	octave: number,
@@ -76,19 +71,6 @@ export function tuningTableIndexToNote(
 		octave: Math.floor(noteIndex / 12) + range.min,
 		noteName: (noteIndex % 12) + NoteName.C
 	};
-}
-
-export function combinedOctaveRange(ranges: (OctaveRange | undefined)[]): OctaveRange {
-	const known = ranges.map((range) => range ?? DEFAULT_OCTAVE_RANGE);
-	if (known.length === 0) return DEFAULT_OCTAVE_RANGE;
-	return {
-		min: Math.min(...known.map((range) => range.min)),
-		max: Math.max(...known.map((range) => range.max))
-	};
-}
-
-export function nearestOctave(octave: number, range = DEFAULT_OCTAVE_RANGE): number {
-	return Math.min(range.max, Math.max(range.min, octave));
 }
 
 /** The same note in the nearest octave that the chip has. Leaves notes without an octave alone. */

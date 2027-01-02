@@ -1,12 +1,9 @@
-export const OPLL_WAVEFORM_FRAME = 512;
+const WAVEFORM_FRAME = 512;
 
-export class OpllVoiceMonitor {
+export class YmfmVoiceMonitor {
 	/** @param {number} voiceCount */
 	constructor(voiceCount) {
-		this.buffers = Array.from(
-			{ length: voiceCount },
-			() => new Float32Array(OPLL_WAVEFORM_FRAME)
-		);
+		this.buffers = Array.from({ length: voiceCount }, () => new Float32Array(WAVEFORM_FRAME));
 		this.peaks = new Float32Array(voiceCount);
 		this.position = 0;
 	}
@@ -26,15 +23,15 @@ export class OpllVoiceMonitor {
 			const level = sample < 0 ? -sample : sample;
 			if (level > peaks[voice]) peaks[voice] = level;
 		}
-		this.position = (position + 1) % OPLL_WAVEFORM_FRAME;
+		this.position = (position + 1) % WAVEFORM_FRAME;
 	}
 
 	/** @param {number} voiceCount */
 	snapshot(voiceCount) {
 		return this.buffers.slice(0, voiceCount).map((buffer) => {
-			const ordered = new Float32Array(OPLL_WAVEFORM_FRAME);
+			const ordered = new Float32Array(WAVEFORM_FRAME);
 			ordered.set(buffer.subarray(this.position));
-			ordered.set(buffer.subarray(0, this.position), OPLL_WAVEFORM_FRAME - this.position);
+			ordered.set(buffer.subarray(0, this.position), WAVEFORM_FRAME - this.position);
 			return ordered;
 		});
 	}

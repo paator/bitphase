@@ -9,6 +9,17 @@ const btpGlob = import.meta.glob('../../demo/*.btp', {
 	eager: true
 });
 
+const GROUP_ORDER = ['1xAY', '2xAY', 'AY with timers', '2xYM2203', '2xSAA'];
+
+function groupPosition(group: string): number {
+	const position = GROUP_ORDER.indexOf(group);
+	return position < 0 ? GROUP_ORDER.length : position;
+}
+
+function compareGroups(a: string, b: string): number {
+	return groupPosition(a) - groupPosition(b) || a.localeCompare(b);
+}
+
 export function getDemoMenuItems(): MenuItem[] {
 	const songs = Object.keys(btpGlob)
 		.map((path) => {
@@ -22,7 +33,7 @@ export function getDemoMenuItems(): MenuItem[] {
 		})
 		.sort(
 			(a, b) =>
-				a.group.localeCompare(b.group) ||
+				compareGroups(a.group, b.group) ||
 				a.label.localeCompare(b.label, 'en', { sensitivity: 'base' })
 		);
 

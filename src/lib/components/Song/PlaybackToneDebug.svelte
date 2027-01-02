@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Component } from 'svelte';
 	import type { ChipProcessor } from '../../chips/base/processor';
+	import { partLanes } from '../../chips/composite/part-lanes';
 	import {
 		readPlaybackDebugValue,
 		type ChipPlaybackDebugSpec,
@@ -21,7 +22,7 @@
 	};
 
 	type ChipDebugSection = {
-		chipIndex: number;
+		slotIndex: number;
 		chipName: string;
 		showChipName: boolean;
 		debugSpec: ChipPlaybackDebugSpec;
@@ -39,38 +40,43 @@
 		const multiSong = projectStore.songs.length > 1;
 		const sections: ChipDebugSection[] = [];
 
-		chipProcessors.forEach((processor, chipIndex) => {
-			const debugSpec = processor.chip.playbackDebug;
-			if (!debugSpec) return;
-
+		let slotIndex = 0;
+		chipProcessors.forEach((chipProcessor, chipIndex) => {
 			const song = projectStore.songs[chipIndex];
-			if (!song) return;
+			const schema = song?.getSchema();
+			const songLabels = song?.getEffectiveChannelLabels() ?? [];
+			const lanes = schema ? partLanes(schema, song.virtualChannelMap) : [];
 
-			const labels = song.getEffectiveChannelLabels();
-			const playbackDebug = playbackToneDebugStore.allChipPlaybackDebug[chipIndex];
-			const count = Math.max(
-				labels.length,
-				...debugSpec.metrics.map(
-					(metric) => playbackDebug?.series[metric.key]?.length ?? 0
-				)
-			);
+			chipProcessor.slots.forEach(({ processor }, part) => {
+				const playbackDebug = playbackToneDebugStore.allChipPlaybackDebug[slotIndex++];
+				const debugSpec = processor.chip.playbackDebug;
+				if (!debugSpec || !song) return;
 
-			const columns: ChannelColumn[] = [];
-			for (let channelIndex = 0; channelIndex < count; channelIndex++) {
-				const baseLabel = labels[channelIndex] ?? String(channelIndex + 1);
-				columns.push({
-					label: multiSong ? `${chipIndex + 1}${baseLabel}` : baseLabel,
-					channelIndex
+				const labels = songLabels.slice(lanes[part]?.start ?? 0, lanes[part]?.end);
+				const count = Math.max(
+					labels.length,
+					...debugSpec.metrics.map(
+						(metric) => playbackDebug?.series[metric.key]?.length ?? 0
+					)
+				);
+
+				const columns: ChannelColumn[] = [];
+				for (let channelIndex = 0; channelIndex < count; channelIndex++) {
+					const baseLabel = labels[channelIndex] ?? String(channelIndex + 1);
+					columns.push({
+						label: multiSong ? `${chipIndex + 1}${baseLabel}` : baseLabel,
+						channelIndex
+					});
+				}
+
+				sections.push({
+					slotIndex: slotIndex - 1,
+					chipName: processor.chip.name,
+					showChipName: multiSong || chipProcessor.slots.length > 1,
+					debugSpec,
+					columns,
+					playbackDebug
 				});
-			}
-
-			sections.push({
-				chipIndex,
-				chipName: processor.chip.name,
-				showChipName: multiSong,
-				debugSpec,
-				columns,
-				playbackDebug
 			});
 		});
 
@@ -94,9 +100,9 @@
 		<div
 			class="overflow-hidden rounded border border-[var(--color-app-border)] bg-[var(--color-app-surface-secondary)]">
 			<div class="overflow-x-auto px-1.5 py-1 font-sans text-[11px] leading-tight">
-				{#each chipSections as section (section.chipIndex)}
+				{#each chipSections as section (section.slotIndex)}
 					<div
-						class={section.chipIndex > 0
+						class={section.slotIndex > 0
 							? 'mt-1 border-t border-[var(--color-app-border)]/60 pt-1'
 							: ''}>
 						{#if section.showChipName}

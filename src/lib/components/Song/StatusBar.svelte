@@ -10,6 +10,7 @@
 		isEffectFieldKey,
 		resolveSchemaField
 	} from '../../chips/base/channel-effect-columns';
+	import { fieldMaxValue } from '../../chips/base/field-range';
 	import { describePatternEffect, getEffectFromPattern } from '../../chips/base/effect-status';
 	import { formatTime } from '../../utils/format-time';
 	import { SongTimeline } from '../../services/playback/song-timeline';
@@ -99,7 +100,7 @@
 		}
 
 		if (field.amplitude) {
-			return 'Volume: Set channel volume (1-F), 0 = mute, . = keep previous.';
+			return `Volume: Set channel volume (1-${fieldMaxValue(field).toString(16).toUpperCase()}), 0 = mute, . = keep previous.`;
 		}
 
 		if (fieldType === 'hex') {
@@ -143,7 +144,10 @@
 		const describe = chip.hints.describePatternRowField;
 		if (!selectedFieldKey || !describe) return '';
 		const value = pattern.patternRows[selectedRow]?.[selectedFieldKey];
-		return describe(selectedFieldKey, value, projectStore.songs[songIndex]) ?? '';
+		return (
+			describe(selectedFieldKey, value, projectStore.songs[songIndex]?.setupForGlobals()) ??
+			''
+		);
 	});
 
 	const timeline = $derived(

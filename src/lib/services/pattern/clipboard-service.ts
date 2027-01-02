@@ -21,8 +21,10 @@ import { EffectField } from './editing/effect-field';
 import {
 	getPatternEffectColumnCounts,
 	noteEquivalentFieldKey,
+	patternChannelSchema,
 	resolveSchemaField
 } from '../../chips/base/channel-effect-columns';
+import { fieldMaxValue } from '../../chips/base/field-range';
 import {
 	clipboardAllowsNoteEnvelopeConversion,
 	clipboardFieldsAreCompatible,
@@ -92,7 +94,7 @@ export class ClipboardService {
 				);
 				if (!fieldInfo) continue;
 
-				const field = this.getFieldDef(schema, cell.fieldKey);
+				const field = this.getFieldDef(schema, fieldInfo, formatter.virtualChannelMap);
 				if (!field) continue;
 
 				const value = PatternValueUpdates.getValueFromGeneric(
@@ -138,7 +140,7 @@ export class ClipboardService {
 		);
 		if (!fieldInfo) return;
 
-		const field = this.getFieldDef(schema, cell.fieldKey);
+		const field = this.getFieldDef(schema, fieldInfo, formatter.virtualChannelMap);
 		if (!field) return;
 
 		const value = PatternValueUpdates.getValueFromGeneric(genericPattern, row, fieldInfo);
@@ -206,7 +208,7 @@ export class ClipboardService {
 				);
 				if (!fieldInfo) continue;
 
-				const field = this.getFieldDef(schema, cell.fieldKey);
+				const field = this.getFieldDef(schema, fieldInfo, formatter.virtualChannelMap);
 				if (!field) continue;
 
 				const value = PatternValueUpdates.getValueFromGeneric(
@@ -273,7 +275,7 @@ export class ClipboardService {
 				);
 				if (!fieldInfo) continue;
 
-				const field = this.getFieldDef(schema, cell.fieldKey);
+				const field = this.getFieldDef(schema, fieldInfo, formatter.virtualChannelMap);
 				if (!field) continue;
 
 				this.applyDeleteToGeneric(
@@ -348,9 +350,13 @@ export class ClipboardService {
 
 	private static getFieldDef(
 		schema: ChipSchema,
-		fieldKey: string
+		{ fieldKey, channelIndex }: FieldInfo,
+		virtualChannelMap?: Record<number, number>
 	): { type: string; length: number; allowZeroValue?: boolean } | null {
-		const field = resolveSchemaField(schema, fieldKey);
+		const field = resolveSchemaField(
+			patternChannelSchema(schema, channelIndex, virtualChannelMap),
+			fieldKey
+		);
 		return field
 			? { type: field.type, length: field.length, allowZeroValue: field.allowZeroValue }
 			: null;
@@ -385,16 +391,18 @@ export class ClipboardService {
 		clipCell: ClipboardCell,
 		targetFieldKey: string,
 		schema: ChipSchema,
+		targetSchema: ChipSchema,
 		tuningTable: number[] | undefined,
 		getOctave: (() => number) | undefined,
 		allowNoteEnvelopeConversion: boolean
 	): string | number | null | Record<string, unknown> {
 		if (clipboardFieldsAreCompatible(clipCell.fieldKey, targetFieldKey, schema)) {
-			if (
-				schema.fields[targetFieldKey]?.type === 'note' &&
-				typeof clipCell.value === 'string'
-			) {
-				return fitNoteString(clipCell.value, schema.octaveRange);
+			const targetField = resolveSchemaField(targetSchema, targetFieldKey);
+			if (targetField?.type === 'note' && typeof clipCell.value === 'string') {
+				return fitNoteString(clipCell.value, targetSchema.octaveRange);
+			}
+			if (targetField?.type === 'hex' && typeof clipCell.value === 'number') {
+				return Math.min(fieldMaxValue(targetField), clipCell.value);
 			}
 			return clipCell.value as string | number | null | Record<string, unknown>;
 		}
@@ -637,10 +645,20 @@ export class ClipboardService {
 			const cell = row.cellPositions[resolvedCol];
 			if (!cell?.fieldKey) continue;
 
+			const fieldInfo = this.detectFieldDirect(
+				cell,
+				row.rowString,
+				context.schema,
+				originalPattern,
+				virtualChannelMap
+			);
+			if (!fieldInfo) continue;
+
 			const pasteValue = this.getPasteValue(
 				clipCell,
 				cell.fieldKey,
 				context.schema,
+				patternChannelSchema(context.schema, fieldInfo.channelIndex, virtualChannelMap),
 				context.tuningTable,
 				context.getOctave,
 				allowNoteEnvelopeConversion
@@ -651,15 +669,6 @@ export class ClipboardService {
 			) {
 				continue;
 			}
-
-			const fieldInfo = this.detectFieldDirect(
-				cell,
-				row.rowString,
-				context.schema,
-				originalPattern,
-				virtualChannelMap
-			);
-			if (!fieldInfo) continue;
 
 			updates.push({ row: targetRow, fieldInfo, newValue: pasteValue });
 		}

@@ -107,7 +107,7 @@ describe('PSG tape player', () => {
 		expect(Buffer.from(tap).includes(Buffer.from(record))).toBe(true);
 	});
 
-	it('packs two AY chips into one Turbosound tape', () => {
+	it('packs two AY chips into one TurboSound tape', () => {
 		const tap = buildPsgTap(
 			psgFile([frame({ 0: 0x10, 8: 0x0c }), frame({ 0: 0x12 })]),
 			{ ...defaultTapExportSettings, player: 'psg' },

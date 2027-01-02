@@ -8,11 +8,8 @@
 	import { instrumentIdLabel } from '../../utils/instrument-id';
 	import { editorStateStore } from '../../stores/editor-state.svelte';
 	import { playbackStore } from '../../stores/playback.svelte';
-	import {
-		formatNoteFromEnum,
-		midiNoteToNoteString,
-		nearestOctave
-	} from '../../utils/note-utils';
+	import { formatNoteFromEnum, midiNoteToNoteString } from '../../utils/note-utils';
+	import { nearestOctave } from '../../utils/octave-range';
 	import { PatternNoteInput } from '../../services/pattern/editing/pattern-note-input';
 	import {
 		envelopePeriodToNoteString,
@@ -44,9 +41,7 @@
 	let envelopeHexFocused = $state(false);
 
 	const fractionalEnvelope = $derived(
-		projectStore.songs
-			.find((song) => song.chipType === 'ay')
-			?.getSetting('envelopePitchDithering') === true
+		projectStore.setupForChip('ay')?.getSetting('envelopePitchDithering') === true
 	);
 	const envelopeAsNote = $derived(editorStateStore.envelopeAsNote);
 	const canEnvelopeAsNote = $derived(envelopeAsNote && tuningTable.length > 0);

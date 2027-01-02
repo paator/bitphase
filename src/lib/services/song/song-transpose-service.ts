@@ -1,4 +1,5 @@
-import type { Pattern } from '../../models/song';
+import type { Pattern, Song } from '../../models/song';
+import { joinPartPatterns, partLanes, partPattern } from '../../chips/composite/part-lanes';
 import type { Chip } from '../../chips/types';
 import type { ChipField, ChipSchema } from '../../chips/base/schema';
 import type { PatternConverter } from '../../chips/base/adapter';
@@ -7,7 +8,7 @@ import { PatternValueUpdates } from '../pattern/editing/pattern-value-updates';
 import { getChipByType } from '../../chips/registry';
 import { DEFAULT_CHIP_TYPE } from '../../chips/chip-registration';
 import { projectStore } from '../../stores/project.svelte';
-import type { OctaveRange } from '../../utils/note-utils';
+import type { OctaveRange } from '../../utils/octave-range';
 import { isString } from '../../utils/type-guards';
 
 function fieldKeysOfType(
@@ -91,6 +92,30 @@ export class SongTransposeService {
 		);
 	}
 
+	static transposeSong(
+		song: Song,
+		patterns: Pattern[],
+		semitones: number,
+		chip: Chip
+	): Pattern[] {
+		const { parts } = chip;
+		if (!parts) return this.transposePatterns(patterns, semitones, chip, song.tuningTable);
+		const byPart = partLanes(chip.schema, song.virtualChannelMap).map((lane, index) =>
+			this.transposePatterns(
+				patterns.map((pattern) => partPattern(pattern, lane)),
+				semitones,
+				parts[index]!.chip,
+				song.setups[index]!.tuningTable
+			)
+		);
+		return patterns.map((_, index) =>
+			joinPartPatterns(
+				byPart.map((partPatterns) => partPatterns[index]!),
+				chip.schema
+			)
+		);
+	}
+
 	static applyToSong(songIndex: number, semitones: number): boolean {
 		if (semitones === 0) return false;
 
@@ -103,11 +128,11 @@ export class SongTransposeService {
 		const originalPatterns = projectStore.patterns[songIndex] ?? [];
 		if (originalPatterns.length === 0) return false;
 
-		const transposed = SongTransposeService.transposePatterns(
+		const transposed = SongTransposeService.transposeSong(
+			song,
 			originalPatterns,
 			semitones,
-			chip,
-			song.tuningTable
+			chip
 		);
 		const diffs = originalPatterns.map((before, patternIndex) =>
 			projectStore.createSetDiff(
@@ -120,7 +145,7 @@ export class SongTransposeService {
 		const entry = projectStore.recordHistory(
 			{
 				type: 'song.transpose',
-				label: `Transpose song by ${semitones}`,
+				label: `Transpose chip by ${semitones}`,
 				affectedDomains: ['patterns']
 			},
 			diffs,

@@ -61,7 +61,7 @@
 		return PatternRowDataService.getRowData({
 			pattern: targetPattern,
 			rowIndex,
-			converter: getConverter(chip),
+			converter: getConverter(chip, song?.virtualChannelMap),
 			formatter: getFormatter(chip),
 			schema: chip.schema,
 			patternGenericCache,

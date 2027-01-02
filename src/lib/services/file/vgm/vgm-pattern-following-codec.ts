@@ -49,13 +49,17 @@ export abstract class PatternFollowingVgmCodec<
 > implements VgmChipCodec<TModules, TCapture>
 {
 	abstract readonly chipType: string;
+	readonly scope?: string;
 	abstract readonly systemName: string;
 	protected abstract hardwareChannelCount(song: Song): number;
 
 	abstract loadModules(): Promise<TModules>;
 	abstract assertDualCompatible(first: Song, second: Song): void;
 	abstract createStream(captures: readonly TCapture[]): VgmChipStream;
-	abstract headerChip(captures: readonly TCapture[], songs: readonly Song[]): VgmHeaderChip;
+	abstract headerChip(
+		captures: readonly TCapture[],
+		songs: readonly Song[]
+	): VgmHeaderChip | null;
 
 	protected abstract createState(modules: TModules, lane: VgmLaneSetup): TState;
 

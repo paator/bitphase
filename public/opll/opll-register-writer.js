@@ -11,6 +11,7 @@ import {
 	OPLL_VOICE_COUNT
 } from './opll-constants.js';
 import { createOpllChannel } from './opll-register-state.js';
+import { YmfmKeyTracker } from '../ymfm/ymfm-key-tracker.js';
 
 /** @typedef {import('./opll-register-state.js').OpllChannelState} OpllChannelState */
 
@@ -43,9 +44,7 @@ export class OpllRegisterWriter {
 		this.write = write;
 		this.drumMode = false;
 		this.registers = new Int16Array(OPLL_REGISTER_COUNT);
-		this.playingIds = new Float64Array(OPLL_VOICE_COUNT);
-		this.keyed = new Uint8Array(OPLL_VOICE_COUNT);
-		this.released = new Uint8Array(OPLL_VOICE_COUNT);
+		this.keys = new YmfmKeyTracker(OPLL_VOICE_COUNT);
 		this.drumsOff = false;
 		this.borrowed = false;
 		this.drumChannels = new Int8Array(DRUM_KEY_BITS.length);
@@ -58,9 +57,7 @@ export class OpllRegisterWriter {
 
 	reset() {
 		this.registers.fill(-1);
-		this.playingIds.fill(0);
-		this.keyed.fill(0);
-		this.released.fill(0);
+		this.keys.reset();
 		this.drumsOff = false;
 		this.borrowed = false;
 		this.drumChannels.fill(-1);
@@ -77,7 +74,7 @@ export class OpllRegisterWriter {
 	}
 
 	clocked() {
-		this.released.fill(0);
+		this.keys.clocked();
 	}
 
 	/**
@@ -88,36 +85,6 @@ export class OpllRegisterWriter {
 		if (this.registers[register] === value) return;
 		this.registers[register] = value;
 		this.write(register, value);
-	}
-
-	/**
-	 * @param {number} channel
-	 * @param {OpllChannelState} source
-	 * @returns {boolean}
-	 */
-	_updateKey(channel, source) {
-		if (!source.key) {
-			if (this.keyed[channel]) this.released[channel] = 1;
-			this.keyed[channel] = 0;
-			return false;
-		}
-		if (this.playingIds[channel] === source.keyId && this.keyed[channel]) return false;
-		if (this.keyed[channel]) {
-			this.keyed[channel] = 0;
-			this.released[channel] = 1;
-		}
-		if (this.released[channel]) return true;
-		this.keyed[channel] = 1;
-		this.playingIds[channel] = source.keyId;
-		return false;
-	}
-
-	/**
-	 * @param {number} channel
-	 * @param {OpllChannelState} source
-	 */
-	_holdsReleasedNote(channel, source) {
-		return !source.key && source.keyId !== this.playingIds[channel];
 	}
 
 	/**
@@ -172,8 +139,8 @@ export class OpllRegisterWriter {
 		for (let drum = 0; drum < DRUM_KEY_BITS.length; drum++) {
 			const source = channels[DRUM_FIRST + drum];
 			if (!source) continue;
-			waiting = this._updateKey(DRUM_FIRST + drum, source) || waiting;
-			if (this.keyed[DRUM_FIRST + drum]) keys |= DRUM_KEY_BITS[drum];
+			waiting = this.keys.update(DRUM_FIRST + drum, source) || waiting;
+			if (this.keys.keyed[DRUM_FIRST + drum]) keys |= DRUM_KEY_BITS[drum];
 		}
 		/** @param {number} channel */
 		const level = (channel) => channels[channel]?.attenuation ?? 15;
@@ -203,13 +170,8 @@ export class OpllRegisterWriter {
 
 	/** @param {boolean} toDrums */
 	_switchRhythm(toDrums) {
-		const wasKeyed = [this.keyed, this.released].some((voices) =>
-			voices.subarray(DRUM_FIRST).includes(1)
-		);
+		this.keys.releaseFrom(DRUM_FIRST);
 		for (let voice = DRUM_FIRST; voice < OPLL_VOICE_COUNT; voice++) {
-			this.keyed[voice] = 0;
-			this.playingIds[voice] = 0;
-			this.released[voice] = wasKeyed ? 1 : 0;
 			this.borrowedChannels[voice].key = false;
 			this.borrowedChannels[voice].keyId = 0;
 			this.borrowedChannels[voice].attenuation = OPLL_LEVEL_MAX;
@@ -272,9 +234,9 @@ export class OpllRegisterWriter {
 			const source = channels[channel];
 			if (!source) continue;
 			const isSilent = source.drum >= 0 || source.keyId === this.cutIds[channel];
-			const held = isSilent || this._holdsReleasedNote(channel, source);
-			waiting = this._updateKey(channel, isSilent ? SILENT_CHANNEL : source) || waiting;
-			const key = this.keyed[channel] ? 0x10 : 0;
+			const held = isSilent || this.keys.holdsReleasedNote(channel, source);
+			waiting = this.keys.update(channel, isSilent ? SILENT_CHANNEL : source) || waiting;
+			const key = this.keys.keyed[channel] ? 0x10 : 0;
 			if (held) {
 				const current = Math.max(0, this.registers[OPLL_REG_BLOCK + channel]);
 				this._set(OPLL_REG_BLOCK + channel, current & ~0x10);

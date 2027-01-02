@@ -1,4 +1,9 @@
-export const MAX_VIRTUAL_CHANNELS_PER_HARDWARE_CHANNEL = 3;
+export const DEFAULT_VIRTUAL_CHANNEL_LIMIT = 3;
+
+export interface VirtualChannelRole {
+	id: string;
+	channels?: readonly number[];
+}
 
 export interface VirtualChannelGroup {
 	hardwareChannelIndex: number;
@@ -7,55 +12,60 @@ export interface VirtualChannelGroup {
 	virtualLabels: string[];
 }
 
-export function clampVirtualChannelCount(count: number | undefined): number {
-	if (typeof count !== 'number' || !Number.isFinite(count)) return 1;
-	const truncated = Math.trunc(count);
-	if (truncated <= 1) return 1;
-	return Math.min(MAX_VIRTUAL_CHANNELS_PER_HARDWARE_CHANNEL, truncated);
+export function virtualChannelRolesFor<Role extends Pick<VirtualChannelRole, 'channels'>>(
+	roles: readonly Role[] = [],
+	hwChannelIndex: number
+): Role[] {
+	return roles.filter(({ channels }) => channels?.includes(hwChannelIndex) ?? true);
 }
 
-function storedVirtualChannelCount(count: number | undefined): number {
+export function virtualChannelLimit(
+	roles: readonly VirtualChannelRole[] | undefined,
+	hwChannelIndex: number
+): number {
+	const roleCount = virtualChannelRolesFor(roles, hwChannelIndex).length;
+	return Math.max(DEFAULT_VIRTUAL_CHANNEL_LIMIT, 1 + roleCount);
+}
+
+export function virtualChannelCount(count: number | undefined): number {
 	if (typeof count !== 'number' || !Number.isFinite(count)) return 1;
-	const truncated = Math.trunc(count);
-	return truncated < 1 ? 1 : truncated;
+	return Math.max(1, Math.trunc(count));
+}
+
+function limitedVirtualChannelCount(
+	count: number | undefined,
+	roles: readonly VirtualChannelRole[] | undefined,
+	hwChannelIndex: number
+): number {
+	return Math.min(virtualChannelLimit(roles, hwChannelIndex), virtualChannelCount(count));
 }
 
 export function normalizeVirtualChannelMap(
 	virtualChannelMap: Record<number, number> | undefined,
-	hwChannelCount: number
+	hwChannelCount: number,
+	roles?: readonly VirtualChannelRole[]
 ): Record<number, number> {
 	const source = virtualChannelMap ?? {};
 	const normalized: Record<number, number> = {};
 	for (let hw = 0; hw < hwChannelCount; hw++) {
-		const count = clampVirtualChannelCount(source[hw]);
+		const count = limitedVirtualChannelCount(source[hw], roles, hw);
 		if (count > 1) normalized[hw] = count;
 	}
 	return normalized;
 }
 
-export function storedVirtualChannelTotal(
-	hwChannelCount: number,
-	virtualChannelMap: Record<number, number> | undefined
-): number {
-	const source = virtualChannelMap ?? {};
-	let total = 0;
-	for (let hw = 0; hw < hwChannelCount; hw++) {
-		total += storedVirtualChannelCount(source[hw]);
-	}
-	return total;
-}
-
 export function selectChannelsWithinVirtualLimit<T>(
 	channels: readonly T[],
 	hwChannelCount: number,
-	virtualChannelMap: Record<number, number> | undefined
+	virtualChannelMap: Record<number, number> | undefined,
+	roles?: readonly VirtualChannelRole[]
 ): T[] {
 	const source = virtualChannelMap ?? {};
 	const selected: T[] = [];
 	let offset = 0;
 	for (let hw = 0; hw < hwChannelCount; hw++) {
-		const storedCount = storedVirtualChannelCount(source[hw]);
-		const keptCount = clampVirtualChannelCount(source[hw]);
+		const storedCount = virtualChannelCount(source[hw]);
+		const keptCount = limitedVirtualChannelCount(source[hw], roles, hw);
 		for (let virtual = 0; virtual < keptCount; virtual++) {
 			const channel = channels[offset + virtual];
 			if (channel !== undefined) selected.push(channel);
@@ -78,7 +88,7 @@ export function computeEffectiveChannelLabels(
 ): string[] {
 	const labels: string[] = [];
 	for (let i = 0; i < hwLabels.length; i++) {
-		const virtualCount = clampVirtualChannelCount(virtualChannelMap[i]);
+		const virtualCount = virtualChannelCount(virtualChannelMap[i]);
 		if (virtualCount <= 1) {
 			labels.push(hwLabels[i]);
 		} else {
@@ -99,7 +109,7 @@ export function logicalColumnForHardwareChannel(
 	let offset = 0;
 	const limit = Math.min(Math.max(hardwareIndex, 0), hardwareCount);
 	for (let hardware = 0; hardware < limit; hardware++) {
-		offset += clampVirtualChannelCount(virtualChannelMap[hardware]);
+		offset += virtualChannelCount(virtualChannelMap[hardware]);
 	}
 	return offset;
 }
@@ -111,7 +121,7 @@ export function getHardwareChannelIndex(
 ): number {
 	let offset = 0;
 	for (let i = 0; i < hwLabels.length; i++) {
-		const virtualCount = clampVirtualChannelCount(virtualChannelMap[i]);
+		const virtualCount = virtualChannelCount(virtualChannelMap[i]);
 		if (virtualChannelIndex < offset + virtualCount) {
 			return i;
 		}
@@ -127,7 +137,7 @@ export function getVirtualChannelGroups(
 	const groups: VirtualChannelGroup[] = [];
 	let offset = 0;
 	for (let i = 0; i < hwLabels.length; i++) {
-		const virtualCount = clampVirtualChannelCount(virtualChannelMap[i]);
+		const virtualCount = virtualChannelCount(virtualChannelMap[i]);
 		const indices: number[] = [];
 		const labels: string[] = [];
 		for (let v = 0; v < virtualCount; v++) {
@@ -165,7 +175,7 @@ export function getTotalVirtualChannelCount(
 ): number {
 	let total = 0;
 	for (let i = 0; i < hwChannelCount; i++) {
-		total += clampVirtualChannelCount(virtualChannelMap[i]);
+		total += virtualChannelCount(virtualChannelMap[i]);
 	}
 	return total;
 }
@@ -204,17 +214,17 @@ export function normalizeVirtualChannelRoles(
 	raw: unknown,
 	virtualChannelMap: Record<number, number> | undefined,
 	hwChannelCount: number,
-	allowedRoleIds: readonly string[]
+	roles: readonly VirtualChannelRole[] = []
 ): VirtualChannelRoleMap {
-	if (!raw || typeof raw !== 'object' || allowedRoleIds.length === 0) return {};
-	const allowed = new Set(allowedRoleIds);
+	if (!raw || typeof raw !== 'object') return {};
 	const source = raw as Record<string, unknown>;
 	const normalized: VirtualChannelRoleMap = {};
 	for (let hw = 0; hw < hwChannelCount; hw++) {
-		const count = clampVirtualChannelCount(virtualChannelMap?.[hw]);
+		const count = virtualChannelCount(virtualChannelMap?.[hw]);
 		if (count <= 1) continue;
 		const groupRaw = source[hw] ?? source[String(hw)];
 		if (!groupRaw || typeof groupRaw !== 'object') continue;
+		const allowed = new Set(virtualChannelRolesFor(roles, hw).map(({ id }) => id));
 		const groupSource = groupRaw as Record<string, unknown>;
 		const group: Record<number, string> = {};
 		const usedRoles = new Set<string>();

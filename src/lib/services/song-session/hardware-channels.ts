@@ -1,4 +1,5 @@
 import type { ChipProcessor } from '../../chips/base/processor';
+import { partChannelIndex, partIndexForChannel } from '../../chips/base/schema';
 import { schemaForChip } from '../../chips/chip-schemas';
 import { getVirtualIndicesForHardwareChannel } from '../../models/virtual-channels';
 import { channelMuteStore } from '../../stores/channel-mute.svelte';
@@ -6,7 +7,13 @@ import { projectStore } from '../../stores/project.svelte';
 
 export interface ChannelScopeGroup {
 	title: string;
-	channels: { label: string; title: string; muted: boolean }[];
+	channels: {
+		label: string;
+		title: string;
+		muted: boolean;
+		slotIndex: number;
+		slotChannelIndex: number;
+	}[];
 }
 
 export function hardwareChannelLabels(
@@ -49,7 +56,11 @@ function chipNumber(processors: readonly ChipProcessor[], songIndex: number): nu
 }
 
 export function channelScopeGroups(processors: readonly ChipProcessor[]): ChannelScopeGroup[] {
-	return projectStore.songs.map((_, songIndex) => {
+	let firstSlot = 0;
+	return projectStore.songs.map((song, songIndex) => {
+		const schema = song.getSchema();
+		const slotOffset = firstSlot;
+		firstSlot += song.setups.length;
 		const number = chipNumber(processors, songIndex);
 		const chipName = processors[songIndex]?.chip.name ?? '';
 		return {
@@ -58,6 +69,8 @@ export function channelScopeGroups(processors: readonly ChipProcessor[]): Channe
 			channels: hardwareChannelLabels(processors, songIndex).map((label, hardwareIndex) => ({
 				label: shortChannelLabel(label),
 				title: number ? `${number} ${label}` : label,
+				slotIndex: slotOffset + (schema ? partIndexForChannel(schema, hardwareIndex) : 0),
+				slotChannelIndex: schema ? partChannelIndex(schema, hardwareIndex) : hardwareIndex,
 				muted: channelMuteStore.areChannelsMuted(
 					songIndex,
 					virtualIndices(processors, songIndex, hardwareIndex)

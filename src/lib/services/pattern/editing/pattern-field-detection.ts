@@ -3,6 +3,7 @@ import type { EditingContext, FieldInfo } from './editing-context';
 import { PatternTemplateParser } from './pattern-template-parsing';
 import {
 	getPatternEffectColumnCounts,
+	patternChannelSchema,
 	resolveSchemaField
 } from '../../../chips/base/channel-effect-columns';
 
@@ -67,6 +68,15 @@ export class PatternFieldDetection {
 			channelIndex,
 			charOffset
 		};
+	}
+
+	static narrowToField(context: EditingContext, { channelIndex }: FieldInfo): EditingContext {
+		const schema = patternChannelSchema(
+			context.schema,
+			channelIndex,
+			context.formatter.virtualChannelMap
+		);
+		return schema === context.schema ? context : { ...context, schema };
 	}
 
 	private static findFieldStartFromSegments(

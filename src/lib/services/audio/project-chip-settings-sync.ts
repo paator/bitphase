@@ -1,5 +1,6 @@
-import { getChipByType } from '../../chips/registry';
+import { getChipByScope } from '../../chips/registry';
 import { COMMAND_DELAY_STYLE_FIELD, PROJECT_FIELDS } from '../../models/project-fields';
+import { groupBySettingsScope } from '../../models/settings-scope';
 import type { Song } from '../../models/song';
 import type { AudioService } from './audio-service';
 
@@ -8,22 +9,21 @@ export function syncProjectChipSettingsToAudio(
 	songs: readonly Song[],
 	projectSettings: Record<string, unknown>
 ): void {
-	const grouped = new Map<string, Song[]>();
-	for (const song of songs) {
-		if (!song.chipType) continue;
-		const songsOfType = grouped.get(song.chipType);
-		if (songsOfType) songsOfType.push(song);
-		else grouped.set(song.chipType, [song]);
-	}
-
-	for (const [chipType, songsOfType] of grouped) {
-		if (songsOfType.length === 0) continue;
-		const chip = getChipByType(chipType);
-		if (!chip) continue;
-		const firstSong = songsOfType[0] as unknown as Record<string, unknown>;
-		const normalizedSong = chip.schema.normalizeSettings?.(firstSong) ?? firstSong;
+	const commandDelayStyle = songs[0]?.commandDelayStyle;
+	for (const { scope, setups } of groupBySettingsScope(songs)) {
+		const schema = getChipByScope(scope)?.schema;
+		if (!schema) continue;
+		const audioSettings = audioService.chipSettings.forScope(scope);
+		for (const [key, value] of Object.entries(schema.fixedSettings ?? {})) {
+			audioSettings.set(key, value);
+		}
+		const chipSettings = setups[0]!.settingValues();
+		const values: Record<string, unknown> = {
+			...(schema.normalizeSettings?.(chipSettings) ?? chipSettings),
+			[COMMAND_DELAY_STYLE_FIELD.key]: commandDelayStyle
+		};
 		const settings = [
-			...(chip.schema.settings || []).filter(
+			...(schema.settings || []).filter(
 				(setting) => setting.group === 'chip' && setting.notifyAudioService
 			),
 			...PROJECT_FIELDS.filter((setting) => setting.notifyAudioService),
@@ -33,9 +33,9 @@ export function syncProjectChipSettingsToAudio(
 			const value =
 				setting.group === 'project'
 					? (projectSettings[setting.key] ?? setting.defaultValue)
-					: (normalizedSong[setting.key] ?? setting.defaultValue);
+					: (values[setting.key] ?? setting.defaultValue);
 			if (value !== undefined) {
-				audioService.chipSettings.forChip(chipType).set(setting.key, value);
+				audioSettings.set(setting.key, value);
 			}
 		}
 	}

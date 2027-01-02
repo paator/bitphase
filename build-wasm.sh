@@ -69,6 +69,7 @@ em++ ${EMPP_ARGS} \
  	external/chip_output_resampler/chip_output_resampler.c \
  	external/ymfm/ymfm_bitphase.cpp \
  	external/ymfm/ymfm_opll_voices.cpp \
+ 	external/ymfm/ymfm_opn_voices.cpp \
 	external/ymfm/src/ymfm_adpcm.cpp \
 	external/ymfm/src/ymfm_opl.cpp \
 	external/ymfm/src/ymfm_opm.cpp \

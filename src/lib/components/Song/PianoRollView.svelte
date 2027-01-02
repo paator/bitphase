@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { chipForCell } from '../../chips/composite/chip';
+	import { partChannelIndex } from '../../chips/base/schema';
 	import { patternEditingChip } from '../../chips/ay/pt3-pattern-editing';
 	import { getContext, tick } from 'svelte';
 	import { CSS_VAR_MAP, type ThemeColorKey } from '../../config/theme-colors';
@@ -150,12 +152,8 @@
 	import { groupBy } from '../../utils/group-by';
 	import { onPointerDownOutside } from '../../utils/outside-pointer';
 	import { noteToEnvelopePeriod } from '../../utils/envelope-note-conversion';
-	import {
-		DEFAULT_OCTAVE_RANGE,
-		midiNoteToNoteNameAndOctave,
-		noteToTuningTableIndex,
-		octaveRangeNoteCount
-	} from '../../utils/note-utils';
+	import { midiNoteToNoteNameAndOctave, noteToTuningTableIndex } from '../../utils/note-utils';
+	import { DEFAULT_OCTAVE_RANGE, octaveRangeNoteCount } from '../../utils/octave-range';
 	import { NoteName } from '../../models/song';
 	import { ShortcutString } from '../../utils/shortcut-string';
 	import {
@@ -355,15 +353,24 @@
 			? patternEditingChip(selectedChip, projectStore.songs[selected.songIndex])
 			: null;
 	});
-	const converter = $derived(chip ? chip.createConverter() : null);
-	const fieldKeys = $derived(chip ? pianoRollFieldKeys(chip.schema) : null);
-	const blankRow = $derived(chip && converter ? blankChannelRow(converter, chip.schema) : null);
+	const selectedSong = $derived(projectStore.songs[selected?.songIndex ?? -1]);
+	const channelChip = $derived(
+		chip && selected
+			? chipForCell(chip, selected.channelIndex, selectedSong?.virtualChannelMap)
+			: null
+	);
+	const channelSetup = $derived(selectedSong?.setupForChannel(selected?.channelIndex ?? 0));
+	const converter = $derived(chip ? chip.createConverter(selectedSong?.virtualChannelMap) : null);
+	const fieldKeys = $derived(channelChip ? pianoRollFieldKeys(channelChip.schema) : null);
+	const blankRow = $derived(
+		channelChip ? blankChannelRow(channelChip.createConverter(), channelChip.schema) : null
+	);
 	const noteKey = $derived(fieldKeys?.note ?? null);
 	const instrumentKey = $derived(fieldKeys?.instrument ?? null);
 	const fractionalEnvelope = $derived(
-		projectStore.songs[selected?.songIndex ?? -1]?.getSetting('envelopePitchDithering') === true
+		channelSetup?.getSetting('envelopePitchDithering') === true
 	);
-	const tuningTable = $derived(projectStore.songs[selected?.songIndex ?? -1]?.tuningTable ?? []);
+	const tuningTable = $derived(channelSetup?.tuningTable ?? []);
 	const songPatterns = $derived(
 		selected ? (projectStore.patterns[selected.songIndex] ?? []) : []
 	);
@@ -390,26 +397,32 @@
 		return max;
 	});
 	const lanes = $derived.by(() => {
-		if (!chip || !selected) return [];
+		if (!chip || !channelChip || !selected) return [];
 		const hardwareChannel = patternHardwareChannelIndex(
 			chip.schema,
 			selected.channelIndex,
-			projectStore.songs[selected.songIndex]?.virtualChannelMap
+			selectedSong?.virtualChannelMap
 		);
-		return listPianoRollLanes(chip.schema, effectCount, hardwareChannel);
+		return listPianoRollLanes(
+			channelChip.schema,
+			effectCount,
+			partChannelIndex(chip.schema, hardwareChannel)
+		);
 	});
-	const effectHints = $derived(chip ? listPatternEffectStatusHints(chip.hints) : []);
+	const effectHints = $derived(
+		channelChip ? listPatternEffectStatusHints(channelChip.hints) : []
+	);
 	const activeLane = $derived(
 		lanes.find((lane) => lane.key === editorStateStore.pianoRollLaneKey) ??
 			lanes.find((lane) => lane.kind === 'value') ??
 			lanes[0] ??
 			null
 	);
-	const octaveRange = $derived(chip?.schema.octaveRange ?? DEFAULT_OCTAVE_RANGE);
+	const octaveRange = $derived(channelChip?.schema.octaveRange ?? DEFAULT_OCTAVE_RANGE);
 	const laneCodec = $derived(
 		pianoLaneCodec(activeLane, {
 			fractionalEnvelope,
-			excludedEffectCommands: chip?.schema.excludedEffectCommands,
+			excludedEffectCommands: channelChip?.schema.excludedEffectCommands,
 			envelopeAsNote: editorStateStore.envelopeAsNote,
 			tuningTable
 		})
@@ -447,7 +460,7 @@
 		instrumentColorsById(
 			filterInstrumentsForChip(
 				projectStore.instruments,
-				chip?.type ?? '',
+				channelChip?.type ?? '',
 				selected?.songIndex
 			)
 		)
@@ -813,7 +826,7 @@
 	}
 
 	function buildTimelineView(): TimelineView {
-		if (!selected || !chip || !converter || !noteKey || timeline.length === 0) {
+		if (!selected || !channelChip || !converter || !noteKey || timeline.length === 0) {
 			viewCache = EMPTY_VIEW;
 			return EMPTY_VIEW;
 		}
@@ -825,7 +838,7 @@
 		const key = timelineViewKey(windowSpans);
 		if (viewCache && viewCache.key === key) return viewCache;
 		const rowsForSpan = (span: PianoTimelineSpan) => channelRows(span.patternId);
-		const amplitude = amplitudeFields(chip.schema);
+		const amplitude = amplitudeFields(channelChip.schema);
 		const amplitudeCarry = new Map<string, number>();
 		const ornament = fieldKeys?.table
 			? { lookup: ornamentTable, carry: { id: null as number | null } }
@@ -841,7 +854,7 @@
 			}
 		}
 		const gestureFor = (effect: Parameters<typeof pianoEffectGestureFor>[0]) =>
-			pianoEffectGestureFor(effect, chip);
+			pianoEffectGestureFor(effect, channelChip);
 		const { blocks, gates } = collectTimelineBlocks({
 			timeline,
 			spans: windowSpans,
@@ -1239,18 +1252,18 @@
 	}
 
 	function editingContext(source: Pattern, row: number): EditingContext | null {
-		if (!chip || !converter) return null;
+		if (!channelChip || !converter) return null;
 		return {
 			pattern: source,
 			selectedRow: row,
 			selectedColumn: 0,
 			cellPositions: [],
 			converter,
-			formatter: chip.createFormatter(),
-			schema: chip.schema,
+			formatter: channelChip.createFormatter(),
+			schema: channelChip.schema,
 			instruments: filterInstrumentsForChip(
 				projectStore.instruments,
-				chip.type,
+				channelChip.type,
 				selected?.songIndex
 			),
 			tuningTable
@@ -1260,7 +1273,7 @@
 	function withAutoEnvelope(source: Pattern, row: number): Pattern {
 		if (!selected || !noteKey) return source;
 		return AutoEnvService.applyAutoEnvelopeIfEligible(
-			chip,
+			channelChip,
 			source,
 			row,
 			{ channelIndex: selected.channelIndex, fieldType: 'note', fieldKey: noteKey },
@@ -1394,9 +1407,9 @@
 	}
 
 	function placedInstrument(): number | null {
-		const field = instrumentKey ? chip?.schema.fields[instrumentKey] : undefined;
-		if (!chip || !field || !settingsStore.autoEnterInstrument) return null;
-		const id = editorStateStore.getCurrentInstrument(chip.schema.chipType);
+		const field = instrumentKey ? channelChip?.schema.fields[instrumentKey] : undefined;
+		if (!channelChip || !field || !settingsStore.autoEnterInstrument) return null;
+		const id = editorStateStore.getCurrentInstrument(channelChip.type);
 		if (!id) return null;
 		const value = parseSymbol(id, field.length);
 		return value > 0 ? value : null;

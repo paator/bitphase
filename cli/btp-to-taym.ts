@@ -17,8 +17,8 @@ Converts a Bitphase project (.btp) to a TAYM file.
 
   input.btp    Path to the BTP file to convert
   output-base  Optional output base path (default: input name without extension).
-               Produces <base>.taym; for multi-AY-song projects, produces
-               <base>_ayN.taym per AY song.
+               Produces <base>.taym; for projects with several AY chips, produces
+               <base>_ayN.taym per AY chip.
   --hz         Encode timers as ABS_RATE_HZ (16.16 Hz lanes) instead of the
                default CHIP_PERIOD (literal AY-period lanes).`);
 }
@@ -98,7 +98,7 @@ async function main(): Promise<void> {
 		const aySongIndices = listAySongIndices(project);
 
 		if (aySongIndices.length === 0) {
-			console.error('Error: Project has no AY songs to export.');
+			console.error('Error: Project has no AY chips to export.');
 			process.exit(1);
 		}
 

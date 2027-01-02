@@ -9,6 +9,7 @@ import { isPrimitive } from '../../utils/type-guards';
 import {
 	getChannelLayout,
 	getEffectColumnCountFromGenericRow,
+	patternChannelSchema,
 	patternHardwareChannelIndex,
 	resolveChannelTemplate,
 	fieldStoresEffect,
@@ -48,10 +49,12 @@ export abstract class BaseFormatter implements PatternFormatter {
 						channelIndex,
 						virtualChannelMap
 					)) {
-						const value = patternRow[anchor.field];
 						result +=
-							this.formatField(isPrimitive(value) ? value : null, anchor.definition) +
-							' ';
+							this.formatTemplate(
+								`{${anchor.field}}`,
+								patternRow,
+								schema.globalFields!
+							) + ' ';
 					}
 				}
 				const layout = getChannelLayout(
@@ -93,7 +96,10 @@ export abstract class BaseFormatter implements PatternFormatter {
 					if (partIndex >= parts.length) break;
 					const token = parts[partIndex] || '';
 					partIndex++;
-					patternRow[anchor.field] = this.parseField(token, anchor.definition);
+					Object.assign(
+						patternRow,
+						this.parseTemplate(token, `{${anchor.field}}`, schema.globalFields!)
+					);
 				}
 				const template = resolveChannelTemplate(
 					schema,
@@ -107,7 +113,12 @@ export abstract class BaseFormatter implements PatternFormatter {
 				}
 				const channelString = channelParts.join(' ');
 				if (channelString) {
-					channels.push(this.parseTemplate(channelString, template, schema.fields));
+					const { fields } = patternChannelSchema(
+						schema,
+						channelIndex,
+						this.virtualChannelMap
+					);
+					channels.push(this.parseTemplate(channelString, template, fields));
 				}
 				channelIndex++;
 			}

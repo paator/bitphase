@@ -1,4 +1,5 @@
 import type { Project } from '../../../models/project';
+import { splitChipParts } from '../split-chip-parts';
 import { downloadFile, sanitizeFilename } from '../../../utils/file-download';
 import { generatePSGBuffer, resolveSingleAySongIndex } from './psg-export';
 import { AY_FORMAT_CHIP_TYPE } from './ay-export-utils';
@@ -43,7 +44,7 @@ export function canExportSndh(config: ChipConfiguration): boolean {
 }
 
 export async function exportToSNDH(
-	project: Project,
+	source: Project,
 	songIndex: number = 0,
 	onProgress?: (progress: number, message: string) => void,
 	abortSignal?: AbortSignal
@@ -55,10 +56,11 @@ export async function exportToSNDH(
 	}
 
 	onProgress?.(5, 'Generating PSG data...');
+	const project = splitChipParts(source);
 	const exportSongIndex = resolveSingleAySongIndex(project, songIndex);
 	const song = project.songs[exportSongIndex];
 	if (!song || (song.chipType || DEFAULT_CHIP_TYPE) !== AY_FORMAT_CHIP_TYPE) {
-		throw new Error('Project has no AY songs to export');
+		throw new Error('Project has no AY chips to export');
 	}
 	if (song.patterns.length === 0) {
 		throw new Error('Song is empty');

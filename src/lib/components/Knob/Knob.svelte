@@ -94,7 +94,7 @@
 </script>
 
 <div class="flex min-w-0 flex-col items-center gap-0.5 select-none" {title}>
-	<span class="max-w-full truncate text-[10px] text-[var(--color-app-text-muted)]">{label}</span>
+	<span class="text-[10px] whitespace-nowrap text-[var(--color-app-text-muted)]">{label}</span>
 	<div
 		role="slider"
 		tabindex={disabled ? -1 : 0}

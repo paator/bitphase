@@ -1,4 +1,5 @@
 import type { Project } from '../../../models/project';
+import { splitChipParts } from '../split-chip-parts';
 import { projectForSong } from '../../playback/project-sequences';
 import { downloadFile, sanitizeFilename } from '../../../utils/file-download';
 import {
@@ -13,28 +14,61 @@ import { chipCount, type ChipConfiguration } from '../chip-configuration';
 import { resolveLoopFrame } from '../loop-frame';
 import { buildTaymFromCapture } from '../taym/taym-builder';
 import { buildTaymMetadata } from '../taym/taym-metadata';
-import { buildAymaxTap, buildPsgTap } from './build-tap';
+import { buildAymaxTap, buildPsgTap, buildTsfmTap } from './build-tap';
 import type { TapExportSettings } from './tap-settings';
+import { captureYm2203Chips, TSFM_CHIP_COUNT, ym2203Count } from './tsfm/capture-ym2203';
 
 export function canExportTap(config: ChipConfiguration): boolean {
 	return chipCount(config, AY_FORMAT_CHIP_TYPE) >= 1;
 }
 
 export async function exportToTap(
-	project: Project,
+	source: Project,
 	settings: TapExportSettings,
 	onProgress?: (progress: number, message: string) => void,
 	abortSignal?: AbortSignal
 ): Promise<void> {
 	onProgress?.(0, 'Preparing TAP export...');
 	if (abortSignal?.aborted) throw new Error('Export cancelled');
+	const project = splitChipParts(source);
+	const name = sanitizeFilename(project.name || 'export');
+	const headerName = (project.name || 'tune').slice(0, 10);
+	const buildFile = settings.player === 'tsfm' ? tsfmTap : ayTap;
+	const file = await buildFile(project, settings, headerName || name, onProgress, abortSignal);
+	onProgress?.(96, 'Saving TAP...');
+	await downloadFile(new Blob([file], { type: 'application/octet-stream' }), `${name}.tap`);
+	onProgress?.(100, 'TAP export complete');
+}
+
+async function tsfmTap(
+	project: Project,
+	settings: TapExportSettings,
+	name: string,
+	onProgress?: (progress: number, message: string) => void,
+	abortSignal?: AbortSignal
+): Promise<Uint8Array> {
+	const count = ym2203Count(project);
+	if (count === 0) throw new Error('Project has no YM2203 chips to export');
+	if (count > TSFM_CHIP_COUNT) throw new Error('A TurboSound FM tape holds at most two YM2203 chips');
+	const capture = await captureYm2203Chips(project, { onProgress, abortSignal });
+	onProgress?.(90, 'Packing registers...');
+	return buildTsfmTap(capture, settings, name);
+}
+
+async function ayTap(
+	project: Project,
+	settings: TapExportSettings,
+	name: string,
+	onProgress?: (progress: number, message: string) => void,
+	abortSignal?: AbortSignal
+): Promise<Uint8Array> {
 	const songIndices = listAySongIndices(project);
-	if (songIndices.length === 0) throw new Error('Project has no AY songs to export');
+	if (songIndices.length === 0) throw new Error('Project has no AY chips to export');
 	if (settings.player === 'aymax' && songIndices.length !== 1) {
 		throw new Error('AYMax plays one AY chip');
 	}
 	if (settings.player === 'psg' && songIndices.length > 2) {
-		throw new Error('A PSG tape holds at most two AY chips (Turbosound)');
+		throw new Error('A PSG tape holds at most two AY chips (TurboSound)');
 	}
 	const indices = settings.player === 'psg' ? songIndices.slice(0, 2) : songIndices.slice(0, 1);
 	onProgress?.(8, 'Loading processor modules...');
@@ -48,15 +82,9 @@ export async function exportToTap(
 		abortSignal,
 		captureDigiSamples: settings.player === 'aymax'
 	});
-	const name = sanitizeFilename(project.name || 'export');
-	const headerName = (project.name || 'tune').slice(0, 10);
-	const file =
-		settings.player === 'psg'
-			? psgTap(project, captures, settings, headerName || name)
-			: tapForSong(project, indices[0]!, captures[0]!, settings, headerName || name);
-	onProgress?.(96, 'Saving TAP...');
-	await downloadFile(new Blob([file], { type: 'application/octet-stream' }), `${name}.tap`);
-	onProgress?.(100, 'TAP export complete');
+	return settings.player === 'psg'
+		? psgTap(project, captures, settings, name)
+		: tapForSong(project, indices[0]!, captures[0]!, settings, name);
 }
 
 function psgTap(project: Project, captures: SongCaptureResult[], settings: TapExportSettings, name: string): Uint8Array {

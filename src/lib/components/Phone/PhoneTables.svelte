@@ -9,7 +9,7 @@
 
 <PhoneSound
 	{session}
-	chip={session.chipProcessors[session.activeSongIndex]?.chip}
+	chip={session.chipProcessors[session.activeSongIndex]?.slots[0]?.processor.chip}
 	tableId={editorStateStore.currentTable}>
 	{#snippet children(extraActions)}
 		<TablesView

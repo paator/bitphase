@@ -1,5 +1,6 @@
 import type { ChipField, ChipSchema, FieldType } from '../../chips/base/schema';
 import { getGlobalColumnLabel } from '../../chips/base/schema';
+import { fieldMaxValue } from '../../chips/base/field-range';
 import type { PatternConverter } from '../../chips/base/adapter';
 import {
 	getChannelEffectColumnLabel,
@@ -235,13 +236,6 @@ function humanizeFieldKey(key: string): string {
 		.trim();
 	if (!spaced) return key;
 	return spaced.charAt(0).toUpperCase() + spaced.slice(1);
-}
-
-const FIELD_RADIX: Partial<Record<FieldType, number>> = { hex: 16, symbol: 36, dec: 10 };
-
-function fieldMaxValue(field: ChipField): number {
-	const radix = FIELD_RADIX[field.type];
-	return radix ? radix ** Math.max(1, field.length) - 1 : 0;
 }
 
 export function blankChannelRow(

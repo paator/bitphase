@@ -55,16 +55,21 @@ export interface VgmChipCodec<
 	TCapture extends VgmCapturedChip = VgmCapturedChip
 > {
 	readonly chipType: string;
+	readonly scope?: string;
 	readonly systemName: string;
 	loadModules(): Promise<TModules>;
 	assertDualCompatible(first: Song, second: Song): void;
 	createCaptureLane(modules: TModules, context: VgmCaptureContext): VgmCaptureLane<TCapture>;
 	finishCapture(result: TCapture, summary: VgmCaptureSummary): void;
 	createStream(captures: readonly TCapture[]): VgmChipStream;
-	headerChip(captures: readonly TCapture[], songs: readonly Song[]): VgmHeaderChip;
+	headerChip(captures: readonly TCapture[], songs: readonly Song[]): VgmHeaderChip | null;
 }
 
 export type AnyVgmChipCodec = VgmChipCodec<any, any>;
+
+export function vgmCodecScope({ chipType, scope = chipType }: AnyVgmChipCodec): string {
+	return scope;
+}
 
 export function toVgmChipIndex(index: number): VgmChipIndex {
 	return index === 0 ? 0 : 1;

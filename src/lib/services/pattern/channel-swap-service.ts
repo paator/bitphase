@@ -1,5 +1,6 @@
 import type { Pattern } from '../../models/song';
-import type { GenericPattern, GenericRow } from '../../models/song/generic';
+import type { GenericChannel } from '../../models/song/generic';
+import { partLanes } from '../../chips/composite/part-lanes';
 import type { PatternConverter } from '../../chips/base/adapter';
 import type { Chip } from '../../chips/types';
 import { PatternFieldDetection } from './editing/pattern-field-detection';
@@ -12,7 +13,10 @@ export interface ChannelSwapContext {
 	createEditingContext: (pattern: Pattern, row: number, col: number) => EditingContext;
 	converter: PatternConverter;
 	schema: Chip['schema'];
+	virtualChannelMap?: Record<number, number>;
 }
+
+type SelectedCells = Map<number, Map<string, Set<number>>>;
 
 export interface SelectionBounds {
 	minRow: number;
@@ -31,16 +35,20 @@ function deepCopy<T>(value: T): T {
 	return value;
 }
 
+function wrapIndex(index: number, length: number): number {
+	return (index + length) % length;
+}
+
 function collectSelectionInfo(
 	bounds: SelectionBounds,
 	context: ChannelSwapContext
 ): {
 	channelIndices: Set<number>;
-	cellsByRowAndField: Map<number, Map<string, Set<number>>>;
+	cellsByRowAndField: SelectedCells;
 } {
 	const { getCellPositions, getPatternRowData, createEditingContext } = context;
 	const channelIndices = new Set<number>();
-	const cellsByRowAndField = new Map<number, Map<string, Set<number>>>();
+	const cellsByRowAndField: SelectedCells = new Map();
 
 	for (let row = bounds.minRow; row <= bounds.maxRow && row < context.pattern.length; row++) {
 		const rowString = context.getPatternRowData(context.pattern, row);
@@ -66,51 +74,15 @@ function collectSelectionInfo(
 	return { channelIndices, cellsByRowAndField };
 }
 
+type SwapDirection = -1 | 1;
+
 export class ChannelSwapService {
 	static swapChannelsLeft(
 		pattern: Pattern,
 		bounds: SelectionBounds,
 		context: ChannelSwapContext
 	): Pattern {
-		const generic = context.converter.toGeneric(pattern);
-		const { channelIndices, cellsByRowAndField } = collectSelectionInfo(bounds, context);
-
-		if (channelIndices.size === 0) return pattern;
-
-		const channelCount = generic.channels.length;
-
-		if (channelIndices.size >= 2) {
-			for (const [row, fieldMap] of cellsByRowAndField) {
-				for (const fieldKey of fieldMap.keys()) {
-					const values = generic.channels.map(
-						(ch) => deepCopy(ch.rows[row][fieldKey as keyof GenericRow])
-					);
-					for (let i = 0; i < channelCount; i++) {
-						const srcIdx = (i + 1) % channelCount;
-						generic.channels[i].rows[row][fieldKey as keyof GenericRow] = values[srcIdx];
-					}
-				}
-			}
-		} else {
-			const channelOrder = Array.from(channelIndices).sort((a, b) => b - a);
-			for (const channelIndex of channelOrder) {
-				const leftIdx = (channelIndex - 1 + channelCount) % channelCount;
-				for (const [row, fieldMap] of cellsByRowAndField) {
-					for (const [fieldKey, channels] of fieldMap) {
-						if (!channels.has(channelIndex)) continue;
-
-						const leftRow = generic.channels[leftIdx].rows[row];
-						const currRow = generic.channels[channelIndex].rows[row];
-						const leftVal = deepCopy(leftRow[fieldKey as keyof GenericRow]);
-						const currVal = deepCopy(currRow[fieldKey as keyof GenericRow]);
-						leftRow[fieldKey as keyof GenericRow] = currVal;
-						currRow[fieldKey as keyof GenericRow] = leftVal;
-					}
-				}
-			}
-		}
-
-		return context.converter.fromGeneric(generic);
+		return this.swapChannels(pattern, bounds, context, -1);
 	}
 
 	static swapChannelsRight(
@@ -118,44 +90,64 @@ export class ChannelSwapService {
 		bounds: SelectionBounds,
 		context: ChannelSwapContext
 	): Pattern {
-		const generic = context.converter.toGeneric(pattern);
-		const { channelIndices, cellsByRowAndField } = collectSelectionInfo(bounds, context);
+		return this.swapChannels(pattern, bounds, context, 1);
+	}
 
+	private static swapChannels(
+		pattern: Pattern,
+		bounds: SelectionBounds,
+		context: ChannelSwapContext,
+		direction: SwapDirection
+	): Pattern {
+		const { channelIndices, cellsByRowAndField } = collectSelectionInfo(bounds, context);
 		if (channelIndices.size === 0) return pattern;
 
-		const channelCount = generic.channels.length;
-
-		if (channelIndices.size >= 2) {
-			for (const [row, fieldMap] of cellsByRowAndField) {
-				for (const fieldKey of fieldMap.keys()) {
-					const values = generic.channels.map(
-						(ch) => deepCopy(ch.rows[row][fieldKey as keyof GenericRow])
-					);
-					for (let i = 0; i < channelCount; i++) {
-						const srcIdx = (i - 1 + channelCount) % channelCount;
-						generic.channels[i].rows[row][fieldKey as keyof GenericRow] = values[srcIdx];
-					}
-				}
-			}
-		} else {
-			const channelOrder = Array.from(channelIndices).sort((a, b) => a - b);
-			for (const channelIndex of channelOrder) {
-				const rightIdx = (channelIndex + 1) % channelCount;
-				for (const [row, fieldMap] of cellsByRowAndField) {
-					for (const [fieldKey, channels] of fieldMap) {
-						if (!channels.has(channelIndex)) continue;
-
-						const currRow = generic.channels[channelIndex].rows[row];
-						const rightRow = generic.channels[rightIdx].rows[row];
-						const currVal = deepCopy(currRow[fieldKey as keyof GenericRow]);
-						const rightVal = deepCopy(rightRow[fieldKey as keyof GenericRow]);
-						currRow[fieldKey as keyof GenericRow] = rightVal;
-						rightRow[fieldKey as keyof GenericRow] = currVal;
-					}
-				}
+		const generic = context.converter.toGeneric(pattern);
+		for (const { start, end } of partLanes(context.schema, context.virtualChannelMap)) {
+			const channels = generic.channels.slice(start, end);
+			const selected = [...channelIndices]
+				.map((index) => index - start)
+				.filter((index) => index >= 0 && index < channels.length);
+			if (channelIndices.size >= 2 && selected.length > 0) {
+				this.rotateChannels(channels, cellsByRowAndField, direction);
+			} else if (selected.length > 0) {
+				this.swapWithNeighbour(channels, selected[0]!, cellsByRowAndField, direction);
 			}
 		}
-
 		return context.converter.fromGeneric(generic);
+	}
+
+	private static rotateChannels(
+		channels: readonly GenericChannel[],
+		cellsByRowAndField: SelectedCells,
+		direction: SwapDirection
+	): void {
+		for (const [row, fieldMap] of cellsByRowAndField) {
+			for (const fieldKey of fieldMap.keys()) {
+				const values = channels.map(({ rows }) => deepCopy(rows[row]![fieldKey]));
+				channels.forEach(({ rows }, index) => {
+					rows[row]![fieldKey] = values[wrapIndex(index - direction, channels.length)];
+				});
+			}
+		}
+	}
+
+	private static swapWithNeighbour(
+		channels: readonly GenericChannel[],
+		selected: number,
+		cellsByRowAndField: SelectedCells,
+		direction: SwapDirection
+	): void {
+		const channel = channels[selected]!;
+		const neighbour = channels[wrapIndex(selected + direction, channels.length)]!;
+		for (const [row, fieldMap] of cellsByRowAndField) {
+			const from = channel.rows[row]!;
+			const to = neighbour.rows[row]!;
+			for (const fieldKey of fieldMap.keys()) {
+				const value = deepCopy(from[fieldKey]);
+				from[fieldKey] = deepCopy(to[fieldKey]);
+				to[fieldKey] = value;
+			}
+		}
 	}
 }

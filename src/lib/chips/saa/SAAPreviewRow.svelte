@@ -4,7 +4,8 @@
 	import { createChipPreviewPlayground } from '../base/preview-playground.svelte';
 	import { editorStateStore } from '../../stores/editor-state.svelte';
 	import { PatternNoteInput } from '../../services/pattern/editing/pattern-note-input';
-	import { formatNoteFromEnum, nearestOctave } from '../../utils/note-utils';
+	import { formatNoteFromEnum } from '../../utils/note-utils';
+	import { nearestOctave } from '../../utils/octave-range';
 	import {
 		applySaaPreviewColumns,
 		filterSaaEnvelopeInput,

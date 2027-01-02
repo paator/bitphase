@@ -37,6 +37,7 @@ describe('PatternEditingService', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		vi.mocked(editorStateStore).envelopeAsNote = false;
+		vi.mocked(PatternFieldDetection.narrowToField).mockImplementation((context) => context);
 	});
 
 	describe('handleMidiNote', () => {

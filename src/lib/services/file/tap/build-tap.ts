@@ -13,6 +13,8 @@ import {
 } from './psg/pack-psg';
 import { parsePsg } from './aymax/assets';
 import { borderColor, screenMessage, ZX_SCREEN_BYTES, type TapExportSettings } from './tap-settings';
+import type { TsfmCapture } from './tsfm/capture-ym2203';
+import { TSFM_PLAYER_ENTRY, tsfmChunks } from './tsfm/tsfm-program';
 import { psgPlayerBase64 } from './z80/player-bins';
 import { assembleTap, noPage, type TapeChunk } from './zx-program';
 
@@ -106,6 +108,12 @@ export function buildAymaxTap(taym: Taym, settings: TapExportSettings, name: str
 	if (settings.screen) chunks.push(screenChunk(settings.screen.bytes));
 	pushAymaxData(chunks, image, program);
 	return assembleTap(name, chunks, aymaxEntry(engine), borderColor(settings), message);
+}
+
+export function buildTsfmTap(capture: TsfmCapture, settings: TapExportSettings, name: string): Uint8Array {
+	const chunks = tsfmChunks(capture, settings);
+	if (settings.screen) chunks.unshift(screenChunk(settings.screen.bytes));
+	return assembleTap(name, chunks, TSFM_PLAYER_ENTRY, borderColor(settings), screenMessage(settings));
 }
 
 function pushAymaxData(chunks: TapeChunk[], image: AymaxImage, program: Uint8Array): void {

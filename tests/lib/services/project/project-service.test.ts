@@ -134,6 +134,21 @@ describe('ProjectService', () => {
 			expect(second.interruptFrequency).toBe(50);
 		});
 
+		it('keeps the clock of a chip apart from the same chip inside another one', async () => {
+			const { AY_CHIP } = await import('../../../../src/lib/chips/ay');
+			const { YM2203_CHIP } = await import('../../../../src/lib/chips/ym2203');
+			const ym2203 = await projectService.createNewSong(YM2203_CHIP);
+			const standalone = await projectService.createNewSong(AY_CHIP, [ym2203]);
+			standalone.chipFrequency = 1_773_400;
+
+			ProjectService.ensureChipSettingsConsistency([ym2203, standalone]);
+			const added = await projectService.createNewSong(AY_CHIP, [ym2203, standalone]);
+
+			expect(ym2203.part('ssg')!.chipFrequency).toBe(1_750_000);
+			expect(standalone.chipFrequency).toBe(1_773_400);
+			expect(added.chipFrequency).toBe(1_773_400);
+		});
+
 		it('should copy interrupt frequency from the first song onto every chip', () => {
 			const ay = new Song();
 			ay.chipType = 'ay';

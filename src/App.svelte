@@ -3,6 +3,7 @@
 	import MenuBar from './lib/components/Menu/MenuBar.svelte';
 	import './app.css';
 	import { buildMenuItems, toPhoneMenuItems } from './lib/config/app-menu';
+	import { settingsScopesOf } from './lib/models/settings-scope';
 	import { buildChipConfiguration } from './lib/services/file/chip-configuration';
 	import { handleFileImport } from './lib/services/file/project/file-import';
 	import { handleFileExport } from './lib/services/file/project/file-export';
@@ -160,11 +161,8 @@
 	const menuItems = $derived.by(() => {
 		undoRedoStore.nextUndoLabel;
 		undoRedoStore.nextRedoLabel;
-		const chipTypes = projectStore.songs
-			.map((s) => s.chipType)
-			.filter((t): t is string => t !== undefined);
 		return buildMenuItems(
-			buildChipConfiguration(chipTypes),
+			buildChipConfiguration(settingsScopesOf(projectStore.songs)),
 			settingsStore.experimentalFeatures,
 			desktop,
 			projectStore.initialized && hasRecoverableSession,

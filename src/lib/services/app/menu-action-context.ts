@@ -20,6 +20,7 @@ export interface MenuModals {
 export interface PatternEditorRef {
 	runEditorCommand?(action: string): void;
 	hasSelection?(): boolean;
+	getSelectedChannelIndex?(): number;
 	applyScript?(result: unknown): void;
 	changeSelectionInstrument?(instrument: number): void;
 }
