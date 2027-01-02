@@ -18,6 +18,18 @@ describe('FM pitch', () => {
 		expect(Math.abs(played - 440)).toBeLessThan(maxError);
 	});
 
+	it('plays the same pitch from a locked block, up to the limit of the block', () => {
+		const target = { fnum: 0, block: 0 };
+		YM2203_PITCH.write(440, YM2203_CLOCK, target, 6);
+		expect(target.block).toBe(6);
+		expect(
+			Math.abs(YM2203_PITCH.frequency(target.fnum, target.block, YM2203_CLOCK) - 440)
+		).toBeLessThan(1);
+
+		YM2203_PITCH.write(440, YM2203_CLOCK, target, 2);
+		expect(target).toEqual({ fnum: 2047, block: 2 });
+	});
+
 	it('holds the highest pitch the chip can play', () => {
 		const target = { fnum: 0, block: 0 };
 		OPLL_PITCH.write(100_000, YM2413_CLOCK, target);

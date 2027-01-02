@@ -136,7 +136,7 @@ export class OpnRegisterWriter {
 	}
 
 	/** @param {OpnChannelState} source */
-	_writeTimer({ fnum, block }) {
+	_writeTimer({ timerPitch: { fnum, block } }) {
 		const samples = Math.round(CSM_PERIOD_SCALE / Math.max(1, fnum << block));
 		const start = Math.max(0, OPN_TIMER_A_STEPS - samples);
 		this._set(OPN_REG_TIMER_A_HIGH, start >> 2);
@@ -152,7 +152,6 @@ export class OpnRegisterWriter {
 	_keySource(voice, channel, source, isCsm) {
 		if (isCsm) this.retiredIds[voice] = Math.max(channel.keyId, source.keyId);
 		if (source.keyId <= this.retiredIds[voice]) return { key: false, keyId: source.keyId };
-		this.retiredIds[voice] = source === channel ? 0 : source.keyId - 1;
 		return source;
 	}
 
@@ -187,7 +186,7 @@ export class OpnRegisterWriter {
 			const source = sources[operator];
 			const isAttenuated =
 				source !== channel || isOpnCarrier(algorithm & ALGORITHM_MASK, operator);
-			const isMuted = isCsm && !((source.operators >> operator) & 1);
+			const isMuted = isCsm && !(source.key && (source.operators >> operator) & 1);
 			const attenuation = isAttenuated ? source.attenuation : 0;
 			this._writeOperator(index, operator, source, isMuted ? OPN_LEVEL_MAX : attenuation);
 		}

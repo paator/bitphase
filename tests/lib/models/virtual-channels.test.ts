@@ -12,7 +12,8 @@ import {
 	shiftVirtualChannelRolesForRemoval,
 	toggleVirtualChannelRole,
 	virtualChannelLimit,
-	virtualChannelRoleMarks
+	virtualChannelRoleMarks,
+	virtualChannelRolesFor
 } from '../../../src/lib/models/virtual-channels';
 
 const HW_LABELS = ['A', 'B', 'C'];
@@ -130,6 +131,19 @@ describe('virtual channel limit', () => {
 		expect(virtualChannelLimit(ROLES, 1)).toBe(3);
 		expect(virtualChannelLimit(ROLES, 2)).toBe(5);
 		expect(normalizeVirtualChannelMap({ 1: 9, 2: 9 }, 3, ROLES)).toEqual({ 1: 3, 2: 5 });
+	});
+
+	it('keeps a first column role on the first column only', () => {
+		const roles = ROLES.map((role) => ({ ...role, firstColumnOnly: role.id === 'a' }));
+		const offered = (index: number) =>
+			virtualChannelRolesFor(roles, 2, index).map(({ id }) => id);
+		expect(offered(0)).toEqual(['a', 'b', 'c', 'd']);
+		expect(offered(1)).toEqual(['b', 'c', 'd']);
+		expect(virtualChannelLimit(roles, 2)).toBe(4);
+		expect(
+			normalizeVirtualChannelRoles({ 2: { 0: 'a', 1: 'b' } }, { 2: 2 }, 3, roles)
+		).toEqual({ 2: { 0: 'a', 1: 'b' } });
+		expect(normalizeVirtualChannelRoles({ 2: { 1: 'a' } }, { 2: 2 }, 3, roles)).toEqual({});
 	});
 
 	it('drops unsplit channels and caps the stored map', () => {

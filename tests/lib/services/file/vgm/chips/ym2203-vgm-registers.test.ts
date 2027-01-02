@@ -2,7 +2,7 @@ import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { OPN_CLOCK_OPTIONS } from '@/lib/chips/opn/schema';
 import { loadOpnRuntimeModules, type OpnRuntimeModules } from '@/lib/chips/opn/runtime';
-import type { Song } from '@/lib/models/song';
+import type { Instrument, Song } from '@/lib/models/song';
 import type { PsgExportModules } from '@/lib/services/file/ay/psg-export';
 import {
 	VGM_DUAL_CHIP_CLOCK_BIT,
@@ -11,6 +11,7 @@ import {
 } from '@/lib/services/file/vgm/vgm-encoder';
 import { generateVgmBuffer } from '@/lib/services/file/vgm/vgm-export';
 import { VirtualChannelService } from '@/lib/services/pattern/virtual-channel-service';
+import { makeOpnInstrument } from '../../../../../helpers/opn-project';
 import {
 	addSong,
 	makeYm2203Project,
@@ -32,6 +33,7 @@ const PRESCALER = 0x2d;
 const KEY = 0x28;
 const CLOCK_DIVIDER = 72;
 const SAMPLES_PER_FRAME = 882;
+const FM3 = 2;
 
 type Write = { command: number; register: number; value: number };
 
@@ -53,8 +55,20 @@ beforeAll(async () => {
 	};
 });
 
-async function exportVgm(songs: Song[]): Promise<DataView> {
-	return new DataView(await generateVgmBuffer(makeYm2203Project(songs), { modules }));
+async function exportVgm(songs: Song[], voices?: Instrument[]): Promise<DataView> {
+	const project = makeYm2203Project(songs, voices);
+	return new DataView(await generateVgmBuffer(project, { modules }));
+}
+
+function addColumns(song: Song, columnRoles: string[]): void {
+	for (const role of columnRoles) {
+		const change = VirtualChannelService.addVirtualChannel(song, FM3, song.patterns)!;
+		song.virtualChannelMap = change.updatedMap;
+		song.patterns = change.updatedPatterns;
+		const column = song.virtualChannelMap[FM3]! - 1;
+		const roles = song.virtualChannelRoles[FM3] ?? {};
+		song.virtualChannelRoles = { [FM3]: { ...roles, [column]: role } };
+	}
 }
 
 function firstFrame(view: DataView): Write[] {
@@ -93,6 +107,11 @@ const registersOf = (writes: Write[], chip: number) =>
 			.map(({ register, value }) => [register, value])
 	);
 
+function expectCsmAtA4(registers: Map<number, number>): void {
+	const period = 1024 - ((registers.get(0x24)! << 2) | registers.get(0x25)!);
+	expect(Math.abs(period - 3_500_000 / CLOCK_DIVIDER / 440)).toBeLessThan(1);
+}
+
 describe('YM2203 vgm export', () => {
 	it('writes the FM and the SSG to one chip, in tune', async () => {
 		const songs = await makeYm2203Songs();
@@ -119,23 +138,38 @@ describe('YM2203 vgm export', () => {
 	it('writes extended channel 3 and CSM as the registers of the chip', async () => {
 		const songs = await makeYm2203Songs();
 		const song = songs[0]!;
-		const FM3 = 2;
-		for (const role of ['operator2', 'csm']) {
-			const change = VirtualChannelService.addVirtualChannel(song, FM3, song.patterns)!;
-			song.virtualChannelMap = change.updatedMap;
-			song.patterns = change.updatedPatterns;
-			const column = song.virtualChannelMap[FM3]! - 1;
-			const roles = song.virtualChannelRoles[FM3] ?? {};
-			song.virtualChannelRoles = { [FM3]: { ...roles, [column]: role } };
-		}
+		addColumns(song, ['operator2', 'csm']);
 		for (const column of [0, 1, 2]) playNote(song, FM3 + column);
 
 		const registers = registersOf(firstFrame(await exportVgm(songs)), FIRST_YM2203);
-		const period = 1024 - ((registers.get(0x24)! << 2) | registers.get(0x25)!);
-		expect(Math.abs(period - 3_500_000 / 72 / 440)).toBeLessThan(1);
+		expectCsmAtA4(registers);
 		expect(registers.get(0x27)).toBe(0x81);
 		expect(registers.get(0xaa)).toBe(registers.get(0xa2));
 		expect(registers.has(0x28)).toBe(false);
+	});
+
+	it('keeps the CSM rate when its instrument locks a low pitch block', async () => {
+		const songs = await makeYm2203Songs();
+		addColumns(songs[0]!, ['csm']);
+		for (const column of [0, 1]) playNote(songs[0]!, FM3 + column);
+		const view = await exportVgm(songs, [makeOpnInstrument({ block: 0 })]);
+
+		const registers = registersOf(firstFrame(view), FIRST_YM2203);
+		expect(registers.get(0xa6)! >> 3).toBe(0);
+		expectCsmAtA4(registers);
+	});
+
+	it('locks the pitch block of each operator column by its own instrument', async () => {
+		const songs = await makeYm2203Songs();
+		const song = songs[0]!;
+		addColumns(song, ['operator2']);
+		playNote(song, FM3);
+		playNote(song, FM3 + 1, 3);
+		const voices = [makeOpnInstrument({ block: 6 }), makeOpnInstrument({ block: 5 }, '03')];
+
+		const registers = registersOf(firstFrame(await exportVgm(songs, voices)), FIRST_YM2203);
+		const blockAt = (register: number) => registers.get(register)! >> 3;
+		expect([0xa6, 0xad, 0xac, 0xae].map(blockAt)).toEqual([6, 6, 6, 5]);
 	});
 
 	it.each(OPN_CLOCK_OPTIONS)(

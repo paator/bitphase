@@ -12,7 +12,9 @@
 	import InstrumentEditorIdentity from '../../components/Instruments/InstrumentEditorIdentity.svelte';
 	import InstrumentMacrosEditor from '../../components/Instruments/InstrumentMacrosEditor.svelte';
 	import { Knob } from '../../components/Knob';
+	import { NativeSelect } from '../../components/NativeSelect';
 	import { PillTabs, type PillTab } from '../../components/PillTabs';
+	import { projectStore } from '../../stores/project.svelte';
 	import FmWaveform from '../ymfm/FmWaveform.svelte';
 	import { FM_WAVE_SAMPLES } from '../ymfm/waveform';
 	import { OPN_ALGORITHM_NUMBERS } from './algorithm';
@@ -21,6 +23,7 @@
 	import OPNAlgorithmDiagram from './OPNAlgorithmDiagram.svelte';
 	import OPNOperatorPanel from './OPNOperatorPanel.svelte';
 	import { isOpnCarrier, type OpnInstrument } from './patch';
+	import { opnBlockFromOption, opnBlockOption, opnBlockOptions } from './pitch-block';
 	import { editOpnOperator } from './voice-edit';
 	import { OPN_MODULATOR_COLOR } from './voice-labels';
 	import { opnWaveform } from './voice-shape';
@@ -57,6 +60,7 @@
 	let activeMacroTab = $state(GENERAL_TAB.id);
 
 	const voice = $derived(readOpnInstrument(instrument));
+	const blockOptions = $derived(opnBlockOptions(projectStore.setupForChip('opn') ?? {}));
 	const isVoiceWide = $derived(isExpanded && activeTab === 'voice');
 	const macroTab = $derived(
 		OPN_MACRO_TABS.find(({ id }) => id === activeMacroTab) ?? GENERAL_TAB
@@ -148,6 +152,19 @@
 					</div>
 
 					<FmWaveform wave={opnWaveform(voice, FM_WAVE_SAMPLES)} />
+
+					<label
+						class="flex items-center gap-2 text-xs text-[var(--color-app-text-secondary)]"
+						title="The pitch range the chip plays in. A locked block keeps detune and key rate even across notes. Higher notes stay at the highest pitch of the block.">
+						<span class="shrink-0">Pitch block</span>
+						<NativeSelect
+							class="min-w-0 flex-1"
+							options={blockOptions}
+							bind:value={
+								() => opnBlockOption(voice.block),
+								(option) => commit({ ...voice, block: opnBlockFromOption(option) })
+							} />
+					</label>
 				</div>
 
 				<div

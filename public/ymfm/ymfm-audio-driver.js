@@ -112,15 +112,22 @@ export class YmfmAudioDriver {
 		return false;
 	}
 
+	_instrumentLevel(state, channelIndex, row) {
+		if (isChannelOnOffHalted(state, channelIndex)) return 0;
+		return Math.min(
+			this.chip.levelMax,
+			row.volume + state.channelAmplitudeSliding[channelIndex]
+		);
+	}
+
+	_writeReleasedLevel(_state, _channelIndex, _channel) {}
+
 	_writeLevels(state, channelIndex, channel, settings, row) {
-		const { levelMax } = this.chip;
-		channel.attenuation = isChannelOnOffHalted(state, channelIndex)
-			? levelMax
-			: ymfmAttenuation(
-					state.channelPatternVolumes[channelIndex],
-					Math.min(levelMax, row.volume + state.channelAmplitudeSliding[channelIndex]),
-					levelMax
-				);
+		channel.attenuation = ymfmAttenuation(
+			state.channelPatternVolumes[channelIndex],
+			this._instrumentLevel(state, channelIndex, row),
+			this.chip.levelMax
+		);
 		this._writeVoice(state, channelIndex, channel, settings, row);
 	}
 
@@ -144,19 +151,40 @@ export class YmfmAudioDriver {
 		);
 	}
 
-	_writePitch(state, channelIndex, channel, _settings, row) {
+	/**
+	 * @param {Settings} _settings
+	 * @returns {number | null}
+	 */
+	_lockedBlock(_settings) {
+		return null;
+	}
+
+	_writePitch(state, channelIndex, channel, settings, row) {
 		this._writeTunedPitch(
 			state,
 			channelIndex,
 			channel,
-			this._toneOffset(state, channelIndex, row)
+			this._toneOffset(state, channelIndex, row),
+			this._lockedBlock(settings)
 		);
 	}
 
-	_writeTunedPitch(state, channelIndex, channel, offset) {
+	/**
+	 * @param {any} state
+	 * @param {number} channelIndex
+	 * @param {any} channel
+	 * @param {number} offset
+	 * @param {number | null} [lockedBlock]
+	 */
+	_writeTunedPitch(state, channelIndex, channel, offset, lockedBlock = null) {
 		const tuning = tuningValueAt(state, channelIndex, state.channelCurrentNotes[channelIndex]);
 		if (tuning === null) return;
-		this.chip.pitch.write(fmTuningFrequency(tuning + offset), state.clockRate, channel);
+		this.chip.pitch.write(
+			fmTuningFrequency(tuning + offset),
+			state.clockRate,
+			channel,
+			lockedBlock
+		);
 	}
 
 	refreshSoundingRow(state, registerState) {
@@ -184,6 +212,7 @@ export class YmfmAudioDriver {
 		if (muted) channel.attenuation = this.chip.levelMax;
 		if (muted || !instrument || !(state.channelSoundEnabled[channelIndex] || halted)) {
 			channel.key = false;
+			if (!muted) this._writeReleasedLevel(state, channelIndex, channel);
 			return;
 		}
 		const position = state.instrumentPositions[channelIndex];

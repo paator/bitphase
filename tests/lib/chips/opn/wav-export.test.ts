@@ -2,7 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FileSystemResourceLoader } from '../../../../cli/resource-loader-node';
 import { OPNChipRenderer } from '@/lib/chips/opn/renderer';
-import { makeOpnProject, makeOpnSong } from '../../../helpers/opn-project';
+import { makeOpnInstrument, makeOpnProject, makeOpnSong } from '../../../helpers/opn-project';
 
 const renderer = () =>
 	new OPNChipRenderer(new FileSystemResourceLoader(path.join(process.cwd(), 'public')));
@@ -28,6 +28,15 @@ describe('OPN wav export', () => {
 		};
 		expect((await renderAt(50)) / (await renderAt(100))).toBeCloseTo(0.5, 3);
 		expect(await renderAt(0)).toBe(0);
+	});
+
+	it('holds notes above a locked block at its highest pitch', async () => {
+		const renderIn = async (block: number | null) => {
+			const project = makeOpnProject([makeOpnSong([0])], [makeOpnInstrument({ block })]);
+			return (await renderer().render(project, 0))[0]!;
+		};
+		expect(await renderIn(0)).not.toEqual(await renderIn(null));
+		expect(await renderIn(4)).toEqual(await renderIn(null));
 	});
 
 	it('splits the three FM channels', async () => {

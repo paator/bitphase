@@ -2825,7 +2825,12 @@
 					channelContextMenuVirtualIndex
 				);
 				const groupRoles = song?.virtualChannelRoles?.[hwIndex] ?? {};
-				for (const role of virtualChannelRolesFor(schema.virtualChannelRoles, hwIndex)) {
+				const roles = virtualChannelRolesFor(
+					schema.virtualChannelRoles,
+					hwIndex,
+					indexInGroup
+				);
+				for (const role of roles) {
 					const active = groupRoles[indexInGroup] === role.id;
 					items.push({
 						label: active

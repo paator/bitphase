@@ -1,4 +1,4 @@
-import { YmfmAudioDriver } from '../ymfm/ymfm-audio-driver.js';
+import { YmfmAudioDriver, ymfmAttenuation } from '../ymfm/ymfm-audio-driver.js';
 import { applyYmfmVoiceMacros } from '../ymfm/ymfm-voice-fields.js';
 import { isOpnCarrier } from './opn-algorithms.js';
 import {
@@ -20,7 +20,7 @@ import { OPN_MACROS } from './opn-worklet-macros.js';
 
 const ALGORITHM_MASK = 7;
 
-/** @typedef {{ bytes: number[], operators: number }} OpnSettings */
+/** @typedef {{ bytes: number[], operators: number, block: number | null }} OpnSettings */
 
 /**
  * @param {{ opn?: unknown }} instrument
@@ -30,7 +30,8 @@ function readSettings(instrument) {
 	const normalized = normalizeOpnInstrument(instrument.opn);
 	return {
 		bytes: opnBytesFromInstrument(normalized),
-		operators: opnEnabledOperators(normalized)
+		operators: opnEnabledOperators(normalized),
+		block: normalized.block
 	};
 }
 
@@ -57,6 +58,30 @@ class OpnAudioDriver extends YmfmAudioDriver {
 			effects: OPN_EFFECTS,
 			readSettings
 		});
+		/** @type {number[]} */
+		this.instrumentLevels = [];
+	}
+
+	_writeLevels(state, channelIndex, channel, settings, row) {
+		super._writeLevels(state, channelIndex, channel, settings, row);
+		this.instrumentLevels[channelIndex] = this._instrumentLevel(state, channelIndex, row);
+	}
+
+	_writeReleasedLevel(state, channelIndex, channel) {
+		channel.attenuation = ymfmAttenuation(
+			state.channelPatternVolumes[channelIndex],
+			this.instrumentLevels[channelIndex] ?? 0,
+			OPN_LEVEL_MAX
+		);
+	}
+
+	_lockedBlock({ block }) {
+		return block;
+	}
+
+	_writeTunedPitch(state, channelIndex, channel, offset, lockedBlock) {
+		super._writeTunedPitch(state, channelIndex, channel, offset, lockedBlock);
+		super._writeTunedPitch(state, channelIndex, channel.timerPitch, offset);
 	}
 
 	_writeVoice(state, channelIndex, channel, { bytes, operators }, row) {

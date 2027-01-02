@@ -13,6 +13,7 @@ import { TSFM_PLAYER_ENTRY, tsfmChunks } from '@/lib/services/file/tap/tsfm/tsfm
 import type { Ym2203Frame } from '@/lib/services/file/tap/tsfm/ym2203-frame';
 import { LOADER_ENTRY_PATCH } from '@/lib/services/file/tap/zx-program';
 import { TsfmTape } from '../../../../helpers/tsfm-tape';
+import { makeOpnInstrument } from '../../../../helpers/opn-project';
 import {
 	makeYm2203Project,
 	makeYm2203Songs,
@@ -122,6 +123,16 @@ describe('TurboSound FM tape', () => {
 		const capture = await captureSongs(count);
 		expect(capture.chips).toHaveLength(count);
 		expect(capture.chips[0]![0]!.fmWrites).toContainEqual({ register: KEY, value: 0xf0 });
+		expectReplay(capture);
+	});
+
+	it('keeps a locked pitch block', async () => {
+		const songs = await makeYm2203Songs();
+		playNote(songs[0]!);
+		const project = makeYm2203Project(songs, [makeOpnInstrument({ block: 6 })]);
+		const capture = await captureYm2203Chips(splitChipParts(project), { modules });
+		const pitch = capture.chips[0]![0]!.fmWrites.find(({ register }) => register === 0xa4)!;
+		expect(pitch.value >> 3).toBe(6);
 		expectReplay(capture);
 	});
 

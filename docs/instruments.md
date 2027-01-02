@@ -329,6 +329,19 @@ Each operator has:
 
 Every FM channel has its own voice, so three channels can play three different instruments.
 
+### Pitch block
+
+The chip plays pitch in eight ranges, called blocks. Each block reaches one octave higher than the one before. **Pitch block** picks the range and does not transpose the note.
+
+- **Auto** uses the lowest block that fits the note, which gives the most exact pitch.
+- **`0` to `7`** locks one block for every note of the instrument.
+
+Detune and **Key rate** depend on the block, so a slide into another block can change the tone. A locked block keeps them nearly the same over the whole range.
+
+The list shows the highest note of each block for the chip clock of the song. At 3.5 MHz, block `4` reaches `F#5`. Notes above it, also from slides, tables, and vibrato, stay at that highest pitch. In a high block, low notes get less exact.
+
+Each [operator column](./pattern-editor.md#extended-channel-3) uses the block of its own instrument.
+
 ### SSG-EG
 
 ![The eight SSG-EG shapes](./images/ssg-eg-shapes.svg)

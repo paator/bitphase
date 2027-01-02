@@ -222,7 +222,7 @@ In AY, paste can also convert between a **note** and the **Env** period when tho
 - `F8` solos the channel under the cursor. Press again (or use unmute all) when you want the full mix back.
 - Right-click a channel header or press and hold it on a touchscreen for **Play solo**, **Unmute all**, and virtual-channel options. Pause playback to add or remove a virtual channel or change its role. Virtual channels are unavailable in PT3 mode.
 
-**Virtual channels** let several editor tracks share one hardware voice - for example `A1` and `A2` both feed hardware channel A. That is useful for dense writing without inventing extra chip channels. Add or remove them from the channel header menu. The leftmost virtual channel takes priority over what's playing - if silent, it enables virtual channels on the right. A hardware channel can have up to three of them, and **FM 3** of a YM2203 up to six.
+**Virtual channels** let several editor tracks share one hardware voice - for example `A1` and `A2` both feed hardware channel A. That is useful for dense writing without inventing extra chip channels. Add or remove them from the channel header menu. The leftmost virtual channel takes priority over what's playing - if silent, it enables virtual channels on the right. A hardware channel can have up to three of them, and **FM 3** of a YM2203 up to five: four operators and CSM.
 
 If a note disappears when another channel starts, check [which voices and controls the chip shares](./chip-limits.md).
 
@@ -232,28 +232,28 @@ On an AY, a virtual channel can set the pitch of the [timer effects](./instrumen
 
 ### Extended channel 3
 
-**FM 3** of a YM2203 can play each of its four operators at its own pitch. Add a virtual channel to FM 3, then right-click its header and pick **Use FM 3:2 for operator 1** (or 2, 3, 4). The header shows the operator as **Op 1**.
+**FM 3** of a YM2203 can play each of its four operators at its own pitch. Add a virtual channel to FM 3, then right-click its header and pick **Use FM 3:2 for operator 2** (or 3, 4). The header shows the operator as **Op 2**.
 
 - A note in that column takes the operator over: it plays with the column's pitch, volume, macros, and the settings of that operator in the column's instrument.
 - The other operators keep following FM 3. So do the algorithm and the feedback, and the commands for them do nothing in an operator column.
 - The volume changes the level of the operator. On a carrier that is loudness, on a modulator it is brightness. A modulator makes no sound by itself, it needs the carrier it feeds.
-- After `OFF` or a release, the operator stays with the column until the next note on FM 3.
+- After `OFF` or a release, the operator stays with the column until the next note on FM 3, so a volume still changes the sound that rings out.
 
 ![A YM2203 with operator columns and a CSM column on FM 3](./images/ym2203-channels.webp)
 
-Algorithm 7 has four carriers, so FM 3 and three operator columns can play a four-note chord.
+For four separate voices, add three virtual channels and use **FM 3:1** for operator 1 and the others for operators 2, 3, and 4. Each column then plays only its own operator, also while another one is silent, and FM 3:1 sets the algorithm and the feedback. With algorithm 7, which has four carriers, that is a four-note chord.
 
 ### CSM
 
 CSM restarts all four operators of **FM 3** at the rate of a note, hundreds of times per second. It makes buzzy, speech-like sounds: the CSM note is the pitch you hear, and the notes of the operators move the tone color. Right-click a virtual channel of FM 3 and pick **Use FM 3:2 for CSM rate**.
 
-- CSM runs while both FM 3 and the CSM column hold a note.
-- Only the pitch of the CSM column counts, with its macros, slides, and tables. Its volume and the voice of its instrument do nothing.
+- CSM runs while both FM 3 and the CSM column hold a note. When all four operators have a column, a note in any of them is enough.
+- Only the pitch of the CSM column counts, with its macros, slides, and tables. Its volume and the voice of its instrument do nothing, including a locked [pitch block](./instruments.md#pitch-block).
 - Each restart is very short, so use instruments with attack 31. The release sets how long each pulse rings.
 - After `OFF` in the CSM column, FM 3 plays normally again from its next note.
 - The lowest rate is about 47 Hz at 3.5 MHz, close to `G-1`. The chip sets the rate in coarse steps, so it drifts out of tune above octave 5.
 
-Operator columns work together with CSM.
+Operator columns work together with CSM, so FM 3 splits into at most four operators and a CSM column.
 
 ## Editing tools
 

@@ -3,6 +3,7 @@ export const DEFAULT_VIRTUAL_CHANNEL_LIMIT = 3;
 export interface VirtualChannelRole {
 	id: string;
 	channels?: readonly number[];
+	firstColumnOnly?: boolean;
 }
 
 export interface VirtualChannelGroup {
@@ -12,19 +13,22 @@ export interface VirtualChannelGroup {
 	virtualLabels: string[];
 }
 
-export function virtualChannelRolesFor<Role extends Pick<VirtualChannelRole, 'channels'>>(
-	roles: readonly Role[] = [],
-	hwChannelIndex: number
-): Role[] {
-	return roles.filter(({ channels }) => channels?.includes(hwChannelIndex) ?? true);
+export function virtualChannelRolesFor<
+	Role extends Pick<VirtualChannelRole, 'channels' | 'firstColumnOnly'>
+>(roles: readonly Role[] = [], hwChannelIndex: number, indexInGroup: number): Role[] {
+	return roles.filter(
+		({ channels, firstColumnOnly }) =>
+			(channels?.includes(hwChannelIndex) ?? true) &&
+			(!firstColumnOnly || indexInGroup === 0)
+	);
 }
 
 export function virtualChannelLimit(
 	roles: readonly VirtualChannelRole[] | undefined,
 	hwChannelIndex: number
 ): number {
-	const roleCount = virtualChannelRolesFor(roles, hwChannelIndex).length;
-	return Math.max(DEFAULT_VIRTUAL_CHANNEL_LIMIT, 1 + roleCount);
+	const addedColumnRoles = virtualChannelRolesFor(roles, hwChannelIndex, 1);
+	return Math.max(DEFAULT_VIRTUAL_CHANNEL_LIMIT, 1 + addedColumnRoles.length);
 }
 
 export function virtualChannelCount(count: number | undefined): number {
@@ -224,13 +228,13 @@ export function normalizeVirtualChannelRoles(
 		if (count <= 1) continue;
 		const groupRaw = source[hw] ?? source[String(hw)];
 		if (!groupRaw || typeof groupRaw !== 'object') continue;
-		const allowed = new Set(virtualChannelRolesFor(roles, hw).map(({ id }) => id));
 		const groupSource = groupRaw as Record<string, unknown>;
 		const group: Record<number, string> = {};
 		const usedRoles = new Set<string>();
 		for (let index = 0; index < count; index++) {
 			const roleId = groupSource[index] ?? groupSource[String(index)];
-			if (typeof roleId !== 'string' || !allowed.has(roleId) || usedRoles.has(roleId)) continue;
+			if (typeof roleId !== 'string' || usedRoles.has(roleId)) continue;
+			if (!virtualChannelRolesFor(roles, hw, index).some(({ id }) => id === roleId)) continue;
 			usedRoles.add(roleId);
 			group[index] = roleId;
 		}

@@ -6,6 +6,7 @@ import { OPN_EFFECT_HINTS } from '@/lib/chips/opn/effects';
 import { OPN_INSTRUMENT_SPEC, readOpnInstrument } from '@/lib/chips/opn/instrument-spec';
 import { OPN_MACRO_FIELDS } from '@/lib/chips/opn/macros';
 import { normalizeOpnInstrument } from '@/lib/chips/opn/patch';
+import { opnBlockOptions } from '@/lib/chips/opn/pitch-block';
 import { opnReleaseTailMs } from '@/lib/chips/opn/release-tail';
 import { OPN_CHIP_SCHEMA } from '@/lib/chips/opn/schema';
 import { editOpnOperator } from '@/lib/chips/opn/voice-edit';
@@ -31,6 +32,19 @@ describe('OPN voices', () => {
 			enabled: true,
 			ssgEg: 8
 		});
+	});
+
+	it('leaves the block automatic unless an instrument locks it', () => {
+		expect(normalizeOpnInstrument({}).block).toBeNull();
+		expect(normalizeOpnInstrument({ block: 0 }).block).toBe(0);
+		expect(normalizeOpnInstrument({ block: 12 }).block).toBe(7);
+	});
+
+	it('names the highest note of each block', () => {
+		const labels = opnBlockOptions({ chipFrequency: 3_500_000 }).map(({ label }) => label);
+		expect(labels).toHaveLength(9);
+		expect(labels[1]).toBe('0, notes up to F#1');
+		expect(labels[5]).toBe('4, notes up to F#5');
 	});
 
 	it('copies the voice with the instrument', () => {

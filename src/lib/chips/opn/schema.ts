@@ -54,7 +54,8 @@ const OPN_VIRTUAL_CHANNEL_ROLES: VirtualChannelRoleDefinition[] = [
 	...OPN_OPERATOR_ROLES.map((id, operator) => ({
 		id,
 		label: `operator ${operator + 1}`,
-		headerMark: `Op ${operator + 1}`
+		headerMark: `Op ${operator + 1}`,
+		firstColumnOnly: operator === 0
 	})),
 	{ id: OPN_CSM_ROLE, label: 'CSM rate', headerMark: 'CSM' }
 ].map((role) => ({ ...role, channels: [OPN_EXTENDED_CHANNEL] }));

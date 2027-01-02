@@ -5,6 +5,7 @@ import {
 	OPN_OPERATOR_COUNT,
 	OPN_VOICE_BYTES
 } from './opn-constants.js';
+import { FM_BLOCK_MAX } from '../ymfm/fm-pitch.js';
 import { clampVoiceInteger } from '../ymfm/ymfm-voice-values.js';
 
 /**
@@ -14,7 +15,10 @@ import { clampVoiceInteger } from '../ymfm/ymfm-voice-values.js';
  *   ar: number, dr: number, sr: number, sl: number, rr: number,
  *   ssgEg: number
  * }} OpnOperator
- * @typedef {{ algorithm: number, feedback: number, operators: OpnOperator[] }} OpnInstrument
+ * @typedef {{
+ *   algorithm: number, feedback: number, block: number | null,
+ *   operators: OpnOperator[]
+ * }} OpnInstrument
  */
 
 export const OPN_DETUNE_MAX = 3;
@@ -41,6 +45,7 @@ const DEFAULT_OPERATOR = {
 const DEFAULT_INSTRUMENT = {
 	algorithm: 4,
 	feedback: 4,
+	block: null,
 	operators: [
 		{ ...DEFAULT_OPERATOR, level: 32, detune: 1 },
 		DEFAULT_OPERATOR,
@@ -75,6 +80,11 @@ function clampDetune(value) {
 	);
 }
 
+/** @param {unknown} value */
+function normalizeBlock(value) {
+	return typeof value === 'number' ? clampVoiceInteger(value, FM_BLOCK_MAX, 0) : null;
+}
+
 /**
  * @param {unknown} value
  * @param {OpnOperator} fallback
@@ -107,6 +117,7 @@ export function normalizeOpnInstrument(value) {
 	return {
 		algorithm: clampVoiceInteger(source.algorithm, 7, DEFAULT_INSTRUMENT.algorithm),
 		feedback: clampVoiceInteger(source.feedback, 7, DEFAULT_INSTRUMENT.feedback),
+		block: normalizeBlock(source.block),
 		operators: DEFAULT_INSTRUMENT.operators.map((fallback, index) =>
 			normalizeOperator(operators[index], fallback)
 		)

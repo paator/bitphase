@@ -17,8 +17,8 @@ export function makeOpnSong(noteChannels: number[], rows = 4): Song {
 	return song;
 }
 
-export function makeOpnInstrument(voice: Partial<OpnInstrument> = {}): Instrument {
-	return Object.assign(new Instrument('01', 'Lead', 'opn'), { opn: voice });
+export function makeOpnInstrument(voice: Partial<OpnInstrument> = {}, id = '01'): Instrument {
+	return Object.assign(new Instrument(id, 'Lead', 'opn'), { opn: voice });
 }
 
 export function makeOpnProject(songs: Song[], instruments = [makeOpnInstrument()]): Project {

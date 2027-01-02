@@ -8,6 +8,7 @@ import { OpnRegisterWriter } from '../../public/opn/opn-register-writer.js';
 import OpnState from '../../public/opn/opn-state.js';
 import OpnVirtualChannelMixer from '../../public/opn/opn-virtual-channel-mixer.js';
 import { ymfmWasmImports } from '../../public/ymfm/ymfm-wasm-imports.js';
+import EffectAlgorithms from '../../public/tracker/effect-algorithms.js';
 import TrackerPatternProcessor from '../../public/tracker/tracker-pattern-processor.js';
 
 const SAMPLE_RATE = 48000;
@@ -16,6 +17,7 @@ const NOTE_OFF = { name: 1, octave: 0 };
 const A4 = { name: 11, octave: 4 };
 const CHIP_EFFECT = 'E'.charCodeAt(0);
 const VOLUME_SLIDE = 8;
+const SLIDE_UP = 1;
 
 const CARRIER = { detune: 0, mult: 1, level: 0, keyScale: 0, ar: 31, dr: 0, sr: 0, sl: 0, rr: 15 };
 const MODULATOR = { ...CARRIER, level: 127 };
@@ -88,6 +90,21 @@ describe('OPN playback', () => {
 		expect(rms(player.play([], 10))).toBeLessThan(0.001);
 	});
 
+	it('keeps a locked block while a table and a slide move the pitch', () => {
+		const macros = { toneAdd: { values: [0, -192, -384, 192], loop: 0 } };
+		const blocksOf = (block) => {
+			const player = createPlayer([{ ...SINE, block, macros }]);
+			const slide = { effects: [{ effect: SLIDE_UP, delay: 1, parameter: 20 }] };
+			return [note(slide), {}, {}, {}].map((row) => {
+				player.play([row], 1);
+				return player.engine.getRegisters()[0xa4] >> 3;
+			});
+		};
+		expect(blocksOf(7)).toEqual([7, 7, 7, 7]);
+		expect(new Set(blocksOf(null)).size).toBeGreaterThan(2);
+		expect(blocksOf(undefined)).toEqual(blocksOf(null));
+	});
+
 	it('separates the three voices and keeps their sum', () => {
 		const together = createPlayer([SINE]);
 		const apart = createPlayer([SINE], { separateVoices: true });
@@ -106,6 +123,24 @@ describe('OPN playback', () => {
 		expect(levelsOf(player)).toEqual([30, 40, 50, 60]);
 		player.play([chipEffect(1, 0)], 1);
 		expect(levelsOf(player)).toEqual([10, 20, 30, 60]);
+	});
+
+	it('changes the volume of a released note right away', () => {
+		const player = createPlayer([SINE]);
+		player.play([note()], 2);
+		player.play([{ note: NOTE_OFF }], 1);
+		expect(levelsOf(player).at(-1)).toBe(0);
+		player.play([{ volume: 100 }], 1);
+		expect(levelsOf(player).at(-1)).toBe(27);
+	});
+
+	it('keeps a cut note silent when it is released', () => {
+		const player = createPlayer([SINE]);
+		const cut = { effect: EffectAlgorithms.ON_OFF, delay: 0, parameter: 0x1f };
+		player.play([note({ effects: [cut] })], 3);
+		expect(levelsOf(player).at(-1)).toBe(127);
+		player.play([{ note: NOTE_OFF }], 1);
+		expect(levelsOf(player).at(-1)).toBe(127);
 	});
 
 	it('slides the volume over the whole range', () => {
@@ -154,7 +189,9 @@ describe('OPN playback', () => {
 		const { engine } = createPlayer([SINE]);
 		const extended = new OpnRegisterState().channels[2];
 		const sine = { key: true, keyId: 1, fnum: 1389, block: 4, attenuation: 0 };
-		Object.assign(extended, sine, { csmSource: { ...extended, ...sine, block: 2 } });
+		Object.assign(extended, sine, {
+			csmSource: { ...extended, ...sine, timerPitch: { fnum: 1389, block: 2 } }
+		});
 		extended.voice = [0, 1, 2, 3].flatMap((operator) => [
 			1,
 			operator < 3 ? 127 : 0,

@@ -13,6 +13,7 @@ import {
  *   keyId: number,
  *   fnum: number,
  *   block: number,
+ *   timerPitch: { fnum: number, block: number },
  *   attenuation: number,
  *   operators: number,
  *   voice: number[],
@@ -28,6 +29,7 @@ export function createOpnChannel() {
 		keyId: 0,
 		fnum: 0,
 		block: 0,
+		timerPitch: { fnum: 0, block: 0 },
 		attenuation: OPN_LEVEL_MAX,
 		operators: OPN_ALL_OPERATORS,
 		voice: new Array(OPN_VOICE_BYTES).fill(0),
@@ -45,6 +47,7 @@ function copyOpnChannel(source, target) {
 	target.keyId = source.keyId;
 	target.fnum = source.fnum;
 	target.block = source.block;
+	Object.assign(target.timerPitch, source.timerPitch);
 	target.attenuation = source.attenuation;
 	target.operators = source.operators;
 	for (let i = 0; i < target.voice.length; i++) target.voice[i] = source.voice[i];

@@ -28,12 +28,12 @@ export function playNote(song: Song, channel = 0, instrument = 1): void {
 	row.instrument = instrument;
 }
 
-export function makeYm2203Project(songs: Song[]): Project {
+export function makeYm2203Project(songs: Song[], voices = [makeOpnInstrument()]): Project {
 	const tone = legacyInstrument({
 		id: '02',
 		chipType: 'ay',
 		rows: [{ tone: true, noise: false, envelope: false, volume: 15 }],
 		loop: 0
 	});
-	return new Project('YM2203', '', songs, 0, [0], [], {}, [makeOpnInstrument(), tone], 1);
+	return new Project('YM2203', '', songs, 0, [0], [], {}, [...voices, tone], 1);
 }

@@ -158,16 +158,17 @@ describe('YM2203 extended channel 3', () => {
 	const FM3 = 2;
 	const FM3_ROLES = [...OPN_OPERATOR_ROLES, OPN_CSM_ROLE];
 	const schema = getChipByType('ym2203')!.schema;
-	const roleIds = (channel: number) =>
-		virtualChannelRolesFor(schema.virtualChannelRoles, channel).map(({ id }) => id);
+	const roleIds = (channel: number, column = 0) =>
+		virtualChannelRolesFor(schema.virtualChannelRoles, channel, column).map(({ id }) => id);
 
 	it('offers operator and CSM roles on FM 3 only, and timer notes on the SSG only', () => {
 		expect(roleIds(FM3)).toEqual(FM3_ROLES);
+		expect(roleIds(FM3, 1)).toEqual(FM3_ROLES.slice(1));
 		expect(roleIds(0)).toEqual([]);
 		expect(roleIds(SSG_CHANNEL)).toEqual(['timer']);
 	});
 
-	it('has room for FM 3 and a column per role, and keeps them in a file', async () => {
+	it('splits FM 3 into four operators and CSM, and keeps them in a file', async () => {
 		const [song] = await makeYm2203Songs();
 		let added = 0;
 		for (;;) {
@@ -177,8 +178,8 @@ describe('YM2203 extended channel 3', () => {
 			song!.patterns = change.updatedPatterns;
 			added++;
 		}
-		expect(added).toBe(FM3_ROLES.length);
-		const roles = Object.fromEntries(FM3_ROLES.map((role, index) => [index + 1, role]));
+		expect(1 + added).toBe(FM3_ROLES.length);
+		const roles = { ...FM3_ROLES };
 		song!.virtualChannelRoles = { [FM3]: roles };
 		playNote(song!, FM3 + added);
 
